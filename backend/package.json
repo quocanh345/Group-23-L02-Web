@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio --port 5555",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "prisma:seed": "prisma db seed"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
