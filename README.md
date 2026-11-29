@@ -118,6 +118,9 @@ npm run db:up
 npm --prefix backend run prisma:migrate
 npm --prefix backend run prisma:generate
 
+# Đổ dữ liệu mẫu: tài khoản, môn học, câu hỏi, đề (xem mục 5)
+npm --prefix backend run prisma:seed
+
 # Chạy cả backend và frontend
 npm run dev
 ```
@@ -161,6 +164,7 @@ Chạy trong **`backend/`** (hoặc thêm `--prefix backend` khi đứng ở g�
 | `npm run prisma:migrate`  | Tạo và áp dụng migration (`prisma migrate dev`) |
 | `npm run prisma:generate` | Sinh lại Prisma Client                          |
 | `npm run prisma:studio`   | Mở Prisma Studio để xem và sửa dữ liệu          |
+| `npm run prisma:seed`     | Đổ dữ liệu mẫu vào database (`prisma db seed`)  |
 
 Chạy trong **`frontend/`**: `dev`, `build`, `preview`, `lint`, `format`, `format:check`.
 
@@ -239,3 +243,28 @@ Lưu ý:
 - Prisma Client được sinh vào `backend/src/generated/prisma/`, thư mục này không commit.
 - Không sửa file migration đã merge vào `main`. Cần đổi gì thì tạo migration mới.
 - Prisma 7 cần driver adapter khi tạo `PrismaClient` (với PostgreSQL là `@prisma/adapter-pg`). Xem [tài liệu Prisma 7](https://www.prisma.io/docs/orm/v7).
+
+### Dữ liệu mẫu (seed)
+
+Chạy sau khi đã `prisma:migrate` và `prisma:generate`:
+
+```bash
+npm --prefix backend run prisma:seed
+```
+
+Script nằm ở `backend/prisma/seed.ts`, tạo sẵn:
+
+| Dữ liệu   | Chi tiết                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------ |
+| Tài khoản | `admin@example.com` / `Admin@345` (admin), `learner@example.com` / `Learner@345` (learner) |
+| Môn học   | "Mạng máy tính", thuộc tài khoản learner                                                   |
+| Câu hỏi   | 10 câu, mỗi câu 4 đáp án và đúng 1 đáp án đúng                                             |
+| Đề        | "Đề ôn tập Mạng máy tính số 1", gồm cả 10 câu                                              |
+
+Lưu ý:
+
+- Chạy lại nhiều lần không lỗi. Tài khoản đã có thì giữ nguyên (kể cả mật khẩu đã đổi).
+- Mỗi lần chạy sẽ **xóa và tạo lại** môn "Mạng máy tính" của learner, kèm câu hỏi và đề trong môn đó. Dữ liệu bạn tự thêm vào môn này sẽ mất, nên muốn giữ thì tạo môn khác.
+- Vì tạo lại nên `id` của môn, câu hỏi và đề đổi sau mỗi lần chạy. Đừng ghi cứng các `id` này (trong Postman, frontend...).
+- Prisma 7 **không tự chạy seed** sau `prisma:migrate`, phải chạy lệnh trên.
+- Tài khoản mẫu chỉ dùng cho môi trường dev.
