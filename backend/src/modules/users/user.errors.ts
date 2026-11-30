@@ -1,4 +1,4 @@
-import { AppError } from '../../lib/errors.js'
+import { AppError, UnauthenticatedError } from '../../lib/errors.js'
 
 export class EmailTakenError extends AppError {
   constructor() {
@@ -14,9 +14,9 @@ export class UserNotFoundError extends AppError {
   }
 }
 
-export class InvalidCredentialsError extends AppError {
+export class InvalidCredentialsError extends UnauthenticatedError {
   constructor() {
-    super('UNAUTHENTICATED', 'Email hoặc mật khẩu không đúng')
+    super('Email hoặc mật khẩu không đúng')
     this.name = 'InvalidCredentialsError'
   }
 }

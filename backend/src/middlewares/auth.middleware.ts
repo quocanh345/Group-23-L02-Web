@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { verifyAccessToken } from '../modules/auth/auth.utils.js'
 import { COOKIE_NAME } from '../modules/auth/auth.cookie.js'
-import { AppError } from '../lib/errors.js'
+import { AppError, UnauthenticatedError } from '../lib/errors.js'
 
 //Mở rộng kiểu Request để lưu tt user
 declare global {
@@ -17,18 +17,13 @@ declare global {
 
 export const authenticate = (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction,
 ) => {
   //Đọc JWT từ Cookie
   const token = req.cookies?.[COOKIE_NAME]
   if (!token) {
-    return res.status(401).json({
-      error: {
-        code: 'UNAUTHENTICATED',
-        message: 'Bạn chưa đăng nhập',
-      },
-    })
+    return next(new UnauthenticatedError())
   }
 
   try {
@@ -40,12 +35,9 @@ export const authenticate = (
 
     return next()
   } catch {
-    return res.status(401).json({
-      error: {
-        code: 'UNAUTHENTICATED',
-        message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn',
-      },
-    })
+    return next(
+      new UnauthenticatedError('Phiên đăng nhập không hợp lệ hoặc đã hết hạn'),
+    )
   }
 }
 
@@ -55,7 +47,7 @@ export const requireAdmin = (
   next: NextFunction,
 ) => {
   if (!req.user) {
-    return next(new AppError('UNAUTHENTICATED', 'Bạn chưa đăng nhập'))
+    return next(new UnauthenticatedError())
   }
 
   if (req.user.role !== 'admin') {
