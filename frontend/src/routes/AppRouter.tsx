@@ -3,6 +3,7 @@ import MainLayout from '../layouts/MainLayout'
 import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
+import SystemStatusPage from '../pages/SystemStatusPage'
 
 export default function AppRouter() {
   return (
@@ -38,6 +39,8 @@ export default function AppRouter() {
         />
 
         <Route path="/settings" element={<PlaceholderPage title="Cài đặt" />} />
+
+        <Route path="/system-status" element={<SystemStatusPage />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

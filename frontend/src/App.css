@@ -46,3 +46,44 @@
 .page-content {
   padding: 32px;
 }
+
+.server-status {
+  max-width: 720px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e6e1f2;
+  border-radius: 16px;
+}
+
+.server-status h1 {
+  margin-top: 0;
+}
+
+.server-status p {
+  margin: 14px 0;
+}
+
+.status-success {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.status-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.server-status button {
+  padding: 10px 18px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 8px;
+  background: #7146e8;
+  color: white;
+  cursor: pointer;
+}
+
+.server-status button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
