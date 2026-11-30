@@ -3,7 +3,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard'
 export type QuestionSource = 'manual' | 'ai'
 export type QuestionSetType = 'manual' | 'ai' | 'review'
 export type AttemptMode = 'practice' | 'exam'
-export type AttemptStatus = 'in_progress' | 'summitted'
+export type AttemptStatus = 'in_progress' | 'submitted'
 
 export interface User {
   id: number
@@ -19,6 +19,7 @@ export interface Subject {
   description: string | null
   questionCount: number
   createdAt: string
+  questionSetCount: number
 }
 
 export interface Option {
@@ -39,7 +40,7 @@ export interface Question {
   sourceExcerpt: string | null
   options: Option[]
   createdAt: string
-  updateAt: string
+  updatedAt: string
 }
 
 export interface QuestionInput {
@@ -56,21 +57,21 @@ export interface QuestionInput {
 export interface QuestionSetSummary {
   id: number
   subjectId: number
-  tittle: string
+  title: string
   type: QuestionSetType
   questionCount: number
   createdAt: string
 }
 
 export interface QuestionSet extends QuestionSetSummary {
-  question: (Question & { position: number })[]
+  questions: (Question & { position: number })[]
 }
 
 export interface AttemptSummary {
   id: number
   set: {
     id: number
-    tittle: string
+    title: string
     type: QuestionSetType
   }
   mode: AttemptMode
