@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { generateAccessToken } from './auth.utils.js'
 import { COOKIE_NAME, cookieOptions } from './auth.cookie.js'
 import { authService } from './auth.service.js'
-
+import { AppError } from '../../lib/errors.js';
 import { validate } from '../../lib/validate.js'
 import { registerSchema, loginSchema } from './auth.schema.js'
 
