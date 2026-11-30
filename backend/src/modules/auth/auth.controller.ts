@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { generateAccessToken } from './auth.utils.js'
 import { COOKIE_NAME, cookieOptions } from './auth.cookie.js'
 import { authService } from './auth.service.js'
-
+import { UnauthenticatedError } from '../../lib/errors.js'
 import { validate } from '../../lib/validate.js'
 import { registerSchema, loginSchema } from './auth.schema.js'
 
@@ -49,4 +49,20 @@ export const login = async (req: Request, res: Response) => {
   return res.status(200).json({
     data: user,
   })
+}
+
+export const getMe = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const user = await authService.getCurrentUser(req.user.userId)
+
+  return res.status(200).json({ data: user })
+}
+
+export const logout = (_req: Request, res: Response) => {
+  res.clearCookie(COOKIE_NAME, cookieOptions)
+
+  return res.status(204).end()
 }

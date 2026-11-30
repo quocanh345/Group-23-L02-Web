@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import { AppError } from '../../lib/errors.js'
+import { AppError, UnauthenticatedError } from '../../lib/errors.js'
 import { UserRepository, type SafeUser } from '../users/user.repository.js'
 import {
   EmailTakenError,
@@ -65,6 +65,16 @@ export class AuthService {
     const { passwordHash, ...safeUser } = user
 
     return safeUser
+  }
+
+  async getCurrentUser(userId: number): Promise<SafeUser> {
+    const user = await this.userRepository.findById(userId)
+
+    if (!user) {
+      throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+    }
+
+    return user
   }
 }
 
