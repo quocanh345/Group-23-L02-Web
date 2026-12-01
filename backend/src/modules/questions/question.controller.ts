@@ -1,0 +1,45 @@
+import type { Request, Response } from 'express'
+import { UnauthenticatedError } from '../../lib/errors.js'
+import { idParamSchema } from '../../lib/common.schema.js'
+import { validate } from '../../lib/validate.js'
+import {
+  createQuestionSchema,
+  listQuestionsQuerySchema,
+  subjectIdParamSchema,
+} from './question.schema.js'
+import { questionService } from './question.service.js'
+
+const getUserId = (req: Request): number => {
+  if (!req.user) throw new UnauthenticatedError()
+  return req.user.userId
+}
+
+export const listQuestions = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { subjectId } = validate(subjectIdParamSchema, req.params)
+  const query = validate(listQuestionsQuerySchema, req.query)
+  const { questions, total } = await questionService.findAll(
+    userId,
+    subjectId,
+    query,
+  )
+  return res.status(200).json({
+    data: questions,
+    meta: { page: query.page, pageSize: query.pageSize, total },
+  })
+}
+
+export const createQuestion = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { subjectId } = validate(subjectIdParamSchema, req.params)
+  const data = validate(createQuestionSchema, req.body)
+  const question = await questionService.create(userId, subjectId, data)
+  return res.status(201).json({ data: question })
+}
+
+export const getQuestion = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { id } = validate(idParamSchema, req.params)
+  const question = await questionService.findById(userId, id)
+  return res.status(200).json({ data: question })
+}
