@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { useAuth } from '../context/AuthContext'
 import PasswordField from '../components/PasswordField'
 import Rule from '../components/Rule'
-import { isValidPassword } from '../utils/auth'
 
 export default function SignupPage() {
   const {
