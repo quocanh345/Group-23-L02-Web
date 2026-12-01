@@ -1,7 +1,10 @@
 import bcrypt from 'bcryptjs'
-import { AppError } from '../../lib/errors.js'
+import { AppError, UnauthenticatedError } from '../../lib/errors.js'
 import { UserRepository, type SafeUser } from '../users/user.repository.js'
-import { EmailTakenError } from '../users/user.errors.js'
+import {
+  EmailTakenError,
+  InvalidCredentialsError,
+} from '../users/user.errors.js'
 
 type RegisterData = {
   email: string
@@ -46,7 +49,7 @@ export class AuthService {
     const user = await this.userRepository.findByEmailWithPassword(data.email)
 
     if (!user) {
-      throw new AppError('UNAUTHENTICATED', 'Email hoặc mật khẩu không đúng')
+      throw new InvalidCredentialsError()
     }
 
     const isPasswordValid = await bcrypt.compare(
@@ -55,13 +58,23 @@ export class AuthService {
     )
 
     if (!isPasswordValid) {
-      throw new AppError('UNAUTHENTICATED', 'Email hoặc mật khẩu không đúng')
+      throw new InvalidCredentialsError()
     }
 
     //Không trả passwordHash
     const { passwordHash, ...safeUser } = user
 
     return safeUser
+  }
+
+  async getCurrentUser(userId: number): Promise<SafeUser> {
+    const user = await this.userRepository.findById(userId)
+
+    if (!user) {
+      throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+    }
+
+    return user
   }
 }
 
