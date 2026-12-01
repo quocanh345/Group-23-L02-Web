@@ -1,48 +1,62 @@
 import { Navigate, Route, Routes } from 'react-router'
+
 import MainLayout from '../layouts/MainLayout'
+import AuthLayout from '../layouts/AuthLayout'
+import ProtectedRoute from './ProtectedRoute'
+
 import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
-import AuthLayout from '../layouts/AuthLayout'
+import SigninPage from '../pages/SigninPage'
+import SignupPage from '../pages/SignupPage'
 
 export default function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Navigate to="/subjects" replace />} />
 
-      <Route path="/login" element={<AuthLayout />} />
+      {/* Trang công khai */}
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<SigninPage />} />
 
-      <Route path="/register" element={<AuthLayout />} />
+        <Route path="/register" element={<SignupPage />} />
+      </Route>
 
-      <Route element={<MainLayout />}>
-        <Route
-          path="/dashboard"
-          element={<PlaceholderPage title="Trang chủ" />}
-        />
+      {/* Trang yêu cầu đăng nhập */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<MainLayout />}>
+          <Route
+            path="/dashboard"
+            element={<PlaceholderPage title="Trang chủ" />}
+          />
 
-        <Route path="/subjects" element={<SubjectsPage />} />
+          <Route path="/subjects" element={<SubjectsPage />} />
 
-        <Route
-          path="/exams/manual"
-          element={<PlaceholderPage title="Tạo đề thủ công" />}
-        />
+          <Route
+            path="/exams/manual"
+            element={<PlaceholderPage title="Tạo đề thủ công" />}
+          />
 
-        <Route
-          path="/exams/ai"
-          element={<PlaceholderPage title="Tạo đề tự động" />}
-        />
+          <Route
+            path="/exams/ai"
+            element={<PlaceholderPage title="Tạo đề tự động" />}
+          />
 
-        <Route
-          path="/exams/start"
-          element={<PlaceholderPage title="Chọn chế độ làm bài" />}
-        />
+          <Route
+            path="/exams/start"
+            element={<PlaceholderPage title="Chọn chế độ làm bài" />}
+          />
 
-        <Route
-          path="/history"
-          element={<PlaceholderPage title="Lịch sử làm bài" />}
-        />
+          <Route
+            path="/history"
+            element={<PlaceholderPage title="Lịch sử làm bài" />}
+          />
 
-        <Route path="/settings" element={<PlaceholderPage title="Cài đặt" />} />
+          <Route
+            path="/settings"
+            element={<PlaceholderPage title="Cài đặt" />}
+          />
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

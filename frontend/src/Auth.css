@@ -1,4 +1,4 @@
-:root {
+.auth-layout {
   font-family:
     Inter,
     ui-sans-serif,
@@ -10,15 +10,6 @@
   color: #19233d;
   background: #eef2fa;
   font-synthesis: none;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
 }
 
 button,
@@ -595,6 +586,31 @@ input:focus-visible {
 
   .top-note {
     margin-bottom: 27px;
+  }
+
+  .auth-layout .field-error {
+    color: #b42318;
+    font-size: 12px;
+    margin: 6px 0 0;
+  }
+
+  .auth-layout input:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  .auth-layout .muted-center a {
+    color: #5364d8;
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  .auth-layout .muted-center a:hover {
+    text-decoration: underline;
+  }
+
+  .auth-layout .hero h1 {
+    color: white;
   }
 }
 

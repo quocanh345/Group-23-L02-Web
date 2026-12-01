@@ -1,24 +1,28 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router'
-
-import Hero from '../components/Hero'
-import SigninPage from '../pages/SigninPage'
-import SignupPage from '../pages/SignupPage'
-
+import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '../context/AuthContext'
+import Hero from '../components/Hero'
 
 import '../Auth.css'
 
 export default function AuthLayout() {
-  const { screen, alert, navigate } = useAuth()
-  const { pathname } = useLocation()
+  const { user, initializing, sessionError, retrySession, alert } = useAuth()
 
-  useEffect(() => {
-    navigate(pathname === '/register' ? 'signup' : 'signin')
-    // Tạm đồng bộ URL với screen của prototype.
-    // Sẽ bỏ khi refactor Auth Hook.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname])
+  if (initializing) {
+    return <p>Đang kiểm tra phiên đăng nhập...</p>
+  }
+
+  if (sessionError) {
+    return (
+      <div>
+        <p role="alert">{sessionError}</p>
+        <button onClick={retrySession}>Thử lại</button>
+      </div>
+    )
+  }
+
+  if (user) {
+    return <Navigate to="/subjects" replace />
+  }
 
   return (
     <div className="layout auth-layout">
@@ -27,15 +31,14 @@ export default function AuthLayout() {
       <main className="main">
         <div className="auth-card">
           {alert && (
-            <div
-              className={`alert show${alert.success ? ' success' : ''}`}
-              role="alert"
-            >
-              {alert.text}
+            <div className="alert show" role="alert">
+              {alert}
             </div>
           )}
 
-          {screen === 'signup' ? <SignupPage /> : <SigninPage />}
+          <Outlet />
+
+          <div className="footer-mobile">© 2026 EduQuiz</div>
         </div>
       </main>
     </div>

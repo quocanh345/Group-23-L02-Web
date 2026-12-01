@@ -1,244 +1,257 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type ClipboardEvent,
-} from 'react'
-import type { Screen, Account, Pending } from '../types/auth'
-import { emailRegex, normalizeEmail, randomOTP } from '../utils/auth'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 
-/** UI-only auth flow. Replace this hook's demo storage with API calls for production. */
+import { authApi } from '../api/auth'
+import { ApiError } from '../api/client'
+import type { User } from '../api/types'
+
+import {
+  normalizeEmail,
+  isValidEmail,
+  isValidPassword,
+  isValidFullName,
+  isWithin72Bytes,
+} from '../utils/auth'
+
+type FieldErrors = Record<string, string>
+
 export function useEduQuizAuth() {
-  const [screen, setScreen] = useState<Screen>('signin')
-  const [alert, setAlert] = useState<{ text: string; success: boolean } | null>(
-    null,
-  )
-  // Demo only: no real authentication, server, database, or email sending.
-  // Passwords are only held in memory for this UI prototype. Never use this in production.
-  const accounts = useRef<Account[]>([])
-  const [pending, setPending] = useState<Pending | null>(null)
-  const [now, setNow] = useState(Date.now())
+  const [user, setUser] = useState<User | null>(null)
+
+  const [initializing, setInitializing] = useState(true)
+
+  const [loading, setLoading] = useState(false)
+
+  const [alert, setAlert] = useState<string | null>(null)
+
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+
+  const submitting = useRef(false)
+
+  const [sessionError, setSessionError] = useState<string | null>(null)
+
+  const [sessionCheck, setSessionCheck] = useState(0)
+
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
   const [signupConfirm, setSignupConfirm] = useState('')
-  const [forgotEmail, setForgotEmail] = useState('')
-  const [resetPassword, setResetPassword] = useState('')
-  const [resetConfirm, setResetConfirm] = useState('')
-  const [otpDigits, setOtpDigits] = useState<string[]>(Array(6).fill(''))
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([])
-  const [successTitle, setSuccessTitle] = useState('Hoàn tất!')
-  const [successDescription, setSuccessDescription] = useState('')
-  const [welcomeName, setWelcomeName] = useState('')
 
-  const navigate = (to: Screen) => {
+  // Kiểm tra cookie khi mở hoặc tải lại trang
+  useEffect(() => {
+    let active = true
+
+    async function initializeAuth() {
+      try {
+        const response = await authApi.getMe()
+
+        if (active) {
+          setUser(response.data)
+        }
+      } catch (error) {
+        if (!active) return
+
+        if (error instanceof ApiError && error.status === 401) {
+          setUser(null)
+        } else {
+          setSessionError('Không thể kiểm tra phiên đăng nhập')
+        }
+      } finally {
+        if (active) {
+          setInitializing(false)
+        }
+      }
+    }
+
+    void initializeAuth()
+
+    return () => {
+      active = false
+    }
+  }, [sessionCheck])
+
+  function retrySession() {
+    setSessionError(null)
+    setInitializing(true)
+    setSessionCheck((value) => value + 1)
+  }
+
+  function clearErrors() {
     setAlert(null)
-    setScreen(to)
+    setFieldErrors({})
   }
-  const message = (text: string, success = false) => setAlert({ text, success })
-  const uniqueEmail = (address: string) =>
-    !accounts.current.some((a) => a.email === address)
 
-  useEffect(() => {
-    if (screen !== 'otp') return
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 500)
-    return () => window.clearInterval(timer)
-  }, [screen])
-  useEffect(() => {
-    if (screen === 'otp') otpRefs.current[0]?.focus()
-  }, [screen, pending?.lastSentAt])
+  function handleError(error: unknown) {
+    if (error instanceof ApiError) {
+      const errors: FieldErrors = {}
 
-  const beginOTP = (
-    mode: 'signup' | 'forgot',
-    address: string,
-    name = '',
-    password = '',
-  ) => {
-    const time = Date.now()
-    setPending({
-      mode,
-      email: address,
-      fullName: name,
-      password,
-      otp: randomOTP(),
-      expiresAt: time + 300000,
-      lastSentAt: time,
-      attempts: 0,
-      verified: false,
-    })
-    setOtpDigits(Array(6).fill(''))
-    navigate('otp')
+      for (const detail of error.details) {
+        errors[detail.field] = detail.message
+      }
+
+      if (error.code === 'EMAIL_TAKEN') {
+        errors.email = 'Email này đã được đăng ký'
+      }
+
+      setFieldErrors(errors)
+
+      if (error.status === 401) {
+        setAlert('Email hoặc mật khẩu không đúng')
+      } else {
+        setAlert(error.message)
+      }
+
+      return
+    }
+
+    setAlert(
+      error instanceof Error
+        ? error.message
+        : 'Đã xảy ra lỗi, vui lòng thử lại',
+    )
   }
-  const signup = (event: FormEvent<HTMLFormElement>) => {
+
+  async function signin(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = fullName.trim(),
-      address = normalizeEmail(email)
-    if (name.length < 1 || name.length > 100)
-      return message('Họ và tên phải có từ 1 đến 100 ký tự.')
-    if (!emailRegex.test(address)) return message('Email không đúng định dạng.')
-    if (signupPassword.length < 8 || signupPassword.length > 72)
-      return message('Mật khẩu phải có từ 8 đến 72 ký tự.')
-    if (signupPassword !== signupConfirm)
-      return message('Mật khẩu xác nhận không trùng khớp.')
-    if (!uniqueEmail(address))
-      return message('Email đã được đăng ký trong phiên demo này.')
-    beginOTP('signup', address, name, signupPassword)
-  }
-  const signin = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+
+    if (submitting.current) return
+
+    clearErrors()
+
     const address = normalizeEmail(loginEmail)
-    if (!emailRegex.test(address))
-      return message('Vui lòng nhập địa chỉ email hợp lệ.')
-    if (loginPassword.length < 8 || loginPassword.length > 72)
-      return message('Mật khẩu phải có từ 8 đến 72 ký tự.')
-    const found = accounts.current.find(
-      (a) => a.email === address && a.password === loginPassword,
-    )
-    if (!found)
-      return message(
-        'Email hoặc mật khẩu không chính xác. Hãy đăng ký thử một tài khoản trước nhé.',
-      )
-    setWelcomeName(found.fullName)
-    navigate('dashboard')
-  }
-  const forgot = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const address = normalizeEmail(forgotEmail)
-    if (!emailRegex.test(address)) return message('Vui lòng nhập email hợp lệ.')
-    if (!accounts.current.some((a) => a.email === address))
-      return message(
-        'Email này chưa có tài khoản trong phiên demo. Hãy đăng ký trước.',
-      )
-    beginOTP('forgot', address)
-  }
-  const writeOTP = (index: number, input: string) => {
-    const digits = input.replace(/\D/g, '')
-    const values = [...otpDigits]
-    if (digits.length > 1)
-      digits
-        .slice(0, 6 - index)
-        .split('')
-        .forEach((char, offset) => {
-          values[index + offset] = char
-        })
-    else values[index] = digits
-    setOtpDigits(values)
-    if (digits) otpRefs.current[Math.min(5, index + digits.length)]?.focus()
-  }
-  const otpKeyDown = (
-    index: number,
-    event: KeyboardEvent<HTMLInputElement>,
-  ) => {
-    if (event.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      const values = [...otpDigits]
-      values[index - 1] = ''
-      setOtpDigits(values)
-      otpRefs.current[index - 1]?.focus()
+    const errors: FieldErrors = {}
+
+    if (!isValidEmail(address)) {
+      errors.email = 'Email không hợp lệ'
     }
-    if (event.key === 'ArrowLeft' && index > 0)
-      otpRefs.current[index - 1]?.focus()
-    if (event.key === 'ArrowRight' && index < 5)
-      otpRefs.current[index + 1]?.focus()
-  }
-  const pasteOTP = (event: ClipboardEvent<HTMLInputElement>) => {
-    event.preventDefault()
-    const code = event.clipboardData
-      .getData('text')
-      .replace(/\D/g, '')
-      .slice(0, 6)
-    setOtpDigits(Array.from({ length: 6 }, (_, i) => code[i] || ''))
-    otpRefs.current[Math.min(5, code.length)]?.focus()
-  }
-  const verifyOTP = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!pending) return message('Vui lòng bắt đầu lại.')
-    if (Date.now() >= pending.expiresAt)
-      return message('OTP đã hết hạn. Hãy gửi lại mã mới.')
-    if (pending.attempts >= 5)
-      return message('Bạn đã nhập sai 5 lần. Hãy gửi mã OTP mới.')
-    const code = otpDigits.join('')
-    if (!/^\d{6}$/.test(code)) return message('Vui lòng điền đủ 6 chữ số OTP.')
-    if (code !== pending.otp) {
-      setPending({ ...pending, attempts: pending.attempts + 1 })
-      return message(
-        `OTP không chính xác. Bạn còn ${4 - pending.attempts} lần thử.`,
-      )
+
+    if (!loginPassword) {
+      errors.password = 'Vui lòng nhập mật khẩu'
+    } else if (!isWithin72Bytes(loginPassword)) {
+      errors.password = 'Mật khẩu không quá 72 byte'
     }
-    if (pending.mode === 'signup') {
-      if (!uniqueEmail(pending.email)) return message('Email đã được đăng ký.')
-      accounts.current.push({
-        fullName: pending.fullName,
-        email: pending.email,
-        password: pending.password,
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    submitting.current = true
+    setLoading(true)
+
+    try {
+      const response = await authApi.login({
+        email: address,
+        password: loginPassword,
       })
-      setSuccessTitle('Tạo tài khoản thành công!')
-      setSuccessDescription(
-        'Email đã được xác thực trong bản demo. Bạn có thể đăng nhập bằng email đã đăng ký.',
-      )
-      setLoginEmail(pending.email)
+
+      setUser(response.data)
       setLoginPassword('')
-      setPending(null)
-      navigate('success')
-    } else {
-      setPending({ ...pending, verified: true })
-      navigate('reset')
+    } catch (error) {
+      handleError(error)
+    } finally {
+      submitting.current = false
+      setLoading(false)
     }
   }
-  const resendOTP = () => {
-    if (!pending) return
-    if (Date.now() - pending.lastSentAt < 60000)
-      return message('Vui lòng chờ 60 giây trước khi gửi lại OTP.')
-    const time = Date.now()
-    setPending({
-      ...pending,
-      otp: randomOTP(),
-      expiresAt: time + 300000,
-      lastSentAt: time,
-      attempts: 0,
-    })
-    setOtpDigits(Array(6).fill(''))
-    message('Đã tạo OTP mới (giả lập).', true)
-  }
-  const reset = (event: FormEvent<HTMLFormElement>) => {
+
+  async function signup(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!pending || pending.mode !== 'forgot' || !pending.verified)
-      return message('Bạn cần xác minh email trước.')
-    if (resetPassword.length < 8 || resetPassword.length > 72)
-      return message('Mật khẩu mới phải có từ 8 đến 72 ký tự.')
-    if (resetPassword !== resetConfirm)
-      return message('Mật khẩu xác nhận không trùng khớp.')
-    const account = accounts.current.find((a) => a.email === pending.email)
-    if (!account) return message('Không tìm thấy tài khoản.')
-    account.password = resetPassword
-    setLoginEmail(account.email)
-    setLoginPassword('')
-    setPending(null)
-    setSuccessTitle('Đổi mật khẩu thành công!')
-    setSuccessDescription(
-      'Mật khẩu đã được đổi trong phiên demo. Hãy đăng nhập lại bằng mật khẩu mới.',
-    )
-    navigate('success')
+
+    if (submitting.current) return
+
+    clearErrors()
+
+    const address = normalizeEmail(email)
+    const name = fullName.trim()
+
+    const errors: FieldErrors = {}
+
+    if (!isValidFullName(name)) {
+      errors.fullName = 'Họ tên phải từ 1 đến 100 ký tự'
+    }
+
+    if (!isValidEmail(address)) {
+      errors.email = 'Email không hợp lệ'
+    }
+
+    if (!isValidPassword(signupPassword)) {
+      errors.password = 'Mật khẩu ít nhất 8 ký tự và tối đa 72 byte'
+    }
+
+    if (signupPassword !== signupConfirm) {
+      errors.confirmPassword = 'Mật khẩu xác nhận không trùng khớp'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    submitting.current = true
+    setLoading(true)
+
+    try {
+      const response = await authApi.register({
+        email: address,
+        password: signupPassword,
+        fullName: name,
+      })
+
+      setUser(response.data)
+      setFullName('')
+      setEmail('')
+      setSignupPassword('')
+      setSignupConfirm('')
+    } catch (error) {
+      handleError(error)
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
   }
-  const remaining = pending
-    ? Math.max(0, Math.ceil((pending.expiresAt - now) / 1000))
-    : 0
-  const resendRemaining = pending
-    ? Math.max(0, Math.ceil((pending.lastSentAt + 60000 - now) / 1000))
-    : 0
-  const formattedTime = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
+
+  async function logout() {
+    if (submitting.current) return
+
+    submitting.current = true
+    setLoading(true)
+
+    clearErrors()
+
+    try {
+      await authApi.logout()
+
+      setUser(null)
+      setLoginPassword('')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null)
+      } else {
+        handleError(error)
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
+  }
+
   return {
-    screen,
+    user,
+    initializing,
+    sessionError,
+    retrySession,
+    loading,
     alert,
-    pending,
+    fieldErrors,
+
     loginEmail,
     setLoginEmail,
     loginPassword,
     setLoginPassword,
+
     fullName,
     setFullName,
     email,
@@ -247,29 +260,10 @@ export function useEduQuizAuth() {
     setSignupPassword,
     signupConfirm,
     setSignupConfirm,
-    forgotEmail,
-    setForgotEmail,
-    resetPassword,
-    setResetPassword,
-    resetConfirm,
-    setResetConfirm,
-    otpDigits,
-    otpRefs,
-    successTitle,
-    successDescription,
-    welcomeName,
-    navigate,
-    signup,
+
+    clearErrors,
     signin,
-    forgot,
-    writeOTP,
-    otpKeyDown,
-    pasteOTP,
-    verifyOTP,
-    resendOTP,
-    reset,
-    resendRemaining,
-    formattedTime,
-    message,
+    signup,
+    logout,
   }
 }

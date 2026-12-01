@@ -1,6 +1,8 @@
+import { Link } from 'react-router'
 import { useAuth } from '../context/AuthContext'
 import PasswordField from '../components/PasswordField'
 import Rule from '../components/Rule'
+import { isValidPassword } from '../utils/auth'
 
 export default function SignupPage() {
   const {
@@ -13,7 +15,9 @@ export default function SignupPage() {
     setSignupPassword,
     signupConfirm,
     setSignupConfirm,
-    navigate,
+    loading,
+    fieldErrors,
+    clearErrors,
   } = useAuth()
   return (
     <section className="screen" id="signup">
@@ -32,6 +36,10 @@ export default function SignupPage() {
             onChange={(e) => setFullName(e.target.value)}
             required
           />
+
+          {fieldErrors.fullName && (
+            <p className="field-error">{fieldErrors.fullName}</p>
+          )}
         </div>
         <div className="field">
           <label htmlFor="signupEmail">Email</label>
@@ -42,8 +50,13 @@ export default function SignupPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={loading}
             required
           />
+
+          {fieldErrors.email && (
+            <p className="field-error">{fieldErrors.email}</p>
+          )}
         </div>
         <PasswordField
           id="signupPassword"
@@ -52,6 +65,8 @@ export default function SignupPage() {
           onChange={setSignupPassword}
           placeholder="Tạo mật khẩu"
           autoComplete="new-password"
+          disabled={loading}
+          error={fieldErrors.password}
         />
         <PasswordField
           id="signupConfirm"
@@ -60,6 +75,8 @@ export default function SignupPage() {
           onChange={setSignupConfirm}
           placeholder="Nhập lại mật khẩu"
           autoComplete="new-password"
+          disabled={loading}
+          error={fieldErrors.confirmPassword}
         />
         <div className="check-list">
           <Rule
@@ -78,15 +95,17 @@ export default function SignupPage() {
             Mật khẩu xác nhận trùng khớp
           </Rule>
         </div>
-        <button type="submit" className="primary">
-          Tiếp tục xác thực email →
+        <button type="submit" className="primary" disabled={loading}>
+          {loading ? 'Đang đăng ký ...' : 'Đăng ký →'}
         </button>
       </form>
       <p className="muted-center">
         Đã có tài khoản?{' '}
-        <button type="button" onClick={() => navigate('signin')}>
-          Đăng nhập
-        </button>
+        {!loading && (
+          <Link to="/login" onClick={clearErrors}>
+            Đăng nhập
+          </Link>
+        )}
       </p>
     </section>
   )

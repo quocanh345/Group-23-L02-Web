@@ -26,7 +26,7 @@ export const authApi = {
   },
 
   getMe() {
-    return apiRequest<void>('/api/auth/logout')
+    return apiRequest<ApiRespone<User>>('/api/auth/me')
   },
 
   logout() {

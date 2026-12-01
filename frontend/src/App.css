@@ -46,3 +46,22 @@
 .page-content {
   padding: 32px;
 }
+
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-user button {
+  cursor: pointer;
+  padding: 8px 12px;
+  border: 1px solid #e8e8f3;
+  border-radius: 8px;
+  background: white;
+}
+
+.header-user button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
