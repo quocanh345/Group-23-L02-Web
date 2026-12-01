@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { generateAccessToken } from './auth.utils.js'
 import { COOKIE_NAME, cookieOptions } from './auth.cookie.js'
 import { authService } from './auth.service.js'
-import { AppError } from '../../lib/errors.js'
+import { UnauthenticatedError } from '../../lib/errors.js'
 import { validate } from '../../lib/validate.js'
 import { registerSchema, loginSchema } from './auth.schema.js'
 
@@ -53,7 +53,7 @@ export const login = async (req: Request, res: Response) => {
 
 export const getMe = async (req: Request, res: Response) => {
   if (!req.user) {
-    throw new AppError('UNAUTHENTICATED', 'Bạn chưa đăng nhập')
+    throw new UnauthenticatedError()
   }
 
   const user = await authService.getCurrentUser(req.user.userId)

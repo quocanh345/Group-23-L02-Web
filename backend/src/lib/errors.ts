@@ -43,3 +43,10 @@ export class NotFoundError extends AppError {
     this.name = 'NotFoundError'
   }
 }
+
+export class UnauthenticatedError extends AppError {
+  constructor(message = 'Bạn chưa đăng nhập') {
+    super('UNAUTHENTICATED', message)
+    this.name = 'UnauthenticatedError'
+  }
+}
