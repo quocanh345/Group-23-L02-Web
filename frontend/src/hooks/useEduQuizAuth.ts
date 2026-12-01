@@ -1,0 +1,269 @@
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+
+import { authApi } from '../api/auth'
+import { ApiError } from '../api/client'
+import type { User } from '../api/types'
+
+import {
+  normalizeEmail,
+  isValidEmail,
+  isValidPassword,
+  isValidFullName,
+  isWithin72Bytes,
+} from '../utils/auth'
+
+type FieldErrors = Record<string, string>
+
+export function useEduQuizAuth() {
+  const [user, setUser] = useState<User | null>(null)
+
+  const [initializing, setInitializing] = useState(true)
+
+  const [loading, setLoading] = useState(false)
+
+  const [alert, setAlert] = useState<string | null>(null)
+
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+
+  const submitting = useRef(false)
+
+  const [sessionError, setSessionError] = useState<string | null>(null)
+
+  const [sessionCheck, setSessionCheck] = useState(0)
+
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [signupPassword, setSignupPassword] = useState('')
+  const [signupConfirm, setSignupConfirm] = useState('')
+
+  // Kiểm tra cookie khi mở hoặc tải lại trang
+  useEffect(() => {
+    let active = true
+
+    async function initializeAuth() {
+      try {
+        const response = await authApi.getMe()
+
+        if (active) {
+          setUser(response.data)
+        }
+      } catch (error) {
+        if (!active) return
+
+        if (error instanceof ApiError && error.status === 401) {
+          setUser(null)
+        } else {
+          setSessionError('Không thể kiểm tra phiên đăng nhập')
+        }
+      } finally {
+        if (active) {
+          setInitializing(false)
+        }
+      }
+    }
+
+    void initializeAuth()
+
+    return () => {
+      active = false
+    }
+  }, [sessionCheck])
+
+  function retrySession() {
+    setSessionError(null)
+    setInitializing(true)
+    setSessionCheck((value) => value + 1)
+  }
+
+  function clearErrors() {
+    setAlert(null)
+    setFieldErrors({})
+  }
+
+  function handleError(error: unknown) {
+    if (error instanceof ApiError) {
+      const errors: FieldErrors = {}
+
+      for (const detail of error.details) {
+        errors[detail.field] = detail.message
+      }
+
+      if (error.code === 'EMAIL_TAKEN') {
+        errors.email = 'Email này đã được đăng ký'
+      }
+
+      setFieldErrors(errors)
+
+      if (error.status === 401) {
+        setAlert('Email hoặc mật khẩu không đúng')
+      } else {
+        setAlert(error.message)
+      }
+
+      return
+    }
+
+    setAlert(
+      error instanceof Error
+        ? error.message
+        : 'Đã xảy ra lỗi, vui lòng thử lại',
+    )
+  }
+
+  async function signin(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (submitting.current) return
+
+    clearErrors()
+
+    const address = normalizeEmail(loginEmail)
+    const errors: FieldErrors = {}
+
+    if (!isValidEmail(address)) {
+      errors.email = 'Email không hợp lệ'
+    }
+
+    if (!loginPassword) {
+      errors.password = 'Vui lòng nhập mật khẩu'
+    } else if (!isWithin72Bytes(loginPassword)) {
+      errors.password = 'Mật khẩu không quá 72 byte'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    submitting.current = true
+    setLoading(true)
+
+    try {
+      const response = await authApi.login({
+        email: address,
+        password: loginPassword,
+      })
+
+      setUser(response.data)
+      setLoginPassword('')
+    } catch (error) {
+      handleError(error)
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
+  }
+
+  async function signup(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (submitting.current) return
+
+    clearErrors()
+
+    const address = normalizeEmail(email)
+    const name = fullName.trim()
+
+    const errors: FieldErrors = {}
+
+    if (!isValidFullName(name)) {
+      errors.fullName = 'Họ tên phải từ 1 đến 100 ký tự'
+    }
+
+    if (!isValidEmail(address)) {
+      errors.email = 'Email không hợp lệ'
+    }
+
+    if (!isValidPassword(signupPassword)) {
+      errors.password = 'Mật khẩu ít nhất 8 ký tự và tối đa 72 byte'
+    }
+
+    if (signupPassword !== signupConfirm) {
+      errors.confirmPassword = 'Mật khẩu xác nhận không trùng khớp'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    submitting.current = true
+    setLoading(true)
+
+    try {
+      const response = await authApi.register({
+        email: address,
+        password: signupPassword,
+        fullName: name,
+      })
+
+      setUser(response.data)
+      setFullName('')
+      setEmail('')
+      setSignupPassword('')
+      setSignupConfirm('')
+    } catch (error) {
+      handleError(error)
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
+  }
+
+  async function logout() {
+    if (submitting.current) return
+
+    submitting.current = true
+    setLoading(true)
+
+    clearErrors()
+
+    try {
+      await authApi.logout()
+
+      setUser(null)
+      setLoginPassword('')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null)
+      } else {
+        handleError(error)
+      }
+    } finally {
+      submitting.current = false
+      setLoading(false)
+    }
+  }
+
+  return {
+    user,
+    initializing,
+    sessionError,
+    retrySession,
+    loading,
+    alert,
+    fieldErrors,
+
+    loginEmail,
+    setLoginEmail,
+    loginPassword,
+    setLoginPassword,
+
+    fullName,
+    setFullName,
+    email,
+    setEmail,
+    signupPassword,
+    setSignupPassword,
+    signupConfirm,
+    setSignupConfirm,
+
+    clearErrors,
+    signin,
+    signup,
+    logout,
+  }
+}
