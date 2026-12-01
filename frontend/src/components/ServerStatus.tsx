@@ -25,8 +25,7 @@ async function fetchHealth(
 
     setHealth({
       kind: 'error',
-      message:
-        error instanceof Error ? error.message : 'Lỗi không xác định',
+      message: error instanceof Error ? error.message : 'Lỗi không xác định',
     })
   }
 }
@@ -74,15 +73,11 @@ export default function ServerStatus() {
 
           <p
             className={
-              health.data.database === 'ok'
-                ? 'status-success'
-                : 'status-error'
+              health.data.database === 'ok' ? 'status-success' : 'status-error'
             }
           >
             Database:{' '}
-            {health.data.database === 'ok'
-              ? 'Đã kết nối'
-              : 'Mất kết nối'}
+            {health.data.database === 'ok' ? 'Đã kết nối' : 'Mất kết nối'}
           </p>
 
           {health.data.status === 'error' && (
@@ -95,9 +90,7 @@ export default function ServerStatus() {
 
       {health.kind === 'error' && (
         <div role="alert">
-          <p className="status-error">
-            Backend: Không thể kiểm tra trạng thái
-          </p>
+          <p className="status-error">Backend: Không thể kiểm tra trạng thái</p>
 
           <p>Database: Chưa xác định</p>
 
@@ -110,9 +103,7 @@ export default function ServerStatus() {
         onClick={checkHealth}
         disabled={health.kind === 'loading'}
       >
-        {health.kind === 'loading'
-          ? 'Đang kiểm tra...'
-          : 'Kiểm tra lại'}
+        {health.kind === 'loading' ? 'Đang kiểm tra...' : 'Kiểm tra lại'}
       </button>
     </section>
   )
