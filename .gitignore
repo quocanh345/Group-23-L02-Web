@@ -151,3 +151,6 @@ vite.config.ts.timestamp-*
 # Postman local configuration
 /.postman/
 /postman/
+
+# macOS system files
+.DS_Store
