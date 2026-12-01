@@ -3,11 +3,16 @@ import MainLayout from '../layouts/MainLayout'
 import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
+import AuthLayout from '../layouts/AuthLayout'
 
 export default function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
+
+      <Route path="/login" element={<AuthLayout />} />
+
+      <Route path="/register" element={<AuthLayout />} />
 
       <Route element={<MainLayout />}>
         <Route
