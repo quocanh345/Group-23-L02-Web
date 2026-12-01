@@ -1,1 +1,29 @@
-/* Global styles are included in App.css to preserve the original EduQuiz design. */
+:root {
+  font-family: Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #20243a;
+  background: #f6f7ff;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+h1,
+h2 {
+  color: #20243a;
+}
