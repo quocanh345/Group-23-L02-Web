@@ -20,9 +20,7 @@ export default function SigninPage() {
 
       <h2>Đăng nhập tài khoản</h2>
 
-      <p className="sub">
-        Tiếp tục hành trình học tập cùng EduQuiz.
-      </p>
+      <p className="sub">Tiếp tục hành trình học tập cùng EduQuiz.</p>
 
       <form onSubmit={signin} noValidate>
         <div className="field">
@@ -40,9 +38,7 @@ export default function SigninPage() {
           />
 
           {fieldErrors.email && (
-            <p className="field-error">
-              {fieldErrors.email}
-            </p>
+            <p className="field-error">{fieldErrors.email}</p>
           )}
         </div>
 
@@ -57,11 +53,7 @@ export default function SigninPage() {
           error={fieldErrors.password}
         />
 
-        <button
-          type="submit"
-          className="primary"
-          disabled={loading}
-        >
+        <button type="submit" className="primary" disabled={loading}>
           {loading ? 'Đang đăng nhập...' : 'Đăng nhập →'}
         </button>
       </form>
@@ -70,7 +62,6 @@ export default function SigninPage() {
 
       <p className="muted-center">
         Chưa có tài khoản?{' '}
-
         {!loading && (
           <Link to="/register" onClick={clearErrors}>
             Tạo tài khoản mới
