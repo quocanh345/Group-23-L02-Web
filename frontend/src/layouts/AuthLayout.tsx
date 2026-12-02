@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/auth-context'
 import Hero from '../components/Hero'
 
 import '../Auth.css'
