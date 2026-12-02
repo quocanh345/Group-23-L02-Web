@@ -10,6 +10,7 @@ import {
 import {
   listQuestions,
   createQuestion,
+  bulkCreateQuestions,
 } from '../questions/question.controller.js'
 
 const subjectRouter = Router()
@@ -24,5 +25,6 @@ subjectRouter.delete('/:id', deleteSubject)
 
 subjectRouter.get('/:subjectId/questions', listQuestions)
 subjectRouter.post('/:subjectId/questions', createQuestion)
+subjectRouter.post('/:subjectId/questions/bulk', bulkCreateQuestions)
 
 export default subjectRouter

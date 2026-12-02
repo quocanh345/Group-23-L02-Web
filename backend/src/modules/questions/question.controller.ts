@@ -3,6 +3,7 @@ import { UnauthenticatedError } from '../../lib/errors.js'
 import { idParamSchema } from '../../lib/common.schema.js'
 import { validate } from '../../lib/validate.js'
 import {
+  bulkCreateQuestionsSchema,
   createQuestionSchema,
   listQuestionsQuerySchema,
   subjectIdParamSchema,
@@ -36,6 +37,14 @@ export const createQuestion = async (req: Request, res: Response) => {
   const data = validate(createQuestionSchema, req.body)
   const question = await questionService.create(userId, subjectId, data)
   return res.status(201).json({ data: question })
+}
+
+export const bulkCreateQuestions = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { subjectId } = validate(subjectIdParamSchema, req.params)
+  const data = validate(bulkCreateQuestionsSchema, req.body)
+  const result = await questionService.bulkCreate(userId, subjectId, data)
+  return res.status(201).json({ data: result })
 }
 
 export const getQuestion = async (req: Request, res: Response) => {
