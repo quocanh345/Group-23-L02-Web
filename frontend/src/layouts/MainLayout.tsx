@@ -21,6 +21,10 @@ export default function MainLayout() {
           <NavLink to="/exams/start">Chế độ làm bài</NavLink>
 
           <NavLink to="/history">Lịch sử làm bài</NavLink>
+
+          {user?.role === 'admin' && (
+            <NavLink to = "/admin">Quản trị hệ thống</NavLink>
+          )}
         </nav>
       </aside>
 
