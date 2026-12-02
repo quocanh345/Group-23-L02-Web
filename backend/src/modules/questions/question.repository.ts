@@ -8,6 +8,7 @@ import type {
   CreateQuestion,
   ListQuestionsQuery,
   UpdateQuestion,
+  BulkQuestion,
 } from './question.schema.js'
 
 export type QuestionWithOptions = Question & {
@@ -89,6 +90,37 @@ export class QuestionRepository {
         },
       },
       include,
+    })
+  }
+
+  async bulkCreate(
+    subjectId: number,
+    questions: BulkQuestion[],
+  ): Promise<QuestionWithOptions[]> {
+    return await prisma.$transaction(async (tx) => {
+      const createdQuestions: QuestionWithOptions[] = []
+
+      for (const question of questions) {
+        const { options, ...rest } = question
+
+        const createdQuestion = await tx.question.create({
+          data: {
+            ...rest,
+            subjectId,
+            answerOptions: {
+              create: options.map((option, index) => ({
+                ...option,
+                position: index + 1,
+              })),
+            },
+          },
+          include,
+        })
+
+        createdQuestions.push(createdQuestion)
+      }
+
+      return createdQuestions
     })
   }
 
