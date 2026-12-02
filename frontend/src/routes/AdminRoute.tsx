@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/auth-context'
 
 export default function AdminRoute() {
   const { user } = useAuth()
@@ -9,7 +9,7 @@ export default function AdminRoute() {
   }
 
   if (user.role !== 'admin') {
-    return <Navigate to="/subject" replace />
+    return <Navigate to="/subjects" replace />
   }
 
   return <Outlet />
