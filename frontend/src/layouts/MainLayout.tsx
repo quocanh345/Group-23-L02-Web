@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/auth-context'
 
 export default function MainLayout() {
   const { user, logout, loading, alert } = useAuth()
@@ -25,6 +25,7 @@ export default function MainLayout() {
           {user?.role === 'admin' && (
             <NavLink to="/admin">Quản trị hệ thống</NavLink>
           )}
+          <NavLink to="/system-status">Trạng thái hệ thống</NavLink>
         </nav>
       </aside>
 

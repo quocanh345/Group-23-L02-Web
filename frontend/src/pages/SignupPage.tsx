@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/auth-context'
 import PasswordField from '../components/PasswordField'
 import Rule from '../components/Rule'
 
@@ -33,6 +33,7 @@ export default function SignupPage() {
             placeholder="Nhập họ và tên của bạn"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+            disabled={loading}
             required
           />
 
