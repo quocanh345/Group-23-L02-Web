@@ -4,7 +4,11 @@ import type {
   Prisma,
   Question,
 } from '../../generated/prisma/client.js'
-import type { CreateQuestion, ListQuestionsQuery } from './question.schema.js'
+import type {
+  CreateQuestion,
+  ListQuestionsQuery,
+  UpdateQuestion,
+} from './question.schema.js'
 
 export type QuestionWithOptions = Question & {
   answerOptions: Omit<AnswerOption, 'questionId'>[]
@@ -86,5 +90,37 @@ export class QuestionRepository {
       },
       include,
     })
+  }
+
+  async update(
+    questionId: number,
+    data: UpdateQuestion,
+  ): Promise<QuestionWithOptions> {
+    const { options, ...rest } = data
+    return await prisma.$transaction(async (tx) => {
+      if (options) {
+        await tx.answerOption.deleteMany({ where: { questionId } })
+        await tx.answerOption.createMany({
+          data: options.map((option, index) => ({
+            ...option,
+            position: index + 1,
+            questionId,
+          })),
+        })
+      }
+
+      const question = await tx.question.update({
+        where: { id: questionId },
+        // Ghi updatedAt thủ công: khi chỉ sửa đáp án, bảng questions không có
+        // cột nào đổi nên Prisma sẽ không tự cập nhật updatedAt
+        data: { ...rest, updatedAt: new Date() },
+        include,
+      })
+      return question
+    })
+  }
+
+  async delete(questionId: number): Promise<void> {
+    await prisma.question.delete({ where: { id: questionId } })
   }
 }
