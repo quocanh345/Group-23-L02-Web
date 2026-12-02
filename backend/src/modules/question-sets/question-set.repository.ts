@@ -40,10 +40,9 @@ export type QuestionSetSummaryRow = Prisma.QuestionSetGetPayload<{
   include: typeof summaryInclude
 }>
 
-export type QuestionSetDetailRow =
-  Prisma.QuestionSetGetPayload<{
-    include: typeof detailInclude
-  }>
+export type QuestionSetDetailRow = Prisma.QuestionSetGetPayload<{
+  include: typeof detailInclude
+}>
 
 const ORDER_BY: Record<
   ListQuestionSetsQuery['sort'],
