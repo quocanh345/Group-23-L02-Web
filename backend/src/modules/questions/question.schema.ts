@@ -40,3 +40,7 @@ export const listQuestionsQuerySchema = paginationQuerySchema.extend({
 })
 
 export type ListQuestionsQuery = z.infer<typeof listQuestionsQuerySchema>
+
+export const updateQuestionSchema = createQuestionSchema.partial()
+
+export type UpdateQuestion = z.infer<typeof updateQuestionSchema>

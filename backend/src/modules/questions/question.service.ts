@@ -2,7 +2,11 @@ import { NotFoundError } from '../../lib/errors.js'
 import { subjectService } from '../subjects/subject.service.js'
 import { QuestionRepository } from './question.repository.js'
 import type { QuestionWithOptions } from './question.repository.js'
-import type { CreateQuestion, ListQuestionsQuery } from './question.schema.js'
+import type {
+  CreateQuestion,
+  ListQuestionsQuery,
+  UpdateQuestion,
+} from './question.schema.js'
 
 class QuestionService {
   constructor(private readonly questionRepository: QuestionRepository) {}
@@ -34,6 +38,20 @@ class QuestionService {
     )
     if (!question) throw new NotFoundError('Câu hỏi không tồn tại')
     return this.toQuestion(question)
+  }
+
+  async update(userId: number, questionId: number, data: UpdateQuestion) {
+    await this.findById(userId, questionId)
+    const updatedQuestion = await this.questionRepository.update(
+      questionId,
+      data,
+    )
+    return this.toQuestion(updatedQuestion)
+  }
+
+  async delete(userId: number, questionId: number) {
+    await this.findById(userId, questionId)
+    await this.questionRepository.delete(questionId)
   }
 }
 

@@ -6,6 +6,7 @@ import {
   createQuestionSchema,
   listQuestionsQuerySchema,
   subjectIdParamSchema,
+  updateQuestionSchema,
 } from './question.schema.js'
 import { questionService } from './question.service.js'
 
@@ -42,4 +43,19 @@ export const getQuestion = async (req: Request, res: Response) => {
   const { id } = validate(idParamSchema, req.params)
   const question = await questionService.findById(userId, id)
   return res.status(200).json({ data: question })
+}
+
+export const updateQuestion = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { id } = validate(idParamSchema, req.params)
+  const data = validate(updateQuestionSchema, req.body)
+  const updatedQuestion = await questionService.update(userId, id, data)
+  return res.status(200).json({ data: updatedQuestion })
+}
+
+export const deleteQuestion = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+  const { id } = validate(idParamSchema, req.params)
+  await questionService.delete(userId, id)
+  return res.status(204).send()
 }
