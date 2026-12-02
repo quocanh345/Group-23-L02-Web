@@ -1,0 +1,90 @@
+import prisma from '../../lib/prisma.js'
+import type {
+  AnswerOption,
+  Prisma,
+  Question,
+} from '../../generated/prisma/client.js'
+import type { CreateQuestion, ListQuestionsQuery } from './question.schema.js'
+
+export type QuestionWithOptions = Question & {
+  answerOptions: Omit<AnswerOption, 'questionId'>[]
+}
+
+const include = {
+  answerOptions: {
+    select: { id: true, content: true, isCorrect: true, position: true },
+    orderBy: { position: 'asc' as const },
+  },
+}
+
+const ORDER_BY: Record<
+  ListQuestionsQuery['sort'],
+  Prisma.QuestionOrderByWithRelationInput
+> = {
+  createdAt: { createdAt: 'asc' },
+  '-createdAt': { createdAt: 'desc' },
+  updatedAt: { updatedAt: 'asc' },
+  '-updatedAt': { updatedAt: 'desc' },
+}
+
+export class QuestionRepository {
+  async findManyBySubjectId(
+    subjectId: number,
+    query: ListQuestionsQuery,
+  ): Promise<{ rows: QuestionWithOptions[]; total: number }> {
+    const { page, pageSize, q, topic, difficulty, source, sort } = query
+
+    const where: Prisma.QuestionWhereInput = {
+      subjectId,
+      content: q ? { contains: q, mode: 'insensitive' } : undefined,
+      topic: topic ? topic : undefined,
+      difficulty,
+      source,
+    }
+
+    const [rows, total] = await prisma.$transaction([
+      prisma.question.findMany({
+        where,
+        orderBy: [ORDER_BY[sort], { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include,
+      }),
+      prisma.question.count({ where }),
+    ])
+
+    return { rows, total }
+  }
+
+  async findOneById(
+    userId: number,
+    questionId: number,
+  ): Promise<QuestionWithOptions | null> {
+    return await prisma.question.findFirst({
+      where: { id: questionId, subject: { ownerId: userId } },
+      include,
+    })
+  }
+
+  async create(
+    subjectId: number,
+    data: CreateQuestion,
+  ): Promise<QuestionWithOptions> {
+    const { options, ...rest } = data
+
+    return await prisma.question.create({
+      data: {
+        ...rest,
+        subjectId,
+        source: 'manual',
+        answerOptions: {
+          create: options.map((option, index) => ({
+            ...option,
+            position: index + 1,
+          })),
+        },
+      },
+      include,
+    })
+  }
+}

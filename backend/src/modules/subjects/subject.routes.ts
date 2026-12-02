@@ -7,6 +7,10 @@ import {
   updateSubject,
   deleteSubject,
 } from './subject.controller.js'
+import {
+  listQuestions,
+  createQuestion,
+} from '../questions/question.controller.js'
 
 const subjectRouter = Router()
 
@@ -17,5 +21,8 @@ subjectRouter.post('/', createSubject)
 subjectRouter.get('/:id', getSubject)
 subjectRouter.patch('/:id', updateSubject)
 subjectRouter.delete('/:id', deleteSubject)
+
+subjectRouter.get('/:subjectId/questions', listQuestions)
+subjectRouter.post('/:subjectId/questions', createQuestion)
 
 export default subjectRouter
