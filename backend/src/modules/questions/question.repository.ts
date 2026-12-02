@@ -111,7 +111,9 @@ export class QuestionRepository {
 
       const question = await tx.question.update({
         where: { id: questionId },
-        data: rest,
+        // Ghi updatedAt thủ công: khi chỉ sửa đáp án, bảng questions không có
+        // cột nào đổi nên Prisma sẽ không tự cập nhật updatedAt
+        data: { ...rest, updatedAt: new Date() },
         include,
       })
       return question
