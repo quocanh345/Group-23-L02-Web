@@ -9,6 +9,7 @@ import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import SigninPage from '../pages/SigninPage'
 import SignupPage from '../pages/SignupPage'
+import SystemStatusPage from '../pages/SystemStatusPage'
 
 export default function AppRouter() {
   return (
@@ -18,7 +19,6 @@ export default function AppRouter() {
       {/* Trang công khai */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<SigninPage />} />
-
         <Route path="/register" element={<SignupPage />} />
       </Route>
 
@@ -56,6 +56,8 @@ export default function AppRouter() {
             path="/settings"
             element={<PlaceholderPage title="Cài đặt" />}
           />
+
+          <Route path="/system-status" element={<SystemStatusPage />} />
         </Route>
       </Route>
 

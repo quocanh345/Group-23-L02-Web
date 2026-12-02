@@ -21,6 +21,7 @@ export default function MainLayout() {
           <NavLink to="/exams/start">Chế độ làm bài</NavLink>
 
           <NavLink to="/history">Lịch sử làm bài</NavLink>
+          <NavLink to="/system-status">Trạng thái hệ thống</NavLink>
         </nav>
       </aside>
 
