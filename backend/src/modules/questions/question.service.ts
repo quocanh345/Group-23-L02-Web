@@ -1,0 +1,40 @@
+import { NotFoundError } from '../../lib/errors.js'
+import { subjectService } from '../subjects/subject.service.js'
+import { QuestionRepository } from './question.repository.js'
+import type { QuestionWithOptions } from './question.repository.js'
+import type { CreateQuestion, ListQuestionsQuery } from './question.schema.js'
+
+class QuestionService {
+  constructor(private readonly questionRepository: QuestionRepository) {}
+
+  toQuestion(question: QuestionWithOptions) {
+    const { answerOptions, ...rest } = question
+    return { ...rest, options: answerOptions }
+  }
+
+  async findAll(userId: number, subjectId: number, query: ListQuestionsQuery) {
+    await subjectService.checkSubject(userId, subjectId)
+    const { rows, total } = await this.questionRepository.findManyBySubjectId(
+      subjectId,
+      query,
+    )
+    return { questions: rows.map((row) => this.toQuestion(row)), total }
+  }
+
+  async create(userId: number, subjectId: number, data: CreateQuestion) {
+    await subjectService.checkSubject(userId, subjectId)
+    const question = await this.questionRepository.create(subjectId, data)
+    return this.toQuestion(question)
+  }
+
+  async findById(userId: number, questionId: number) {
+    const question = await this.questionRepository.findOneById(
+      userId,
+      questionId,
+    )
+    if (!question) throw new NotFoundError('Câu hỏi không tồn tại')
+    return this.toQuestion(question)
+  }
+}
+
+export const questionService = new QuestionService(new QuestionRepository())

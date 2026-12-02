@@ -1,0 +1,42 @@
+import * as z from 'zod'
+import { idSchema, paginationQuerySchema } from '../../lib/common.schema.js'
+
+export const subjectIdParamSchema = z.object({ subjectId: idSchema })
+
+const difficulty = z.enum(['easy', 'medium', 'hard'])
+
+const options = z
+  .array(
+    z.object({
+      content: z.string().trim().min(1).max(1000),
+      isCorrect: z.boolean(),
+    }),
+  )
+  .min(2)
+  .max(6)
+  .refine(
+    (options) => options.filter((option) => option.isCorrect).length === 1,
+    { message: 'Phải có đúng 1 đáp án đúng' },
+  )
+
+export const createQuestionSchema = z.object({
+  content: z.string().trim().min(1).max(5000),
+  explanation: z.string().max(5000).optional().nullable(),
+  topic: z.string().trim().max(100).optional().nullable(),
+  difficulty: difficulty.optional(),
+  options: options,
+})
+
+export type CreateQuestion = z.infer<typeof createQuestionSchema>
+
+export const listQuestionsQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().optional(),
+  topic: z.string().trim().optional(),
+  difficulty: difficulty.optional(),
+  source: z.enum(['manual', 'ai']).optional(),
+  sort: z
+    .enum(['createdAt', '-createdAt', 'updatedAt', '-updatedAt'])
+    .default('-createdAt'),
+})
+
+export type ListQuestionsQuery = z.infer<typeof listQuestionsQuerySchema>
