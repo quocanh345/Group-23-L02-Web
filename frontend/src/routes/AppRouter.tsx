@@ -1,5 +1,4 @@
 import { Navigate, Route, Routes } from 'react-router'
-
 import MainLayout from '../layouts/MainLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute from './ProtectedRoute'
@@ -11,6 +10,7 @@ import NotFoundPage from '../pages/NotFoundPage'
 import SigninPage from '../pages/SigninPage'
 import SignupPage from '../pages/SignupPage'
 import SystemStatusPage from '../pages/SystemStatusPage'
+import SubjectDetailPage from '../pages/SubjectDetailPage'
 
 export default function AppRouter() {
   return (
@@ -32,6 +32,8 @@ export default function AppRouter() {
           />
 
           <Route path="/subjects" element={<SubjectsPage />} />
+
+          <Route path="/subjects/:id" element={<SubjectDetailPage />} />
 
           <Route
             path="/exams/manual"

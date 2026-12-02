@@ -108,3 +108,259 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.subjects-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.subjects-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.subjects-heading h1 {
+  margin-bottom: 8px;
+}
+
+.subjects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.subjects-toolbar input,
+.subjects-toolbar select {
+  padding: 12px;
+  border: 1px solid #ddd8eb;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+.subjects-toolbar input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.subject-card {
+  padding: 22px;
+  background: white;
+  border: 1px solid #e6e1f2;
+  border-radius: 14px;
+}
+
+.subject-card h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.subject-card p {
+  color: #60657b;
+}
+
+.subjects-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.subjects-pagination button,
+.subjects-page [role='alert'] button {
+  padding: 10px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
+
+.subjects-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.subjects-empty {
+  padding: 48px 24px;
+  text-align: center;
+  background: white;
+  border-radius: 14px;
+}
+
+.subjects-heading > button {
+  padding: 11px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #7146e8;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.subjects-heading > button:hover {
+  background: #5b32cb;
+}
+
+.subject-card {
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.subject-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(64, 45, 130, 0.1);
+}
+
+.subject-card h2 a {
+  color: #20243a;
+  text-decoration: none;
+}
+
+.subject-card h2 a:hover {
+  color: #7146e8;
+}
+
+.subject-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.subject-card-actions button {
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #d7cfee;
+  color: #5b32cb;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.subject-card-actions button:hover:not(:disabled) {
+  background: #f3efff;
+}
+
+.subject-card-actions .subject-delete-button {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.subject-card-actions .subject-delete-button:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.subject-card-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.subject-form-wrapper {
+  margin-bottom: 24px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #e6e1f2;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(64, 45, 130, 0.06);
+}
+
+.subject-form h2 {
+  margin: 0 0 20px;
+  color: #20243a;
+}
+
+.subject-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.subject-form label {
+  font-weight: 600;
+  color: #30354f;
+}
+
+.subject-form input,
+.subject-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #20243a;
+  font: inherit;
+}
+
+.subject-form input:focus,
+.subject-form textarea:focus {
+  outline: 2px solid #b3a0ff;
+  outline-offset: 1px;
+}
+
+.subject-form .field-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.subject-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.subject-form-actions button {
+  padding: 10px 18px;
+  border: 1px solid #ddd8eb;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.subject-form-actions button[type='submit'] {
+  background: #7146e8;
+  border-color: #7146e8;
+  color: white;
+  font-weight: 600;
+}
+
+.subject-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.subject-back-link {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 16px;
+  color: #7146e8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.subject-back-link:hover {
+  text-decoration: underline;
+}
+
+.subjects-page > .subject-card h1 {
+  margin-top: 0;
+}

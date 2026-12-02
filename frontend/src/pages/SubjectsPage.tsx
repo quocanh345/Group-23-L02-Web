@@ -1,8 +1,289 @@
+import { useEffect, useState } from 'react'
+import { subjectsApi, type SubjectSort } from '../api/subjects'
+import type { Subject, PaginationMeta } from '../api/types'
+import SubjectForm from '../components/SubjectForm'
+import { Link } from 'react-router'
+
+type LoadState = 'loading' | 'success' | 'error'
+
+const PAGE_SIZE = 6
+
 export default function SubjectsPage() {
+  const [subjects, setSubjects] = useState<Subject[]>([])
+  const [showForm, setShowForm] = useState(false)
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [meta, setMeta] = useState<PaginationMeta>({
+    page: 1,
+    pageSize: PAGE_SIZE,
+    total: 0,
+  })
+
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SubjectSort>('-createdAt')
+
+  const [status, setStatus] = useState<LoadState>('loading')
+  const [error, setError] = useState('')
+  const [retryKey, setRetryKey] = useState(0)
+
+  // Chờ người dùng ngừng gõ 350ms rồi mới tìm kiếm
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search.trim())
+    }, 350)
+
+    return () => clearTimeout(timer)
+  }, [search])
+
+  // Gọi API khi tìm kiếm, sắp xếp hoặc đổi trang
+  useEffect(() => {
+    let active = true
+
+    subjectsApi
+      .getAll({
+        page,
+        pageSize: PAGE_SIZE,
+        q: query,
+        sort,
+      })
+      .then((response) => {
+        if (!active) return
+
+        setSubjects(response.data)
+        setMeta(response.meta)
+        setError('')
+        setStatus('success')
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách môn học',
+        )
+        setStatus('error')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [page, query, sort, retryKey])
+
+  const totalPages = Math.max(1, Math.ceil(meta.total / meta.pageSize))
+
+  function handleSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+    setStatus('loading')
+  }
+
+  function handleSort(value: SubjectSort) {
+    setSort(value)
+    setPage(1)
+    setStatus('loading')
+  }
+
+  function changePage(nextPage: number) {
+    setPage(nextPage)
+    setStatus('loading')
+  }
+
+  function retry() {
+    setStatus('loading')
+    setRetryKey((value) => value + 1)
+  }
+
+  function openCreateForm() {
+    setEditingSubject(null)
+    setShowForm(true)
+  }
+
+  function openEditForm(subject: Subject) {
+    setEditingSubject(subject)
+    setShowForm(true)
+  }
+
+  async function handleDelete(subject: Subject) {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa môn "${subject.name}"?\n\n` +
+        'Toàn bộ câu hỏi, đề thi và lịch sử làm bài liên quan cũng sẽ bị xóa. ' +
+        'Thao tác này không thể hoàn tác.',
+    )
+
+    if (!confirmed) return
+
+    setDeletingId(subject.id)
+    setDeleteError('')
+
+    try {
+      await subjectsApi.remove(subject.id)
+
+      setPage(1)
+      setStatus('loading')
+      setRetryKey((value) => value + 1)
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể xóa môn học. Vui lòng thử lại.',
+      )
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  function handleFormSuccess() {
+    setShowForm(false)
+    setEditingSubject(null)
+    setPage(1)
+    setStatus('loading')
+    setRetryKey((value) => value + 1)
+  }
+
   return (
-    <section>
-      <h1>Danh sách môn học</h1>
-      <p>Trang quản lý các môn học của EduQuiz.</p>
+    <section className="subjects-page">
+      <header className="subjects-heading">
+        <div>
+          <h1>Danh sách môn học</h1>
+          <p>Quản lý các môn học của bạn trên EduQuiz.</p>
+        </div>
+
+        <button type="button" onClick={openCreateForm}>
+          + Tạo môn học
+        </button>
+      </header>
+
+      {deleteError && (
+        <p className="status-error" role="alert">
+          {deleteError}
+        </p>
+      )}
+
+      {showForm && (
+        <SubjectForm
+          key={editingSubject?.id ?? 'new'}
+          subject={editingSubject}
+          onSuccess={handleFormSuccess}
+          onCancel={() => setShowForm(false)}
+        />
+      )}
+
+      <div className="subjects-toolbar">
+        <input
+          type="search"
+          placeholder="Tìm kiếm môn học..."
+          aria-label="Tìm kiếm môn học"
+          value={search}
+          onChange={(event) => handleSearch(event.target.value)}
+        />
+
+        <select
+          aria-label="Sắp xếp môn học"
+          value={sort}
+          onChange={(event) => handleSort(event.target.value as SubjectSort)}
+        >
+          <option value="-createdAt">Mới nhất</option>
+          <option value="createdAt">Cũ nhất</option>
+          <option value="name">Tên A → Z</option>
+          <option value="-name">Tên Z → A</option>
+        </select>
+      </div>
+
+      {status === 'loading' && (
+        <p role="status">Đang tải danh sách môn học...</p>
+      )}
+
+      {status === 'error' && (
+        <div role="alert">
+          <p>Không thể tải danh sách môn học: {error}</p>
+          <button type="button" onClick={retry}>
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {status === 'success' && (
+        <>
+          {subjects.length === 0 ? (
+            <div className="subjects-empty">
+              <h2>Không tìm thấy môn học</h2>
+              <p>
+                {query
+                  ? 'Hãy thử một từ khóa khác.'
+                  : 'Bạn chưa tạo môn học nào.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <p>Tổng số môn học: {meta.total}</p>
+
+              <div className="subjects-grid">
+                {subjects.map((subject) => (
+                  <article key={subject.id} className="subject-card">
+                    <h2>
+                      <Link to={`/subjects/${subject.id}`}>{subject.name}</Link>
+                    </h2>
+
+                    <p>
+                      {subject.description || 'Chưa có mô tả cho môn học này.'}
+                    </p>
+
+                    <p>Số câu hỏi: {subject.questionCount}</p>
+
+                    <p>Số đề thi: {subject.questionSetCount}</p>
+
+                    <div className="subject-card-actions">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(subject)}
+                      >
+                        Sửa môn học
+                      </button>
+
+                      <button
+                        type="button"
+                        className="subject-delete-button"
+                        onClick={() => void handleDelete(subject)}
+                        disabled={deletingId !== null}
+                      >
+                        {deletingId === subject.id
+                          ? 'Đang xóa...'
+                          : 'Xóa môn học'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="subjects-pagination">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => changePage(page - 1)}
+                >
+                  Trang trước
+                </button>
+
+                <span>
+                  Trang {page} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => changePage(page + 1)}
+                >
+                  Trang sau
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
     </section>
   )
 }
