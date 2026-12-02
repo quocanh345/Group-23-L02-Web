@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import MainLayout from '../layouts/MainLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute from './ProtectedRoute'
+import AdminRoute from './AdminRoute'
 
 import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
@@ -56,6 +57,13 @@ export default function AppRouter() {
             path="/settings"
             element={<PlaceholderPage title="Cài đặt" />}
           />
+          {/* Trang chỉ dành cho admin */}
+          <Route element={<AdminRoute />}>
+            <Route
+              path="/admin"
+              element={<PlaceholderPage title="Quản trị hệ thống" />}
+            />
+          </Route>
 
           <Route path="/system-status" element={<SystemStatusPage />} />
         </Route>
