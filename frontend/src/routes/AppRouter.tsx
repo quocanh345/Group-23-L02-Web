@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import MainLayout from '../layouts/MainLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute from './ProtectedRoute'
-import AdminRoute from './AdminRoute';
+import AdminRoute from './AdminRoute'
 
 import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
@@ -66,8 +66,6 @@ export default function AppRouter() {
           </Route>
         </Route>
       </Route>
-
-      
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
