@@ -811,3 +811,104 @@
 .question-set-detail-link:hover {
   background: #f5f3ff;
 }
+
+/* Issue #42 - Start Attempt Page */
+
+.start-attempt-page {
+  max-width: 900px;
+}
+
+.start-attempt-page header {
+  margin-bottom: 24px;
+}
+
+.start-attempt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px;
+  border: 1px solid #e5e0f4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.start-attempt-form > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.start-attempt-form label,
+.start-attempt-form legend {
+  font-weight: 600;
+}
+
+.start-attempt-form select,
+.start-attempt-form input[type='number'] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #20243a;
+  font: inherit;
+}
+
+.start-attempt-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #e5e0f4;
+  border-radius: 10px;
+}
+
+.start-attempt-form legend {
+  padding: 0 8px;
+}
+
+.start-attempt-form fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.start-attempt-form input[type='radio'] {
+  accent-color: #7146e8;
+}
+
+.start-attempt-form > button[type='submit'] {
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #7146e8;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.start-attempt-form > button[type='submit']:hover:not(:disabled) {
+  background: #5b32cb;
+}
+
+.start-attempt-form > button[type='submit']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.start-attempt-form .field-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .start-attempt-form {
+    padding: 16px;
+  }
+}
