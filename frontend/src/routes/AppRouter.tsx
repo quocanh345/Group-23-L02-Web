@@ -14,6 +14,7 @@ import SubjectDetailPage from '../pages/SubjectDetailPage'
 import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
+import StartAttemptPage from '../pages/StartAttemptPage'
 
 export default function AppRouter() {
   return (
@@ -63,10 +64,7 @@ export default function AppRouter() {
             element={<PlaceholderPage title="Tạo đề tự động" />}
           />
 
-          <Route
-            path="/exams/start"
-            element={<PlaceholderPage title="Chọn chế độ làm bài" />}
-          />
+          <Route path="/exams/start" element={<StartAttemptPage />} />
 
           <Route
             path="/history"
