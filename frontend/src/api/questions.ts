@@ -4,6 +4,7 @@ import type {
   Difficulty,
   PaginatedRespone,
   Question,
+  QuestionInput,
   QuestionSource,
 } from './types'
 
@@ -19,6 +20,8 @@ export interface QuestionQuery {
   source?: QuestionSource
   sort?: QuestionSort
 }
+
+export type UpdateQuestionInput = Partial<QuestionInput>
 
 export const questionsApi = {
   getAll(subjectId: number, params: QuestionQuery = {}) {
@@ -51,6 +54,23 @@ export const questionsApi = {
 
   getById(id: number) {
     return apiRequest<ApiRespone<Question>>(`/api/questions/${id}`)
+  },
+
+  create(subjectId: number, data: QuestionInput) {
+    return apiRequest<ApiRespone<Question>>(
+      `/api/subjects/${subjectId}/questions`,
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
+  },
+
+  update(id: number, data: UpdateQuestionInput) {
+    return apiRequest<ApiRespone<Question>>(`/api/questions/${id}`, {
+      method: 'PATCH',
+      body: data,
+    })
   },
 
   remove(id: number) {
