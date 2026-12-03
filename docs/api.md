@@ -662,6 +662,8 @@ Xóa đề và các lượt làm đề đó. Câu hỏi vẫn còn trong ngân h
 
 Server tự đặt `startedAt`. Người làm bài lấy từ thông tin đăng nhập.
 
+Lượt làm bài gồm **toàn bộ câu của đề**, theo thứ tự trong đề. Muốn chọn số câu, hãy tạo đề gồm đúng các câu đó (mục 6).
+
 **201 Created**: trả `AttemptDetail`. Mọi câu đều chưa có đáp án và giải thích.
 
 ```json
