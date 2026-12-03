@@ -25,11 +25,19 @@ export default function SubjectsPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SubjectSort>('-createdAt')
 
-  const [status, setStatus] = useState<LoadState>('loading')
+  const [loadResult, setLoadResult] = useState<{
+    key: string
+    status: LoadState
+  }>({
+    key: '',
+    status: 'loading',
+  })
   const [error, setError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
+  const requestKey = JSON.stringify([page, query, sort, retryKey])
+  const status: LoadState =
+    loadResult.key === requestKey ? loadResult.status : 'loading'
 
-  // Chờ người dùng ngừng gõ 350ms rồi mới tìm kiếm
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search.trim())
@@ -55,7 +63,10 @@ export default function SubjectsPage() {
         setSubjects(response.data)
         setMeta(response.meta)
         setError('')
-        setStatus('success')
+        setLoadResult({
+          key: requestKey,
+          status: 'success',
+        })
       })
       .catch((err: unknown) => {
         if (!active) return
@@ -65,35 +76,34 @@ export default function SubjectsPage() {
             ? err.message
             : 'Không thể tải danh sách môn học',
         )
-        setStatus('error')
+        setLoadResult({
+          key: requestKey,
+          status: 'error',
+        })
       })
 
     return () => {
       active = false
     }
-  }, [page, query, sort, retryKey])
+  }, [page, query, sort, requestKey])
 
   const totalPages = Math.max(1, Math.ceil(meta.total / meta.pageSize))
 
   function handleSearch(value: string) {
     setSearch(value)
     setPage(1)
-    setStatus('loading')
   }
 
   function handleSort(value: SubjectSort) {
     setSort(value)
     setPage(1)
-    setStatus('loading')
   }
 
   function changePage(nextPage: number) {
     setPage(nextPage)
-    setStatus('loading')
   }
 
   function retry() {
-    setStatus('loading')
     setRetryKey((value) => value + 1)
   }
 
@@ -123,7 +133,6 @@ export default function SubjectsPage() {
       await subjectsApi.remove(subject.id)
 
       setPage(1)
-      setStatus('loading')
       setRetryKey((value) => value + 1)
     } catch (error) {
       setDeleteError(
@@ -140,7 +149,6 @@ export default function SubjectsPage() {
     setShowForm(false)
     setEditingSubject(null)
     setPage(1)
-    setStatus('loading')
     setRetryKey((value) => value + 1)
   }
 
@@ -199,7 +207,10 @@ export default function SubjectsPage() {
 
       {status === 'error' && (
         <div role="alert">
-          <p>Không thể tải danh sách môn học: {error}</p>
+          <p>
+            Không thể tải danh sách môn học:{' '}
+            {loadResult.key === requestKey ? error : ''}
+          </p>
           <button type="button" onClick={retry}>
             Thử lại
           </button>
