@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-
 import { questionsApi, type QuestionSort } from '../api/questions'
 import type {
   Difficulty,
@@ -9,13 +8,13 @@ import type {
   PaginationMeta,
 } from '../api/types'
 import QuestionCard from '../components/QuestionCard'
+import QuestionForm from '../components/QuestionForm'
 
 const PAGE_SIZE = 10
 
 export default function QuestionBankPage() {
   const { id } = useParams<{ id: string }>()
   const subjectId = Number(id)
-
   const [questions, setQuestions] = useState<Question[]>([])
   const [meta, setMeta] = useState<PaginationMeta>({
     page: 1,
@@ -29,12 +28,13 @@ export default function QuestionBankPage() {
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [source, setSource] = useState<QuestionSource | ''>('')
   const [sort, setSort] = useState<QuestionSort>('-createdAt')
-
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [retryKey, setRetryKey] = useState(0)
+  const [showForm, setShowForm] = useState(false)
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -86,8 +86,28 @@ export default function QuestionBankPage() {
     setLoading(true)
   }
 
-  function handleEdit(_question: Question) {
-    window.alert('Chức năng sửa câu hỏi sẽ được kết nối với form ở Issue #31.')
+  function handleEdit(question: Question) {
+    setEditingQuestion(question)
+    setShowForm(true)
+  }
+
+  function handleCreate() {
+    setEditingQuestion(null)
+    setShowForm(true)
+  }
+
+  function handleCancelForm() {
+    setShowForm(false)
+    setEditingQuestion(null)
+  }
+
+  function handleFormSuccess() {
+    setShowForm(false)
+    setEditingQuestion(null)
+
+    setPage(1)
+    setLoading(true)
+    setRetryKey((value) => value + 1)
   }
 
   async function handleDelete(question: Question) {
@@ -132,7 +152,25 @@ export default function QuestionBankPage() {
           <h1>Ngân hàng câu hỏi</h1>
           <p>Quản lý câu hỏi của môn học.</p>
         </div>
+
+        <button
+          type="button"
+          className="question-create-button"
+          onClick={handleCreate}
+        >
+          + Thêm câu hỏi
+        </button>
       </header>
+
+      {showForm && (
+        <QuestionForm
+          key={editingQuestion?.id ?? 'new'}
+          subjectId={subjectId}
+          question={editingQuestion}
+          onSuccess={handleFormSuccess}
+          onCancel={handleCancelForm}
+        />
+      )}
 
       <div className="question-bank-filters">
         <input
