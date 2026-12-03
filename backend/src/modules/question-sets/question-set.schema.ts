@@ -1,0 +1,34 @@
+import * as z from 'zod'
+import { idSchema, paginationQuerySchema } from '../../lib/common.schema.js'
+
+export const subjectIdParamSchema = z.object({
+  subjectId: idSchema,
+})
+
+const questionIds = z
+  .array(z.number().int().positive().max(2147483647))
+  .min(1, 'Đề phải có ít nhất 1 câu hỏi')
+  .max(200, 'Đề chỉ được có tối đa 200 câu hỏi')
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: 'Danh sách câu hỏi không được trùng lặp',
+  })
+
+export const createQuestionSetSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  questionIds,
+})
+
+export type CreateQuestionSet = z.infer<typeof createQuestionSetSchema> //Tự tạo kiểu TypeScript từ Zod schema, tránh phải khai báo lại
+
+export const updateQuestionSetSchema = createQuestionSetSchema.partial()
+
+export type UpdateQuestionSet = z.infer<typeof updateQuestionSetSchema>
+
+export const listQuestionSetsQuerySchema = paginationQuerySchema.extend({
+  type: z.enum(['manual', 'ai', 'review']).optional(),
+  sort: z
+    .enum(['title', '-title', 'createdAt', '-createdAt'])
+    .default('-createdAt'),
+})
+
+export type ListQuestionSetsQuery = z.infer<typeof listQuestionSetsQuerySchema>

@@ -44,3 +44,18 @@ export type ListQuestionsQuery = z.infer<typeof listQuestionsQuerySchema>
 export const updateQuestionSchema = createQuestionSchema.partial()
 
 export type UpdateQuestion = z.infer<typeof updateQuestionSchema>
+
+// Một câu trong danh sách thêm nhiều câu: như câu tạo lẻ, thêm source và sourceExcerpt
+export const bulkQuestionSchema = createQuestionSchema.extend({
+  source: z.enum(['manual', 'ai']).optional(),
+  sourceExcerpt: z.string().max(2000).optional().nullable(),
+})
+
+export type BulkQuestion = z.infer<typeof bulkQuestionSchema>
+
+// Body của POST /api/subjects/:subjectId/questions/bulk
+export const bulkCreateQuestionsSchema = z.object({
+  questions: z.array(bulkQuestionSchema).min(1).max(100),
+})
+
+export type BulkCreateQuestions = z.infer<typeof bulkCreateQuestionsSchema>
