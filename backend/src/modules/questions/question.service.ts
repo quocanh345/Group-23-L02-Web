@@ -3,6 +3,7 @@ import { subjectService } from '../subjects/subject.service.js'
 import { QuestionRepository } from './question.repository.js'
 import type { QuestionWithOptions } from './question.repository.js'
 import type {
+  BulkCreateQuestions,
   CreateQuestion,
   ListQuestionsQuery,
   UpdateQuestion,
@@ -29,6 +30,23 @@ class QuestionService {
     await subjectService.checkSubject(userId, subjectId)
     const question = await this.questionRepository.create(subjectId, data)
     return this.toQuestion(question)
+  }
+
+  async bulkCreate(
+    userId: number,
+    subjectId: number,
+    data: BulkCreateQuestions,
+  ) {
+    // Kiểm tra môn trước: sai môn thì trả 404, chưa ghi gì vào DB
+    await subjectService.checkSubject(userId, subjectId)
+    const questions = await this.questionRepository.bulkCreate(
+      subjectId,
+      data.questions,
+    )
+    return {
+      createdCount: questions.length,
+      questions: questions.map((question) => this.toQuestion(question)),
+    }
   }
 
   async findById(userId: number, questionId: number) {
