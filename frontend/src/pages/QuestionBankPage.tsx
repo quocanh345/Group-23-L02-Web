@@ -1,0 +1,279 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+
+import { questionsApi, type QuestionSort } from '../api/questions'
+import type {
+  Difficulty,
+  Question,
+  QuestionSource,
+  PaginationMeta,
+} from '../api/types'
+import QuestionCard from '../components/QuestionCard'
+
+const PAGE_SIZE = 10
+
+export default function QuestionBankPage() {
+  const { id } = useParams<{ id: string }>()
+  const subjectId = Number(id)
+
+  const [questions, setQuestions] = useState<Question[]>([])
+  const [meta, setMeta] = useState<PaginationMeta>({
+    page: 1,
+    pageSize: PAGE_SIZE,
+    total: 0,
+  })
+
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [topic, setTopic] = useState('')
+  const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
+  const [source, setSource] = useState<QuestionSource | ''>('')
+  const [sort, setSort] = useState<QuestionSort>('-createdAt')
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
+
+  useEffect(() => {
+    if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
+
+    let active = true
+
+    const timer = setTimeout(
+      () => {
+        questionsApi
+          .getAll(subjectId, {
+            page,
+            pageSize: PAGE_SIZE,
+            q: search,
+            topic,
+            difficulty: difficulty || undefined,
+            source: source || undefined,
+            sort,
+          })
+          .then((response) => {
+            if (!active) return
+
+            setQuestions(response.data)
+            setMeta(response.meta)
+            setError('')
+            setLoading(false)
+          })
+          .catch((err: unknown) => {
+            if (!active) return
+
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'Không thể tải danh sách câu hỏi',
+            )
+            setLoading(false)
+          })
+      },
+      search || topic ? 350 : 0,
+    )
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [subjectId, page, search, topic, difficulty, source, sort, retryKey])
+
+  function changeFilters() {
+    setPage(1)
+    setLoading(true)
+  }
+
+  function handleEdit(_question: Question) {
+    window.alert('Chức năng sửa câu hỏi sẽ được kết nối với form ở Issue #31.')
+  }
+
+  async function handleDelete(question: Question) {
+    const confirmed = window.confirm(
+      'Bạn có chắc muốn xóa câu hỏi này?\n\n' +
+        'Câu hỏi sẽ bị gỡ khỏi các đề liên quan. ' +
+        'Thao tác này không thể hoàn tác.',
+    )
+
+    if (!confirmed) return
+
+    setDeletingId(question.id)
+    setDeleteError('')
+
+    try {
+      await questionsApi.remove(question.id)
+
+      setPage(1)
+      setLoading(true)
+      setRetryKey((value) => value + 1)
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Không thể xóa câu hỏi',
+      )
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE))
+
+  if (!Number.isSafeInteger(subjectId) || subjectId <= 0) {
+    return <p role="alert">Mã môn học không hợp lệ.</p>
+  }
+
+  return (
+    <section className="subjects-page question-bank-page">
+      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
+
+      <header className="question-bank-heading">
+        <div>
+          <h1>Ngân hàng câu hỏi</h1>
+          <p>Quản lý câu hỏi của môn học.</p>
+        </div>
+      </header>
+
+      <div className="question-bank-filters">
+        <input
+          type="search"
+          placeholder="Tìm kiếm nội dung câu hỏi..."
+          aria-label="Tìm kiếm câu hỏi"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            changeFilters()
+          }}
+        />
+
+        <input
+          type="search"
+          placeholder="Lọc theo chủ đề..."
+          aria-label="Lọc theo chủ đề"
+          value={topic}
+          onChange={(event) => {
+            setTopic(event.target.value)
+            changeFilters()
+          }}
+        />
+
+        <select
+          aria-label="Lọc theo độ khó"
+          value={difficulty}
+          onChange={(event) => {
+            setDifficulty(event.target.value as Difficulty | '')
+            changeFilters()
+          }}
+        >
+          <option value="">Tất cả độ khó</option>
+          <option value="easy">Dễ</option>
+          <option value="medium">Trung bình</option>
+          <option value="hard">Khó</option>
+        </select>
+
+        <select
+          aria-label="Lọc theo nguồn"
+          value={source}
+          onChange={(event) => {
+            setSource(event.target.value as QuestionSource | '')
+            changeFilters()
+          }}
+        >
+          <option value="">Tất cả nguồn</option>
+          <option value="manual">Nhập thủ công</option>
+          <option value="ai">AI</option>
+        </select>
+
+        <select
+          aria-label="Sắp xếp câu hỏi"
+          value={sort}
+          onChange={(event) => {
+            setSort(event.target.value as QuestionSort)
+            changeFilters()
+          }}
+        >
+          <option value="-createdAt">Mới nhất</option>
+          <option value="createdAt">Cũ nhất</option>
+          <option value="-updatedAt">Mới cập nhật</option>
+          <option value="updatedAt">Cũ cập nhật</option>
+        </select>
+      </div>
+
+      {deleteError && (
+        <p className="status-error" role="alert">
+          {deleteError}
+        </p>
+      )}
+
+      {loading ? (
+        <p role="status">Đang tải ngân hàng câu hỏi...</p>
+      ) : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true)
+              setRetryKey((value) => value + 1)
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
+      ) : questions.length === 0 ? (
+        <div className="subjects-empty">
+          <h2>Không tìm thấy câu hỏi</h2>
+          <p>
+            {search || topic || difficulty || source
+              ? 'Thử thay đổi từ khóa hoặc bộ lọc.'
+              : 'Môn học này chưa có câu hỏi nào.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <p>Tổng số câu hỏi: {meta.total}</p>
+
+          <div className="question-bank-list">
+            {questions.map((question) => (
+              <QuestionCard
+                key={question.id}
+                question={question}
+                onEdit={handleEdit}
+                onDelete={(item) => void handleDelete(item)}
+                deleting={deletingId !== null}
+              />
+            ))}
+          </div>
+
+          <div className="subjects-pagination">
+            <button
+              type="button"
+              disabled={page <= 1 || deletingId !== null}
+              onClick={() => {
+                setPage((value) => value - 1)
+                setLoading(true)
+              }}
+            >
+              Trang trước
+            </button>
+
+            <span>
+              Trang {meta.page} / {totalPages}
+            </span>
+
+            <button
+              type="button"
+              disabled={page >= totalPages || deletingId !== null}
+              onClick={() => {
+                setPage((value) => value + 1)
+                setLoading(true)
+              }}
+            >
+              Trang sau
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
