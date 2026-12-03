@@ -1,0 +1,300 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+
+import { questionsApi } from '../api/questions'
+import { questionSetsApi } from '../api/questionSets'
+import type { Question, QuestionSet } from '../api/types'
+
+interface QuestionSetFormProps {
+  subjectId: number
+  question?: QuestionSet | null
+  onSuccess: () => void
+  onCancel: () => void
+}
+
+const PAGE_SIZE = 20
+
+export default function QuestionSetForm({
+  subjectId,
+  question,
+  onSuccess,
+  onCancel,
+}: QuestionSetFormProps) {
+  const [title, setTitle] = useState(question?.title ?? '')
+  const [availableQuestions, setAvailableQuestions] = useState<Question[]>([])
+  const [questionCache, setQuestionCache] = useState<Map<number, Question>>(
+    () => new Map((question?.questions ?? []).map((item) => [item.id, item])),
+  )
+
+  const [selectedIds, setSelectedIds] = useState<number[]>(
+    question?.questions
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((item) => item.id) ?? [],
+  )
+
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [loadingQuestions, setLoadingQuestions] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const isEditing = Boolean(question)
+
+  useEffect(() => {
+    let active = true
+
+    questionsApi
+      .getAll(subjectId, {
+        page,
+        pageSize: PAGE_SIZE,
+        sort: '-createdAt',
+      })
+      .then((response) => {
+        if (!active) return
+
+        setAvailableQuestions(response.data)
+
+        setQuestionCache((current) => {
+          const next = new Map(current)
+
+          response.data.forEach((item) => {
+            next.set(item.id, item)
+          })
+
+          return next
+        })
+
+        setTotal(response.meta.total)
+        setLoadingQuestions(false)
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải ngân hàng câu hỏi.',
+        )
+        setLoadingQuestions(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [subjectId, page])
+
+  function toggleQuestion(id: number) {
+    setSelectedIds((current) => {
+      if (current.includes(id)) {
+        return current.filter((item) => item !== id)
+      }
+
+      if (current.length >= 200) return current
+
+      return [...current, id]
+    })
+  }
+
+  function moveQuestion(index: number, direction: -1 | 1) {
+    setSelectedIds((current) => {
+      const nextIndex = index + direction
+
+      if (nextIndex < 0 || nextIndex >= current.length) {
+        return current
+      }
+
+      const next = [...current]
+      ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+
+      return next
+    })
+  }
+
+  function validateForm(): boolean {
+    if (!title.trim()) {
+      setError('Vui lòng nhập tên đề kiểm tra.')
+      return false
+    }
+
+    if (title.trim().length > 200) {
+      setError('Tên đề không được vượt quá 200 ký tự.')
+      return false
+    }
+
+    if (selectedIds.length < 1 || selectedIds.length > 200) {
+      setError('Vui lòng chọn từ 1 đến 200 câu hỏi.')
+      return false
+    }
+
+    setError('')
+    return true
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (loading || !validateForm()) return
+
+    setLoading(true)
+
+    try {
+      const data = {
+        title: title.trim(),
+        questionIds: selectedIds,
+      }
+
+      if (question) {
+        await questionSetsApi.update(question.id, data)
+      } else {
+        await questionSetsApi.create(subjectId, data)
+      }
+
+      onSuccess()
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Không thể lưu đề kiểm tra.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  const questionMap = questionCache
+
+  return (
+    <form className="question-set-form" onSubmit={handleSubmit} noValidate>
+      <h2>{isEditing ? 'Chỉnh sửa đề' : 'Tạo đề kiểm tra'}</h2>
+
+      <div>
+        <label htmlFor="question-set-title">Tên đề kiểm tra *</label>
+        <input
+          id="question-set-title"
+          type="text"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={200}
+          placeholder="Ví dụ: Đề ôn tập chương 1"
+        />
+      </div>
+
+      <div>
+        <h3>Chọn câu hỏi từ ngân hàng</h3>
+        <p>Đã chọn {selectedIds.length}/200 câu hỏi.</p>
+
+        {loadingQuestions ? (
+          <p role="status">Đang tải ngân hàng câu hỏi...</p>
+        ) : (
+          <div className="question-set-available-list">
+            {availableQuestions.length === 0 ? (
+              <p>
+                Ngân hàng chưa có câu hỏi nào. Vui lòng thêm câu hỏi trước khi
+                tạo đề kiểm tra.
+              </p>
+            ) : (
+              availableQuestions.map((item) => (
+                <label key={item.id} className="question-set-choice">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(item.id)}
+                    onChange={() => toggleQuestion(item.id)}
+                    disabled={
+                      !selectedIds.includes(item.id) &&
+                      selectedIds.length >= 200
+                    }
+                  />
+
+                  <span>{item.content}</span>
+                </label>
+              ))
+            )}
+          </div>
+        )}
+
+        <div className="subjects-pagination">
+          <button
+            type="button"
+            disabled={page <= 1 || loadingQuestions}
+            onClick={() => {
+              setPage((value) => value - 1)
+              setLoadingQuestions(true)
+            }}
+          >
+            Trang trước
+          </button>
+
+          <span>
+            Trang {page} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages || loadingQuestions}
+            onClick={() => {
+              setPage((value) => value + 1)
+              setLoadingQuestions(true)
+            }}
+          >
+            Trang sau
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <h3>Thứ tự câu hỏi trong đề</h3>
+
+        {selectedIds.length === 0 ? (
+          <p>Chưa chọn câu hỏi nào.</p>
+        ) : (
+          <ol className="question-set-selected-list">
+            {selectedIds.map((id, index) => (
+              <li key={id}>
+                <span>{questionMap.get(id)?.content ?? `Câu hỏi #${id}`}</span>
+
+                <div>
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => moveQuestion(index, -1)}
+                  >
+                    ↑
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={index === selectedIds.length - 1}
+                    onClick={() => moveQuestion(index, 1)}
+                  >
+                    ↓
+                  </button>
+
+                  <button type="button" onClick={() => toggleQuestion(id)}>
+                    Bỏ chọn
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="question-set-form-actions">
+        <button type="button" onClick={onCancel} disabled={loading}>
+          Hủy
+        </button>
+
+        <button type="submit" disabled={loading || loadingQuestions}>
+          {loading ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo đề'}
+        </button>
+      </div>
+    </form>
+  )
+}

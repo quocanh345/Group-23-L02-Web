@@ -61,6 +61,13 @@ export default function SubjectDetailPage() {
       >
         Ngân hàng câu hỏi →
       </Link>
+
+      <Link
+        className="question-bank-link"
+        to={`/subjects/${subject.id}/question-sets`}
+      >
+        Danh sách đề kiểm tra →
+      </Link>
     </section>
   )
 }
