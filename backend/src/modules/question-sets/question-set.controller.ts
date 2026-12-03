@@ -5,8 +5,8 @@ import { validate } from '../../lib/validate.js'
 import {
   subjectIdParamSchema,
   createQuestionSetSchema,
-  UpdateQuestionSetSchema,
-  lisQuestionSetsQuerySchema,
+  updateQuestionSetSchema,
+  listQuestionSetsQuerySchema,
 } from './question-set.schema.js'
 import { questionSetService } from './question-set.service.js'
 
@@ -20,7 +20,7 @@ export const listQuestionSets = async (req: Request, res: Response) => {
 
   const { subjectId } = validate(subjectIdParamSchema, req.params)
 
-  const query = validate(lisQuestionSetsQuerySchema, req.query)
+  const query = validate(listQuestionSetsQuerySchema, req.query)
 
   const { questionSets, total } = await questionSetService.findAll(
     userId,
@@ -55,7 +55,7 @@ export const getQuestionSet = async (req: Request, res: Response) => {
 
   const { id } = validate(idParamSchema, req.params)
 
-  const questionSet = await questionSetService.finById(userId, id)
+  const questionSet = await questionSetService.findById(userId, id)
 
   return res.status(200).json({ data: questionSet })
 }
@@ -65,7 +65,7 @@ export const updateQuestionSet = async (req: Request, res: Response) => {
 
   const { id } = validate(idParamSchema, req.params)
 
-  const data = validate(UpdateQuestionSetSchema, req.body)
+  const data = validate(updateQuestionSetSchema, req.body)
 
   const questionSet = await questionSetService.update(userId, id, data)
 

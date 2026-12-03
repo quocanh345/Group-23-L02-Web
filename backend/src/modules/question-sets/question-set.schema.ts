@@ -20,15 +20,15 @@ export const createQuestionSetSchema = z.object({
 
 export type CreateQuestionSet = z.infer<typeof createQuestionSetSchema> //Tự tạo kiểu TypeScript từ Zod schema, tránh phải khai báo lại
 
-export const UpdateQuestionSetSchema = createQuestionSetSchema.partial()
+export const updateQuestionSetSchema = createQuestionSetSchema.partial()
 
-export type UpdateQuestionSet = z.infer<typeof UpdateQuestionSetSchema>
+export type UpdateQuestionSet = z.infer<typeof updateQuestionSetSchema>
 
-export const lisQuestionSetsQuerySchema = paginationQuerySchema.extend({
+export const listQuestionSetsQuerySchema = paginationQuerySchema.extend({
   type: z.enum(['manual', 'ai', 'review']).optional(),
   sort: z
     .enum(['title', '-title', 'createdAt', '-createdAt'])
     .default('-createdAt'),
 })
 
-export type ListQuestionSetsQuery = z.infer<typeof lisQuestionSetsQuerySchema>
+export type ListQuestionSetsQuery = z.infer<typeof listQuestionSetsQuerySchema>

@@ -11,7 +11,6 @@ import type {
   UpdateQuestionSet,
   ListQuestionSetsQuery,
 } from './question-set.schema.js'
-import { _coercedBigint } from 'zod/v4/core'
 
 class QuestionSetService {
   constructor(private readonly questionSetRepository: QuestionSetRepository) {}
@@ -82,7 +81,7 @@ class QuestionSetService {
     return this.toDetail(questionSet)
   }
 
-  async finById(userId: number, id: number) {
+  async findById(userId: number, id: number) {
     const questionSet = await this.questionSetRepository.findOneById(userId, id)
 
     if (!questionSet) {
@@ -92,27 +91,19 @@ class QuestionSetService {
   }
 
   async update(userId: number, id: number, data: UpdateQuestionSet) {
-    const current = await this.questionSetRepository.findOneById(userId, id)
-
-    if (!current) {
-      throw new NotFoundError('Đề không tồn tại')
-    }
+    const current = await this.findById(userId, id)
 
     if (data.questionIds !== undefined) {
       await this.checkQuestions(current.subjectId, data.questionIds)
     }
 
-    const questionSet = await this.questionSetRepository.update(
-      userId,
-      id,
-      data,
-    )
-
+    const questionSet = await this.questionSetRepository.update(id, data)
     return this.toDetail(questionSet)
   }
 
   async delete(userId: number, id: number) {
-    await this.questionSetRepository.delete(userId, id)
+    await this.findById(userId, id)
+    await this.questionSetRepository.delete(id)
   }
 }
 

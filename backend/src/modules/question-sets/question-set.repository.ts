@@ -6,8 +6,6 @@ import type {
   ListQuestionSetsQuery,
 } from './question-set.schema.js'
 
-import { NotFoundError } from '../../lib/errors.js'
-
 const summaryInclude = {
   _count: {
     select: { setQuestions: true },
@@ -113,22 +111,8 @@ export class QuestionSetRepository {
     })
   }
 
-  async update(userId: number, id: number, data: UpdateQuestionSet) {
+  async update(id: number, data: UpdateQuestionSet) {
     return prisma.$transaction(async (tx) => {
-      const where = {
-        id,
-        subject: { ownerId: userId },
-      }
-
-      const current = await tx.questionSet.findFirst({
-        where,
-        select: { id: true },
-      })
-
-      if (!current) {
-        throw new NotFoundError('Đề không tồn tại')
-      }
-
       if (data.questionIds !== undefined) {
         await tx.setQuestion.deleteMany({
           where: { setId: id },
@@ -144,25 +128,14 @@ export class QuestionSetRepository {
       }
 
       return tx.questionSet.update({
-        where,
-        data: {
-          title: data.title,
-        },
+        where: { id },
+        data: { title: data.title },
         include: detailInclude,
       })
     })
   }
 
-  async delete(userId: number, id: number) {
-    const result = await prisma.questionSet.deleteMany({
-      where: {
-        id,
-        subject: { ownerId: userId },
-      },
-    })
-
-    if (result.count === 0) {
-      throw new NotFoundError('Đề không tồn tại')
-    }
+  async delete(id: number) {
+    await prisma.questionSet.delete({ where: { id } })
   }
 }
