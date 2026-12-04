@@ -1,26 +1,33 @@
 import type {
   AnswerOption,
   Attempt,
+  AttemptAnswer,
   Question,
   QuestionSet,
 } from '../../generated/prisma/client.js'
-import { AppError } from '../../lib/errors.js'
+import { AppError, NotFoundError } from '../../lib/errors.js'
 import { questionSetService } from '../question-sets/question-set.service.js'
 import { AttemptRepository } from './attempt.repository.js'
 import type { CreateAttempt } from './attempt.schema.js'
 
-// Chỉ các trường cần để hiển thị một câu khi làm bài
+// Chỉ các trường cần để hiển thị một câu và đáp án của nó
 type QuestionInSet = Pick<
   Question,
-  'id' | 'content' | 'topic' | 'difficulty'
+  'id' | 'content' | 'topic' | 'difficulty' | 'explanation'
 > & {
   position: number
-  options: Pick<AnswerOption, 'id' | 'content' | 'position'>[]
+  options: Pick<AnswerOption, 'id' | 'content' | 'position' | 'isCorrect'>[]
 }
 
 type SetWithQuestions = Pick<QuestionSet, 'id' | 'title' | 'type'> & {
   questions: QuestionInSet[]
 }
+
+// Câu trả lời đã lưu của một câu trong lượt làm bài
+type SavedAnswer = Pick<
+  AttemptAnswer,
+  'questionId' | 'selectedOptionId' | 'isCorrect'
+>
 
 class AttemptService {
   constructor(private readonly attemptRepository: AttemptRepository) {}
@@ -29,9 +36,10 @@ class AttemptService {
   // có cả isCorrect, explanation, source, sourceExcerpt, chép theo là lộ đáp án
   toAttemptQuestion(
     question: QuestionInSet,
-    selectedOptionId: number | null = null,
+    answer: SavedAnswer | undefined,
+    showAnswer: boolean,
   ) {
-    return {
+    const base = {
       id: question.id,
       position: question.position,
       content: question.content,
@@ -42,7 +50,20 @@ class AttemptService {
         content: option.content,
         position: option.position,
       })),
-      selectedOptionId,
+      selectedOptionId: answer?.selectedOptionId ?? null,
+    }
+
+    // Chưa được xem đáp án: ba trường dưới phải không xuất hiện, không phải null
+    if (!showAnswer) return base
+
+    return {
+      ...base,
+      // Lấy kết quả đã lưu lúc trả lời, không tính lại theo đáp án hiện tại
+      isCorrect: answer?.isCorrect ?? false,
+      // Mỗi câu luôn có đúng 1 đáp án đúng (kiểm tra lúc tạo, sửa câu)
+      correctOptionId:
+        question.options.find((option) => option.isCorrect)?.id ?? null,
+      explanation: question.explanation,
     }
   }
 
@@ -64,23 +85,41 @@ class AttemptService {
     )
   }
 
-  private toDetail(attempt: Attempt, set: SetWithQuestions) {
+  private toDetail(
+    attempt: Attempt,
+    set: SetWithQuestions,
+    answers: SavedAnswer[] = [],
+  ) {
+    const answerByQuestion = new Map(
+      answers.map((answer) => [answer.questionId, answer]),
+    )
+    const submitted = attempt.submittedAt !== null
+
     return {
       id: attempt.id,
       set: { id: set.id, title: set.title, type: set.type },
       mode: attempt.mode,
-      status: attempt.submittedAt ? 'submitted' : 'in_progress',
+      status: submitted ? 'submitted' : 'in_progress',
       timeLimitSec: attempt.timeLimitSec,
       startedAt: attempt.startedAt,
       submittedAt: attempt.submittedAt,
       score: attempt.score === null ? null : attempt.score.toNumber(),
       remainingSec: this.getRemainingSec(attempt),
       totalQuestions: set.questions.length,
-      // Lượt mới tạo chưa nộp nên chưa có số câu đúng
-      correctCount: null,
-      questions: set.questions.map((question) =>
-        this.toAttemptQuestion(question),
-      ),
+      // Đếm trên các câu đang hiển thị, không đếm thẳng answers: câu đã bị bỏ
+      // khỏi đề vẫn còn câu trả lời trong DB
+      correctCount: submitted
+        ? set.questions.filter(
+            (question) => answerByQuestion.get(question.id)?.isCorrect,
+          ).length
+        : null,
+      questions: set.questions.map((question) => {
+        const answer = answerByQuestion.get(question.id)
+        // Được xem đáp án khi đã nộp, hoặc ôn tập và câu đã được trả lời
+        const showAnswer =
+          submitted || (attempt.mode === 'practice' && answer !== undefined)
+        return this.toAttemptQuestion(question, answer, showAnswer)
+      }),
     }
   }
 
@@ -96,6 +135,19 @@ class AttemptService {
     const attempt = await this.attemptRepository.create(userId, data)
 
     return this.toDetail(attempt, set)
+  }
+
+  async findById(userId: number, id: number) {
+    const attempt = await this.attemptRepository.findOneById(userId, id)
+
+    if (!attempt) {
+      throw new NotFoundError('Lượt làm bài không tồn tại')
+    }
+
+    // Câu hỏi lấy theo đề hiện tại, theo thứ tự trong đề
+    const set = await questionSetService.findById(userId, attempt.setId)
+
+    return this.toDetail(attempt, set, attempt.answers)
   }
 }
 

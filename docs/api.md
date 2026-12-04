@@ -237,6 +237,7 @@ Một câu trong lượt làm bài.
 | explanation                | string \| null                | Chỉ khi được phép xem đáp án      |
 
 **Được phép xem đáp án** khi: lượt đã nộp, **hoặc** chế độ `practice` và câu đó đã được trả lời.
+Câu **đã được trả lời** là câu đã có câu trả lời lưu trong lượt, kể cả khi sau đó bỏ chọn.
 Ở chế độ `exam` chưa nộp, ba trường cuối **không xuất hiện** trong response (không phải `null`, mà là không có).
 
 ### AttemptDetail
@@ -732,6 +733,10 @@ Chỉ trả lượt làm bài của chính mình.
 `GET /api/attempts/:id` · Quyền: **Chủ sở hữu**
 
 Dùng để làm tiếp một bài dở (tải lại trang không mất bài) và để xem lại bài đã nộp. Việc ẩn hay hiện đáp án theo quy tắc ở đối tượng `AttemptQuestion`.
+
+- `isCorrect` lấy từ câu trả lời đã lưu, không tính lại. Câu chưa trả lời trong lượt đã nộp có `isCorrect: false`.
+- `correctCount` đếm trên các câu đang hiển thị.
+- **Hạn chế đã biết:** câu hỏi và đáp án lấy theo đề và câu hỏi hiện tại. Sửa đề hoặc sửa câu sau khi làm bài sẽ làm thay đổi nội dung khi xem lại. Sẽ sửa sau.
 
 **200 OK**: trả `AttemptDetail`.
 

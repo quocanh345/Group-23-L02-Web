@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import { UnauthenticatedError } from '../../lib/errors.js'
+import { idParamSchema } from '../../lib/common.schema.js'
 import { validate } from '../../lib/validate.js'
 import { createAttemptSchema } from './attempt.schema.js'
 import { attemptService } from './attempt.service.js'
@@ -17,4 +18,14 @@ export const createAttempt = async (req: Request, res: Response) => {
   const attempt = await attemptService.create(userId, data)
 
   return res.status(201).json({ data: attempt })
+}
+
+export const getAttempt = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const { id } = validate(idParamSchema, req.params)
+
+  const attempt = await attemptService.findById(userId, id)
+
+  return res.status(200).json({ data: attempt })
 }
