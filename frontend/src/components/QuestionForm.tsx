@@ -7,6 +7,8 @@ import type { QuestionInput } from '../api/types'
 interface QuestionFormProps {
   subjectId: number
   question?: Question | null
+  draftQuestion?: QuestionInput | null
+  onSaveDraft?: (data: QuestionInput) => void
   onSuccess: () => void
   onCancel: () => void
 }
@@ -26,33 +28,47 @@ const initialAnswers: AnswerInput[] = [
 export default function QuestionForm({
   subjectId,
   question,
+  draftQuestion,
+  onSaveDraft,
   onSuccess,
   onCancel,
 }: QuestionFormProps) {
-  const [content, setContent] = useState(question?.content ?? '')
-  const [explanation, setExplanation] = useState(question?.explanation ?? '')
-  const [topic, setTopic] = useState(question?.topic ?? '')
+  const initialQuestion = draftQuestion ?? question
+  const [content, setContent] = useState(initialQuestion?.content ?? '')
+  const [explanation, setExplanation] = useState(
+    initialQuestion?.explanation ?? '',
+  )
+  const [topic, setTopic] = useState(initialQuestion?.topic ?? '')
   const [difficulty, setDifficulty] = useState<Difficulty>(
-    question?.difficulty ?? 'medium',
+    initialQuestion?.difficulty ?? 'medium',
   )
 
-  const [answers, setAnswers] = useState<AnswerInput[]>(
-    question
-      ? [...question.options]
-          .sort((a, b) => a.position - b.position)
-          .map((option) => ({
-            content: option.content,
-            isCorrect: option.isCorrect,
-          }))
-      : initialAnswers.map((answer) => ({ ...answer })),
-  )
+  const [answers, setAnswers] = useState<AnswerInput[]>(() => {
+    if (draftQuestion) {
+      return draftQuestion.options.map((option) => ({
+        content: option.content,
+        isCorrect: option.isCorrect,
+      }))
+    }
+
+    if (question) {
+      return [...question.options]
+        .sort((a, b) => a.position - b.position)
+        .map((option) => ({
+          content: option.content,
+          isCorrect: option.isCorrect,
+        }))
+    }
+
+    return initialAnswers.map((answer) => ({ ...answer }))
+  })
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
-  const isEditing = Boolean(question)
+  const isEditing = Boolean(question || draftQuestion)
 
   function updateAnswer(index: number, value: string) {
     setAnswers((current) =>
@@ -149,6 +165,11 @@ export default function QuestionForm({
         content: answer.content.trim(),
         isCorrect: answer.isCorrect,
       })),
+    }
+
+    if (onSaveDraft) {
+      onSaveDraft(data)
+      return
     }
 
     setLoading(true)
@@ -316,7 +337,13 @@ export default function QuestionForm({
         </button>
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo câu hỏi'}
+          {loading
+            ? 'Đang lưu...'
+            : onSaveDraft
+              ? 'Lưu bản nháp'
+              : isEditing
+                ? 'Lưu thay đổi'
+                : 'Tạo câu hỏi'}
         </button>
       </div>
     </form>
