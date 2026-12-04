@@ -9,6 +9,7 @@ import type {
 } from '../api/types'
 import QuestionCard from '../components/QuestionCard'
 import QuestionForm from '../components/QuestionForm'
+import QuestionImportForm from '../components/QuestionImportForm'
 
 const PAGE_SIZE = 10
 
@@ -35,6 +36,7 @@ export default function QuestionBankPage() {
   const [retryKey, setRetryKey] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
+  const [showImportForm, setShowImportForm] = useState(false)
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -87,13 +89,25 @@ export default function QuestionBankPage() {
   }
 
   function handleEdit(question: Question) {
+    setShowImportForm(false)
     setEditingQuestion(question)
     setShowForm(true)
   }
 
   function handleCreate() {
+    setShowImportForm(false)
     setEditingQuestion(null)
     setShowForm(true)
+  }
+
+  function handleImport() {
+    setShowForm(false)
+    setEditingQuestion(null)
+    setShowImportForm(true)
+  }
+
+  function handleCancelImport() {
+    setShowImportForm(false)
   }
 
   function handleCancelForm() {
@@ -153,13 +167,23 @@ export default function QuestionBankPage() {
           <p>Quản lý câu hỏi của môn học.</p>
         </div>
 
-        <button
-          type="button"
-          className="question-create-button"
-          onClick={handleCreate}
-        >
-          + Thêm câu hỏi
-        </button>
+        <div className="question-bank-heading-actions">
+          <button
+            type="button"
+            className="question-create-button"
+            onClick={handleCreate}
+          >
+            + Thêm câu hỏi
+          </button>
+
+          <button
+            type="button"
+            className="question-import-button"
+            onClick={handleImport}
+          >
+            Nhập nhiều câu hỏi
+          </button>
+        </div>
       </header>
 
       {showForm && (
@@ -169,6 +193,23 @@ export default function QuestionBankPage() {
           question={editingQuestion}
           onSuccess={handleFormSuccess}
           onCancel={handleCancelForm}
+        />
+      )}
+
+      {showImportForm && (
+        <QuestionImportForm
+          subjectId={subjectId}
+          onSuccess={() => {
+            setShowImportForm(false)
+            setPage(1)
+            setSearch('')
+            setTopic('')
+            setDifficulty('')
+            setSource('')
+            setLoading(true)
+            setRetryKey((value) => value + 1)
+          }}
+          onCancel={handleCancelImport}
         />
       )}
 
