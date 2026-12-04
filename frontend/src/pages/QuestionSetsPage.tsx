@@ -188,33 +188,41 @@ export default function QuestionSetsPage() {
       )}
 
       <div className="question-sets-filters">
-        <select
-          aria-label="Lọc theo loại đề"
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as QuestionSetType | '')
-            changeFilters()
-          }}
-        >
-          <option value="">Tất cả loại đề</option>
-          <option value="manual">Thủ công</option>
-          <option value="ai">AI</option>
-          <option value="review">Ôn tập</option>
-        </select>
+        <div className="question-sets-filter-field">
+          <label htmlFor="question-set-type">Loại đề</label>
+          <select
+            id="question-set-type"
+            aria-label="Lọc theo loại đề"
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value as QuestionSetType | '')
+              changeFilters()
+            }}
+          >
+            <option value="">Tất cả loại đề</option>
+            <option value="manual">Thủ công</option>
+            <option value="ai">AI</option>
+            <option value="review">Ôn tập</option>
+          </select>
+        </div>
 
-        <select
-          aria-label="Sắp xếp đề"
-          value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as QuestionSetSort)
-            changeFilters()
-          }}
-        >
-          <option value="-createdAt">Mới nhất</option>
-          <option value="createdAt">Cũ nhất</option>
-          <option value="title">Tên A–Z</option>
-          <option value="-title">Tên Z–A</option>
-        </select>
+        <div className="question-sets-filter-field">
+          <label htmlFor="question-set-sort">Sắp xếp</label>
+          <select
+            id="question-set-sort"
+            aria-label="Sắp xếp đề"
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value as QuestionSetSort)
+              changeFilters()
+            }}
+          >
+            <option value="-createdAt">Mới nhất</option>
+            <option value="createdAt">Cũ nhất</option>
+            <option value="title">Tên A–Z</option>
+            <option value="-title">Tên Z–A</option>
+          </select>
+        </div>
       </div>
 
       {deleteError && (
@@ -239,8 +247,13 @@ export default function QuestionSetsPage() {
           </button>
         </div>
       ) : sets.length === 0 ? (
-        <div className="subjects-empty">
+        <div className="subjects-empty question-sets-empty">
+          <span className="question-sets-empty-icon" aria-hidden="true">
+            📋
+          </span>
+
           <h2>Chưa có đề kiểm tra</h2>
+
           <p>
             {type
               ? 'Chưa có đề thuộc loại đã chọn.'
@@ -276,6 +289,7 @@ export default function QuestionSetsPage() {
                   </Link>
 
                   <button
+                    className="question-set-edit-button"
                     type="button"
                     disabled={editingLoadingId !== null || deletingId !== null}
                     onClick={() => void handleEdit(set)}
@@ -284,6 +298,7 @@ export default function QuestionSetsPage() {
                   </button>
 
                   <button
+                    className="question-set-delete-button"
                     type="button"
                     disabled={deletingId !== null}
                     onClick={() => void handleDelete(set)}
