@@ -8,7 +8,10 @@ import type {
 import { AppError, NotFoundError } from '../../lib/errors.js'
 import { questionSetService } from '../question-sets/question-set.service.js'
 import { AttemptRepository } from './attempt.repository.js'
-import type { CreateAttempt } from './attempt.schema.js'
+import type { CreateAttempt, CreateAnswer } from './attempt.schema.js'
+
+// Thời gian bù độ trễ mạng sau khi hết giờ thi thử (docs/api.md mục 7)
+const TIME_GRACE_SEC = 30
 
 // Chỉ các trường cần để hiển thị một câu và đáp án của nó
 type QuestionInSet = Pick<
@@ -85,6 +88,17 @@ class AttemptService {
     )
   }
 
+  // Khác getRemainingSec (về 0 đúng lúc hết giờ): cho thêm 30 giây bù độ trễ
+  // mạng, câu chọn ở giây cuối vẫn được lưu. Ôn tập không giới hạn thời gian
+  private isTimeExpired(attempt: Attempt): boolean {
+    if (attempt.mode !== 'exam' || attempt.timeLimitSec === null) return false
+
+    const deadline =
+      attempt.startedAt.getTime() +
+      (attempt.timeLimitSec + TIME_GRACE_SEC) * 1000
+    return Date.now() > deadline
+  }
+
   private toDetail(
     attempt: Attempt,
     set: SetWithQuestions,
@@ -135,6 +149,80 @@ class AttemptService {
     const attempt = await this.attemptRepository.create(userId, data)
 
     return this.toDetail(attempt, set)
+  }
+
+  // Thứ tự kiểm tra theo docs/api.md: lượt (404) → đã nộp → hết giờ → câu, đáp án
+  async createAnswer(userId: number, attemptId: number, data: CreateAnswer) {
+    const attempt = await this.attemptRepository.findOneById(userId, attemptId)
+
+    if (!attempt) {
+      throw new NotFoundError('Lượt làm bài không tồn tại')
+    }
+    if (attempt.submittedAt !== null) {
+      throw new AppError(
+        'ATTEMPT_ALREADY_SUBMITTED',
+        'Lượt làm bài đã nộp, không thể trả lời',
+      )
+    }
+    if (this.isTimeExpired(attempt)) {
+      throw new AppError(
+        'TIME_EXPIRED',
+        'Thời gian làm bài đã hết, không thể trả lời',
+      )
+    }
+
+    // Câu lấy theo đề hiện tại, giống khi xem lượt làm bài
+    const set = await questionSetService.findById(userId, attempt.setId)
+    const question = set.questions.find((item) => item.id === data.questionId)
+
+    if (!question) {
+      throw new AppError('VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [
+        {
+          field: 'questionId',
+          message: 'Câu hỏi không thuộc đề của lượt làm bài',
+        },
+      ])
+    }
+
+    // Server tự chấm; bỏ chọn (null) tính là sai
+    let isCorrect = false
+    if (data.selectedOptionId !== null) {
+      const option = question.options.find(
+        (item) => item.id === data.selectedOptionId,
+      )
+      if (!option) {
+        throw new AppError('VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [
+          {
+            field: 'selectedOptionId',
+            message: 'Đáp án không thuộc câu hỏi này',
+          },
+        ])
+      }
+      isCorrect = option.isCorrect
+    }
+
+    const answer = await this.attemptRepository.createAnswer(
+      attempt.id,
+      question.id,
+      data.selectedOptionId,
+      isCorrect,
+    )
+
+    const result = {
+      questionId: answer.questionId,
+      selectedOptionId: answer.selectedOptionId,
+    }
+
+    // Thi thử: chưa nộp thì không lộ đúng sai, ba trường dưới không xuất hiện
+    if (attempt.mode === 'exam') return result
+
+    return {
+      ...result,
+      isCorrect: answer.isCorrect,
+      correctOptionId:
+        question.options.find((option) => option.isCorrect)?.id ?? null,
+      explanation: question.explanation,
+    }
   }
 
   async findById(userId: number, id: number) {
