@@ -8,7 +8,9 @@ import {
   listQuestionsQuerySchema,
   subjectIdParamSchema,
   updateQuestionSchema,
+  parseQuestionsSchema,
 } from './question.schema.js'
+import { parseQuestionsFromText } from './question.parser.js'
 import { questionService } from './question.service.js'
 
 const getUserId = (req: Request): number => {
@@ -67,4 +69,16 @@ export const deleteQuestion = async (req: Request, res: Response) => {
   const { id } = validate(idParamSchema, req.params)
   await questionService.delete(userId, id)
   return res.status(204).send()
+}
+
+export const parseQuestions = (req: Request, res: Response) => {
+  getUserId(req)
+
+  const { text } = validate(parseQuestionsSchema, req.body)
+
+  const result = parseQuestionsFromText(text)
+
+  return res.status(200).json({
+    data: result,
+  })
 }

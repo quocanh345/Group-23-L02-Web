@@ -59,3 +59,7 @@ export const bulkCreateQuestionsSchema = z.object({
 })
 
 export type BulkCreateQuestions = z.infer<typeof bulkCreateQuestionsSchema>
+
+export const parseQuestionsSchema = z.object({
+  text: z.string().max(50000).trim().min(1),
+})
