@@ -11,6 +11,9 @@ import SigninPage from '../pages/SigninPage'
 import SignupPage from '../pages/SignupPage'
 import SystemStatusPage from '../pages/SystemStatusPage'
 import SubjectDetailPage from '../pages/SubjectDetailPage'
+import QuestionBankPage from '../pages/QuestionBankPage'
+import QuestionSetsPage from '../pages/QuestionSetsPage'
+import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
 
 export default function AppRouter() {
   return (
@@ -34,6 +37,21 @@ export default function AppRouter() {
           <Route path="/subjects" element={<SubjectsPage />} />
 
           <Route path="/subjects/:id" element={<SubjectDetailPage />} />
+
+          <Route
+            path="/subjects/:id/questions"
+            element={<QuestionBankPage />}
+          />
+
+          <Route
+            path="/subjects/:id/question-sets"
+            element={<QuestionSetsPage />}
+          />
+
+          <Route
+            path="/question-sets/:setId"
+            element={<QuestionSetDetailPage />}
+          />
 
           <Route
             path="/exams/manual"

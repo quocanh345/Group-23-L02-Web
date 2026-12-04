@@ -49,13 +49,25 @@ export default function SubjectDetailPage() {
       <Link className="subject-back-link" to="/subjects">
         ← Quay lại danh sách
       </Link>
-
       <div className="subject-card">
         <h1>{subject.name}</h1>
         <p>{subject.description || 'Chưa có mô tả.'}</p>
         <p>Số câu hỏi: {subject.questionCount}</p>
         <p>Số đề thi: {subject.questionSetCount}</p>
       </div>
+      <Link
+        className="question-bank-link"
+        to={`/subjects/${subject.id}/questions`}
+      >
+        Ngân hàng câu hỏi →
+      </Link>
+
+      <Link
+        className="question-bank-link"
+        to={`/subjects/${subject.id}/question-sets`}
+      >
+        Danh sách đề kiểm tra →
+      </Link>
     </section>
   )
 }
