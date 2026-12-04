@@ -15,6 +15,7 @@ import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
+import PracticeAttemptPage from '../pages/PracticeAttemptPage'
 
 export default function AppRouter() {
   return (
@@ -53,6 +54,8 @@ export default function AppRouter() {
             path="/question-sets/:setId"
             element={<QuestionSetDetailPage />}
           />
+
+          <Route path="/attempts/:id" element={<PracticeAttemptPage />} />
 
           <Route
             path="/exams/manual"
