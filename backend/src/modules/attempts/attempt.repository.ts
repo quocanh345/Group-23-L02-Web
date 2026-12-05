@@ -13,4 +13,16 @@ export class AttemptRepository {
       },
     })
   }
+
+  // Lọc theo cả userId: lượt của người khác coi như không tồn tại (404)
+  async findOneById(userId: number, id: number) {
+    return await prisma.attempt.findFirst({
+      where: { id, userId },
+      include: {
+        answers: {
+          select: { questionId: true, selectedOptionId: true, isCorrect: true },
+        },
+      },
+    })
+  }
 }
