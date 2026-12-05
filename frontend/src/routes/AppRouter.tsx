@@ -14,6 +14,7 @@ import SubjectDetailPage from '../pages/SubjectDetailPage'
 import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
+import AdminUsersPage from '../pages/AdminUsersPage'
 
 export default function AppRouter() {
   return (
@@ -77,12 +78,10 @@ export default function AppRouter() {
             path="/settings"
             element={<PlaceholderPage title="Cài đặt" />}
           />
+
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>
-            <Route
-              path="/admin"
-              element={<PlaceholderPage title="Quản trị hệ thống" />}
-            />
+            <Route path="/admin" element={<AdminUsersPage />} />
           </Route>
 
           <Route path="/system-status" element={<SystemStatusPage />} />
