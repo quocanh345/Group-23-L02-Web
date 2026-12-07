@@ -14,6 +14,35 @@ export class AttemptRepository {
     })
   }
 
+  // Chỉ ghi, không tính: service đã chấm điểm và tìm các câu chưa làm.
+  // Cả hai bước trong một giao dịch, lỗi giữa chừng thì không bước nào được lưu.
+  // Trả null nếu lượt đã được nộp trước đó
+  async submit(attemptId: number, blankQuestionIds: number[], score: number) {
+    return await prisma.$transaction(async (tx) => {
+      // Điều kiện submittedAt: null chặn nộp hai lần cùng lúc: yêu cầu thứ hai
+      // phải chờ yêu cầu đầu xong, lúc đó lượt đã nộp nên không khớp dòng nào
+      const { count } = await tx.attempt.updateMany({
+        where: { id: attemptId, submittedAt: null },
+        data: { submittedAt: new Date(), score },
+      })
+      if (count === 0) return null
+
+      // Câu trả lời trống cho câu chưa làm, để thống kê đủ dữ liệu.
+      // skipDuplicates: câu vừa được trả lời xong thì giữ câu trả lời đó
+      await tx.attemptAnswer.createMany({
+        data: blankQuestionIds.map((questionId) => ({
+          attemptId,
+          questionId,
+          selectedOptionId: null,
+          isCorrect: false,
+        })),
+        skipDuplicates: true,
+      })
+
+      return await tx.attempt.findUniqueOrThrow({ where: { id: attemptId } })
+    })
+  }
+
   // Chỉ ghi, không kiểm tra: service đã kiểm tra câu, đáp án và tự chấm isCorrect.
   // Mỗi câu trong lượt chỉ có 1 câu trả lời (unique attemptId + questionId):
   // chưa có thì tạo, có rồi thì ghi đè lựa chọn mới
