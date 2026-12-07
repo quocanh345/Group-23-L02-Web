@@ -2,7 +2,11 @@ import type { Request, Response } from 'express'
 import { UnauthenticatedError } from '../../lib/errors.js'
 import { idParamSchema } from '../../lib/common.schema.js'
 import { validate } from '../../lib/validate.js'
-import { createAnswerSchema, createAttemptSchema } from './attempt.schema.js'
+import {
+  createAnswerSchema,
+  createAttemptSchema,
+  listAttemptsQuerySchema,
+} from './attempt.schema.js'
 import { attemptService } from './attempt.service.js'
 
 const getUserId = (req: Request): number => {
@@ -51,4 +55,17 @@ export const getAttempt = async (req: Request, res: Response) => {
   const attempt = await attemptService.findById(userId, id)
 
   return res.status(200).json({ data: attempt })
+}
+
+export const listAttempts = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const query = validate(listAttemptsQuerySchema, req.query)
+
+  const { rows, total } = await attemptService.findAll(userId, query)
+
+  return res.status(200).json({
+    data: rows,
+    meta: { total, page: query.page, pageSize: query.pageSize },
+  })
 }

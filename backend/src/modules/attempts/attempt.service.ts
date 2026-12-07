@@ -8,7 +8,11 @@ import type {
 import { AppError, NotFoundError } from '../../lib/errors.js'
 import { questionSetService } from '../question-sets/question-set.service.js'
 import { AttemptRepository } from './attempt.repository.js'
-import type { CreateAttempt, CreateAnswer } from './attempt.schema.js'
+import type {
+  CreateAttempt,
+  CreateAnswer,
+  ListAttemptsQuery,
+} from './attempt.schema.js'
 
 // Thời gian bù độ trễ mạng sau khi hết giờ thi thử (docs/api.md mục 7)
 const TIME_GRACE_SEC = 30
@@ -99,6 +103,23 @@ class AttemptService {
     return Date.now() > deadline
   }
 
+  // hàm toSummary trả lại 8 trường đầu của toDetail
+  private toSummary(
+    attempt: Attempt,
+    set: Omit<SetWithQuestions, 'questions' | 'subjectId' | 'createdAt'>,
+  ) {
+    return {
+      id: attempt.id,
+      set: { id: set.id, title: set.title, type: set.type },
+      mode: attempt.mode,
+      status: attempt.submittedAt !== null ? 'submitted' : 'in_progress',
+      timeLimitSec: attempt.timeLimitSec,
+      startedAt: attempt.startedAt,
+      submittedAt: attempt.submittedAt,
+      score: attempt.score === null ? null : attempt.score.toNumber(),
+    }
+  }
+
   private toDetail(
     attempt: Attempt,
     set: SetWithQuestions,
@@ -110,14 +131,7 @@ class AttemptService {
     const submitted = attempt.submittedAt !== null
 
     return {
-      id: attempt.id,
-      set: { id: set.id, title: set.title, type: set.type },
-      mode: attempt.mode,
-      status: submitted ? 'submitted' : 'in_progress',
-      timeLimitSec: attempt.timeLimitSec,
-      startedAt: attempt.startedAt,
-      submittedAt: attempt.submittedAt,
-      score: attempt.score === null ? null : attempt.score.toNumber(),
+      ...this.toSummary(attempt, set),
       remainingSec: this.getRemainingSec(attempt),
       totalQuestions: set.questions.length,
       // Đếm trên các câu đang hiển thị, không đếm thẳng answers: câu đã bị bỏ
@@ -296,6 +310,15 @@ class AttemptService {
     const set = await questionSetService.findById(userId, attempt.setId)
 
     return this.toDetail(attempt, set, attempt.answers)
+  }
+
+  async findAll(userId: number, query: ListAttemptsQuery) {
+    const { rows, total } = await this.attemptRepository.findMany(userId, query)
+    const returnRows = rows.map((row) => {
+      const { set, ...attempt } = row
+      return this.toSummary(attempt, set)
+    })
+    return { rows: returnRows, total }
   }
 }
 

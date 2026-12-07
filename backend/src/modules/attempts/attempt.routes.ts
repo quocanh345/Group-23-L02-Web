@@ -4,6 +4,7 @@ import {
   createAnswer,
   createAttempt,
   getAttempt,
+  listAttempts,
   submitAttempt,
 } from './attempt.controller.js'
 
@@ -16,6 +17,8 @@ attemptRouter.post('/', createAttempt)
 attemptRouter.post('/:id/submit', submitAttempt)
 
 attemptRouter.get('/:id', getAttempt)
+
+attemptRouter.get('/', listAttempts)
 
 attemptRouter.post('/:id/answers', createAnswer)
 
