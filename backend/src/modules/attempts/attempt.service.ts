@@ -225,6 +225,66 @@ class AttemptService {
     }
   }
 
+  // Thi thử quá giờ vẫn nộp được: câu gửi trễ đã bị createAnswer từ chối
+  async submit(userId: number, id: number) {
+    const attempt = await this.attemptRepository.findOneById(userId, id)
+
+    if (!attempt) {
+      throw new NotFoundError('Lượt làm bài không tồn tại')
+    }
+    if (attempt.submittedAt !== null) {
+      throw new AppError(
+        'ATTEMPT_ALREADY_SUBMITTED',
+        'Lượt làm bài đã nộp, không thể nộp lại',
+      )
+    }
+
+    // Số câu đúng và tổng số câu đếm trên cùng danh sách câu đang có trong đề,
+    // giống correctCount của toDetail: câu đã bị bỏ khỏi đề không tính
+    const set = await questionSetService.findById(userId, attempt.setId)
+    const answeredIds = new Set(attempt.answers.map((a) => a.questionId))
+    const correctIds = new Set(
+      attempt.answers.filter((a) => a.isCorrect).map((a) => a.questionId),
+    )
+
+    const totalQuestions = set.questions.length
+    const correctCount = set.questions.filter((q) =>
+      correctIds.has(q.id),
+    ).length
+    // Thang 10, 2 chữ số thập phân. Nhân 1000 trước rồi mới chia để làm tròn
+    // trên số nguyên. Đề không còn câu nào (câu bị xóa khỏi ngân hàng) thì 0
+    const score =
+      totalQuestions === 0
+        ? 0
+        : Math.round((correctCount * 1000) / totalQuestions) / 100
+
+    const blankQuestionIds = set.questions
+      .filter((q) => !answeredIds.has(q.id))
+      .map((q) => q.id)
+
+    const submitted = await this.attemptRepository.submit(
+      attempt.id,
+      blankQuestionIds,
+      score,
+    )
+
+    // Có yêu cầu nộp khác đến cùng lúc và đã nộp trước
+    if (!submitted) {
+      throw new AppError(
+        'ATTEMPT_ALREADY_SUBMITTED',
+        'Lượt làm bài đã nộp, không thể nộp lại',
+      )
+    }
+
+    const blankAnswers: SavedAnswer[] = blankQuestionIds.map((questionId) => ({
+      questionId,
+      selectedOptionId: null,
+      isCorrect: false,
+    }))
+
+    return this.toDetail(submitted, set, [...attempt.answers, ...blankAnswers])
+  }
+
   async findById(userId: number, id: number) {
     const attempt = await this.attemptRepository.findOneById(userId, id)
 

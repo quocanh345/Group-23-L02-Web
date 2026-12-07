@@ -32,6 +32,17 @@ export const createAnswer = async (req: Request, res: Response) => {
   return res.status(200).json({ data: answer })
 }
 
+// Không có body: frontend có gửi gì cũng bỏ qua
+export const submitAttempt = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const { id } = validate(idParamSchema, req.params)
+
+  const attempt = await attemptService.submit(userId, id)
+
+  return res.status(200).json({ data: attempt })
+}
+
 export const getAttempt = async (req: Request, res: Response) => {
   const userId = getUserId(req)
 
