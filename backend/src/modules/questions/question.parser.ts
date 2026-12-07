@@ -4,7 +4,7 @@ type ParsedQuestion = Pick<CreateQuestion, 'content' | 'options'>
 
 type ParseWarning = {
   index: number
-  massage: string
+  message: string
 }
 
 type RawOption = {
@@ -38,7 +38,7 @@ export const parseQuestionsFromText = (text: string) => {
     const addWarning = (message: string) => {
       warnings.push({
         index,
-        massage: `Câu ${index + 1}: ${message}`,
+        message: `Câu ${index + 1}: ${message}`,
       })
     }
 
