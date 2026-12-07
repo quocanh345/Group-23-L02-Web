@@ -14,6 +14,23 @@ export class AttemptRepository {
     })
   }
 
+  // Chỉ ghi, không kiểm tra: service đã kiểm tra câu, đáp án và tự chấm isCorrect.
+  // Mỗi câu trong lượt chỉ có 1 câu trả lời (unique attemptId + questionId):
+  // chưa có thì tạo, có rồi thì ghi đè lựa chọn mới
+  async createAnswer(
+    attemptId: number,
+    questionId: number,
+    selectedOptionId: number | null,
+    isCorrect: boolean,
+  ) {
+    return await prisma.attemptAnswer.upsert({
+      where: { attemptId_questionId: { attemptId, questionId } },
+      update: { selectedOptionId, isCorrect },
+      create: { attemptId, questionId, selectedOptionId, isCorrect },
+      select: { questionId: true, selectedOptionId: true, isCorrect: true },
+    })
+  }
+
   // Lọc theo cả userId: lượt của người khác coi như không tồn tại (404)
   async findOneById(userId: number, id: number) {
     return await prisma.attempt.findFirst({

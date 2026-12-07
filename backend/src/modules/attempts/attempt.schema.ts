@@ -23,4 +23,11 @@ export const createAttemptSchema = z
     message: 'Ôn tập không giới hạn thời gian, hãy bỏ trống',
   })
 
+export const createAnswerSchema = z.object({
+  questionId: z.number().int().positive().max(2147483647),
+  selectedOptionId: z.number().int().positive().max(2147483647).nullable(),
+})
+
+export type CreateAnswer = z.infer<typeof createAnswerSchema>
+
 export type CreateAttempt = z.infer<typeof createAttemptSchema>
