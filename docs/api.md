@@ -799,6 +799,10 @@ Server:
 
 Cả ba bước trong **cùng một giao dịch**. Vẫn cho nộp khi đã quá giờ; điểm tính trên các câu đã lưu.
 
+- Số câu đúng và tổng số câu đếm trên các câu **đang có trong đề** lúc nộp, giống `correctCount`.
+- Đề không còn câu nào (các câu đã bị xóa khỏi ngân hàng câu hỏi) vẫn nộp được, `score: 0`.
+- Hai yêu cầu nộp đến cùng lúc thì chỉ một yêu cầu thành công, yêu cầu kia trả `409 ATTEMPT_ALREADY_SUBMITTED`.
+
 **200 OK**: trả `AttemptDetail` đầy đủ đáp án và giải thích.
 
 **Lỗi:** `400`, `401`, `404 NOT_FOUND`, `409 ATTEMPT_ALREADY_SUBMITTED`
