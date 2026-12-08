@@ -36,7 +36,7 @@ export const attemptsApi = {
 
   // POST /api/attempts/:id/answers
   saveAnswer(id: number, data: SaveAnswerInput) {
-    return apiRequest<ApiRespone<AttemptDetails>>(
+    return apiRequest<ApiRespone<SaveAnswerResult>>(
       `/api/attempts/${id}/answers`,
       {
         method: 'POST',
