@@ -722,9 +722,15 @@ Chỉ trả lượt làm bài của chính mình.
 | status         |              | `in_progress` \| `submitted`                           |
 | sort           | `-startedAt` | Cho phép: `startedAt`, `-startedAt`, `score`, `-score` |
 
-**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`.
+- Gửi nhiều bộ lọc thì lượt phải thỏa **tất cả**.
+- `setId`, `subjectId` không tồn tại hoặc của người khác: trả danh sách rỗng, không trả `404`.
+- `status` tính từ `submittedAt`. Thi thử đã quá giờ nhưng chưa nộp vẫn là `in_progress`.
+- Sắp theo `score`: lượt chưa nộp (`score: null`) luôn nằm **cuối**, dù sắp tăng hay giảm.
+- Hai lượt bằng nhau theo trường đang sắp (cùng điểm, cùng giờ bắt đầu) thì lượt tạo sau đứng trước, để khi chuyển trang không có lượt nào bị lặp hay bị sót.
 
-**Lỗi:** `400`, `401`
+**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`. Không có câu hỏi; xem chi tiết một lượt bằng `GET /api/attempts/:id`.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`
 
 ---
 

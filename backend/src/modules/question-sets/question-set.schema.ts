@@ -24,11 +24,13 @@ export const updateQuestionSetSchema = createQuestionSetSchema.partial()
 
 export type UpdateQuestionSet = z.infer<typeof updateQuestionSetSchema>
 
+const sortSchema = z
+  .enum(['title', '-title', 'createdAt', '-createdAt'])
+  .default('-createdAt')
+
 export const listQuestionSetsQuerySchema = paginationQuerySchema.extend({
   type: z.enum(['manual', 'ai', 'review']).optional(),
-  sort: z
-    .enum(['title', '-title', 'createdAt', '-createdAt'])
-    .default('-createdAt'),
+  sort: sortSchema,
 })
 
 export type ListQuestionSetsQuery = z.infer<typeof listQuestionSetsQuerySchema>

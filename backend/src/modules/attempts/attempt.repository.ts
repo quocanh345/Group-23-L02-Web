@@ -1,5 +1,16 @@
 import prisma from '../../lib/prisma.js'
-import type { CreateAttempt } from './attempt.schema.js'
+import type { Prisma } from '../../generated/prisma/client.js'
+import type { CreateAttempt, ListAttemptsQuery } from './attempt.schema.js'
+
+const ORDER_BY: Record<
+  ListAttemptsQuery['sort'],
+  Prisma.AttemptOrderByWithRelationInput
+> = {
+  startedAt: { startedAt: 'asc' },
+  '-startedAt': { startedAt: 'desc' },
+  score: { score: 'asc' },
+  '-score': { score: { sort: 'desc', nulls: 'last' } },
+}
 
 export class AttemptRepository {
   // startedAt do DB tự ghi; submittedAt, score mặc định null
@@ -69,6 +80,36 @@ export class AttemptRepository {
           select: { questionId: true, selectedOptionId: true, isCorrect: true },
         },
       },
+    })
+  }
+
+  async findMany(userId: number, query: ListAttemptsQuery) {
+    const { setId, subjectId, mode, status, sort, page, pageSize } = query
+    const where: Prisma.AttemptWhereInput = {
+      userId,
+      setId,
+      set: { subjectId },
+      mode,
+      submittedAt:
+        status === 'submitted'
+          ? { not: null }
+          : status === 'in_progress'
+            ? null
+            : undefined,
+    }
+
+    return await prisma.$transaction(async (tx) => {
+      const rows = await tx.attempt.findMany({
+        where,
+        orderBy: [ORDER_BY[sort], { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          set: { select: { id: true, title: true, type: true } },
+        },
+      })
+      const total = await tx.attempt.count({ where })
+      return { rows, total }
     })
   }
 }
