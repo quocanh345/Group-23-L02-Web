@@ -5,6 +5,7 @@ import subjectRouter from '../modules/subjects/subject.routes.js'
 import questionRouter from '../modules/questions/question.routes.js'
 import questionSetRouter from '../modules/question-sets/question-set.routes.js'
 import attemptRouter from '../modules/attempts/attempt.routes.js'
+import adminRouter from '../modules/admin/admin.routes.js'
 
 const indexRouter = Router()
 
@@ -19,5 +20,7 @@ indexRouter.use('/questions', questionRouter)
 indexRouter.use('/question-sets', questionSetRouter)
 
 indexRouter.use('/attempts', attemptRouter)
+
+indexRouter.use('/admin', adminRouter)
 
 export default indexRouter

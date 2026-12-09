@@ -722,9 +722,15 @@ Chỉ trả lượt làm bài của chính mình.
 | status         |              | `in_progress` \| `submitted`                           |
 | sort           | `-startedAt` | Cho phép: `startedAt`, `-startedAt`, `score`, `-score` |
 
-**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`.
+- Gửi nhiều bộ lọc thì lượt phải thỏa **tất cả**.
+- `setId`, `subjectId` không tồn tại hoặc của người khác: trả danh sách rỗng, không trả `404`.
+- `status` tính từ `submittedAt`. Thi thử đã quá giờ nhưng chưa nộp vẫn là `in_progress`.
+- Sắp theo `score`: lượt chưa nộp (`score: null`) luôn nằm **cuối**, dù sắp tăng hay giảm.
+- Hai lượt bằng nhau theo trường đang sắp (cùng điểm, cùng giờ bắt đầu) thì lượt tạo sau đứng trước, để khi chuyển trang không có lượt nào bị lặp hay bị sót.
 
-**Lỗi:** `400`, `401`
+**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`. Không có câu hỏi; xem chi tiết một lượt bằng `GET /api/attempts/:id`.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`
 
 ---
 
@@ -798,6 +804,10 @@ Server:
 3. Đặt `submittedAt`.
 
 Cả ba bước trong **cùng một giao dịch**. Vẫn cho nộp khi đã quá giờ; điểm tính trên các câu đã lưu.
+
+- Số câu đúng và tổng số câu đếm trên các câu **đang có trong đề** lúc nộp, giống `correctCount`.
+- Đề không còn câu nào (các câu đã bị xóa khỏi ngân hàng câu hỏi) vẫn nộp được, `score: 0`.
+- Hai yêu cầu nộp đến cùng lúc thì chỉ một yêu cầu thành công, yêu cầu kia trả `409 ATTEMPT_ALREADY_SUBMITTED`.
 
 **200 OK**: trả `AttemptDetail` đầy đủ đáp án và giải thích.
 
