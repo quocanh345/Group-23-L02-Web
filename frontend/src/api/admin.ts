@@ -1,0 +1,45 @@
+import { apiRequest } from './client'
+import type { ApiRespone, PaginatedRespone, Role, User } from './types'
+
+export interface ListAdminUsersParams {
+  q?: string
+  role?: Role
+  page?: number
+  pageSize?: number
+  sort?: 'createdAt' | '-createdAt'
+}
+
+export interface UpdateUserRoleInput {
+  role: Role
+}
+
+export const adminApi = {
+  // GET /api/admin/users
+  listUsers(params: ListAdminUsersParams = {}) {
+    const query = new URLSearchParams()
+
+    if (params.q?.trim()) {
+      query.set('q', params.q.trim())
+    }
+
+    if (params.role) {
+      query.set('role', params.role)
+    }
+
+    query.set('page', String(params.page ?? 1))
+    query.set('pageSize', String(params.pageSize ?? 10))
+    query.set('sort', params.sort ?? '-createdAt')
+
+    return apiRequest<PaginatedRespone<User>>(
+      `/api/admin/users?${query.toString()}`,
+    )
+  },
+
+  // PATCH /api/admin/users/:id
+  updateUserRole(id: number, data: UpdateUserRoleInput) {
+    return apiRequest<ApiRespone<User>>(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: data,
+    })
+  },
+}

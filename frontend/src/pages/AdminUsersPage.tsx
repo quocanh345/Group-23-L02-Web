@@ -1,62 +1,120 @@
-import { useMemo, useState } from 'react'
-import { mockUsers } from '../api/adminMock'
-import type { User } from '../api/types'
+import { useEffect, useState } from 'react'
+import { adminApi } from '../api/admin'
+import { ApiError } from '../api/client'
+import type { Role, User } from '../api/types'
 import { useAuth } from '../context/auth-context'
 
 const PAGE_SIZE = 10
 
-type UserRole = User['role']
-type RoleFilter = UserRole | ''
+type RoleFilter = Role | ''
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+    }
+
+    if (error.status === 403) {
+      return 'Bạn không có quyền quản trị người dùng.'
+    }
+
+    return error.message
+  }
+
+  return 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.'
+}
 
 export default function AdminUsersPage() {
   const { user: currentUser } = useAuth()
 
-  const [users, setUsers] = useState<User[]>(() =>
-    mockUsers.map((user) => ({ ...user })),
-  )
-
+  const [users, setUsers] = useState<User[]>([])
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('')
   const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [savingUserId, setSavingUserId] = useState<number | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
-  const filteredUsers = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
+  // Tránh gọi API liên tục khi người dùng đang gõ
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 350)
 
-    return users
-      .filter((user) => {
-        const matchesSearch =
-          user.fullName.toLowerCase().includes(keyword) ||
-          user.email.toLowerCase().includes(keyword)
+    return () => window.clearTimeout(timer)
+  }, [search])
 
-        const matchesRole = !roleFilter || user.role === roleFilter
+  // Tải danh sách trực tiếp từ backend
+  useEffect(() => {
+    let cancelled = false
 
-        return matchesSearch && matchesRole
-      })
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )
-  }, [users, search, roleFilter])
+    async function loadUsers() {
+      setLoading(true)
+      setError('')
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE))
+      try {
+        const response = await adminApi.listUsers({
+          q: debouncedSearch,
+          role: roleFilter || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+          sort: '-createdAt',
+        })
 
-  const safePage = Math.min(page, totalPages)
+        if (cancelled) return
 
-  const displayedUsers = filteredUsers.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
-  )
+        const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
 
-  function handleChangeRole(target: User) {
+        if (page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+
+        setUsers(response.data)
+        setTotal(response.meta.total)
+      } catch (err) {
+        if (cancelled) return
+
+        setUsers([])
+        setTotal(0)
+        setError(getErrorMessage(err))
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadUsers()
+
+    return () => {
+      cancelled = true
+    }
+  }, [debouncedSearch, roleFilter, page, refreshKey])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  function reloadUsers() {
+    setRefreshKey((current) => current + 1)
+  }
+
+  async function handleChangeRole(target: User) {
     setMessage('')
+    setError('')
+
+    if (savingUserId !== null) return
 
     if (target.id === currentUser?.id) {
-      setMessage('Bạn không thể thay đổi vai trò của chính mình.')
+      setError('Bạn không thể thay đổi vai trò của chính mình.')
       return
     }
 
-    const nextRole: UserRole = target.role === 'admin' ? 'learner' : 'admin'
+    const nextRole: Role = target.role === 'admin' ? 'learner' : 'admin'
 
     const confirmed = window.confirm(
       `Bạn có chắc muốn đổi vai trò của ${target.fullName} ` +
@@ -65,15 +123,33 @@ export default function AdminUsersPage() {
 
     if (!confirmed) return
 
-    setUsers((current) =>
-      current.map((user) =>
-        user.id === target.id ? { ...user, role: nextRole } : user,
-      ),
-    )
+    setSavingUserId(target.id)
 
-    setMessage(
-      `Đã đổi vai trò của ${target.fullName} thành ${nextRole} (dữ liệu giả).`,
-    )
+    try {
+      await adminApi.updateUserRole(target.id, {
+        role: nextRole,
+      })
+
+      setMessage(`Đã đổi vai trò của ${target.fullName} thành ${nextRole}.`)
+
+      // Tải lại dữ liệu từ database sau khi cập nhật
+      reloadUsers()
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 409 && err.code === 'CANNOT_CHANGE_OWN_ROLE') {
+          setError('Bạn không thể thay đổi vai trò của chính mình.')
+        } else if (err.status === 404) {
+          setError('Không tìm thấy người dùng cần cập nhật.')
+          reloadUsers()
+        } else {
+          setError(getErrorMessage(err))
+        }
+      } else {
+        setError(getErrorMessage(err))
+      }
+    } finally {
+      setSavingUserId(null)
+    }
   }
 
   return (
@@ -85,11 +161,6 @@ export default function AdminUsersPage() {
         </div>
       </header>
 
-      <p className="admin-users-demo-notice">
-        Chế độ demo: Dữ liệu đang được mô phỏng trên frontend. Các thay đổi vai
-        trò chưa được lưu vào database.
-      </p>
-
       <div className="admin-users-panel">
         <div className="admin-users-filters">
           <input
@@ -100,6 +171,7 @@ export default function AdminUsersPage() {
             onChange={(event) => {
               setSearch(event.target.value)
               setPage(1)
+              setMessage('')
             }}
           />
 
@@ -109,6 +181,7 @@ export default function AdminUsersPage() {
             onChange={(event) => {
               setRoleFilter(event.target.value as RoleFilter)
               setPage(1)
+              setMessage('')
             }}
           >
             <option value="">Tất cả vai trò</option>
@@ -119,89 +192,109 @@ export default function AdminUsersPage() {
 
         {message && <p role="status">{message}</p>}
 
-        <p>Tổng số người dùng: {filteredUsers.length}</p>
-
-        {displayedUsers.length === 0 ? (
-          <div className="subjects-empty">
-            <h2>Không tìm thấy người dùng</h2>
-            <p>Hãy thử thay đổi từ khóa hoặc bộ lọc.</p>
-          </div>
-        ) : (
-          <div className="admin-users-table-wrapper">
-            <table className="admin-users-table">
-              <thead>
-                <tr>
-                  <th>Người dùng</th>
-                  <th>Vai trò</th>
-                  <th>Ngày tạo</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {displayedUsers.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <strong>{user.fullName}</strong>
-                      <span className="admin-user-email">{user.email}</span>
-                    </td>
-
-                    <td>
-                      <span
-                        className={
-                          user.role === 'admin'
-                            ? 'admin-role-badge admin-role'
-                            : 'admin-role-badge learner-role'
-                        }
-                      >
-                        {user.role === 'admin' ? 'Admin' : 'Learner'}
-                      </span>
-                    </td>
-
-                    <td>
-                      {new Date(user.createdAt).toLocaleDateString('vi-VN')}
-                    </td>
-
-                    <td>
-                      <button
-                        type="button"
-                        className="admin-change-role-button"
-                        disabled={user.id === currentUser?.id}
-                        onClick={() => handleChangeRole(user)}
-                      >
-                        {user.id === currentUser?.id
-                          ? 'Tài khoản của bạn'
-                          : 'Đổi vai trò'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {error && (
+          <div role="alert" className="status-error">
+            <p>{error}</p>
+            <button type="button" onClick={reloadUsers}>
+              Thử lại
+            </button>
           </div>
         )}
 
-        <div className="subjects-pagination">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => setPage(safePage - 1)}
-          >
-            Trang trước
-          </button>
+        {loading ? (
+          <p role="status">Đang tải danh sách người dùng...</p>
+        ) : !error ? (
+          <>
+            <p>Tổng số người dùng: {total}</p>
 
-          <span>
-            Trang {safePage} / {totalPages}
-          </span>
+            {users.length === 0 ? (
+              <div className="subjects-empty">
+                <h2>Không tìm thấy người dùng</h2>
+                <p>Hãy thử thay đổi từ khóa hoặc bộ lọc.</p>
+              </div>
+            ) : (
+              <div className="admin-users-table-wrapper">
+                <table className="admin-users-table">
+                  <thead>
+                    <tr>
+                      <th>Người dùng</th>
+                      <th>Vai trò</th>
+                      <th>Ngày tạo</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
 
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => setPage(safePage + 1)}
-          >
-            Trang sau
-          </button>
-        </div>
+                  <tbody>
+                    {users.map((user) => (
+                      <tr key={user.id}>
+                        <td>
+                          <strong>{user.fullName}</strong>
+                          <span className="admin-user-email">{user.email}</span>
+                        </td>
+
+                        <td>
+                          <span
+                            className={
+                              user.role === 'admin'
+                                ? 'admin-role-badge admin-role'
+                                : 'admin-role-badge learner-role'
+                            }
+                          >
+                            {user.role === 'admin' ? 'Admin' : 'Learner'}
+                          </span>
+                        </td>
+
+                        <td>
+                          {new Date(user.createdAt).toLocaleDateString('vi-VN')}
+                        </td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="admin-change-role-button"
+                            disabled={
+                              user.id === currentUser?.id ||
+                              savingUserId !== null
+                            }
+                            onClick={() => void handleChangeRole(user)}
+                          >
+                            {user.id === currentUser?.id
+                              ? 'Tài khoản của bạn'
+                              : savingUserId === user.id
+                                ? 'Đang lưu...'
+                                : 'Đổi vai trò'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="subjects-pagination">
+              <button
+                type="button"
+                disabled={page <= 1 || savingUserId !== null}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Trang trước
+              </button>
+
+              <span>
+                Trang {page} / {totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={page >= totalPages || savingUserId !== null}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Trang sau
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
     </section>
   )
