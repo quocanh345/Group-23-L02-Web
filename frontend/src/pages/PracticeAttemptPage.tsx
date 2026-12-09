@@ -196,7 +196,9 @@ export default function PracticeAttemptPage() {
                   ]
                     .filter(Boolean)
                     .join(' ')}
-                  disabled={saving || submitted}
+                  disabled={
+                    saving || submitted || question.isCorrect !== undefined
+                  }
                   aria-pressed={selected}
                   onClick={() =>
                     void handleSelectAnswer(question.id, option.id)
