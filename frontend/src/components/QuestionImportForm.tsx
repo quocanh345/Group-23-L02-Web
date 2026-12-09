@@ -269,7 +269,6 @@ D. Mã hóa
               mỗi câu trước khi lưu.
             </p>
           )}
-          ;
           <div className="question-import-save-actions">
             <button
               type="button"
