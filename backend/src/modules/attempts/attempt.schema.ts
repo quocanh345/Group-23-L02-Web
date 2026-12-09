@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { paginationQuerySchema, idSchema } from '../../lib/common.schema.js'
 
 export const createAttemptSchema = z
   .object({
@@ -23,4 +24,25 @@ export const createAttemptSchema = z
     message: 'Ôn tập không giới hạn thời gian, hãy bỏ trống',
   })
 
+export const createAnswerSchema = z.object({
+  questionId: z.number().int().positive().max(2147483647),
+  selectedOptionId: z.number().int().positive().max(2147483647).nullable(),
+})
+
+export type CreateAnswer = z.infer<typeof createAnswerSchema>
+
 export type CreateAttempt = z.infer<typeof createAttemptSchema>
+
+const sortSchema = z
+  .enum(['startedAt', '-startedAt', 'score', '-score'])
+  .default('-startedAt')
+
+export const listAttemptsQuerySchema = paginationQuerySchema.extend({
+  setId: idSchema.optional(),
+  subjectId: idSchema.optional(),
+  mode: z.enum(['practice', 'exam']).optional(),
+  status: z.enum(['in_progress', 'submitted']).optional(),
+  sort: sortSchema,
+})
+
+export type ListAttemptsQuery = z.infer<typeof listAttemptsQuerySchema>

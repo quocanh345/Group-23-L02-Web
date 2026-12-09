@@ -237,6 +237,7 @@ Một câu trong lượt làm bài.
 | explanation                | string \| null                | Chỉ khi được phép xem đáp án      |
 
 **Được phép xem đáp án** khi: lượt đã nộp, **hoặc** chế độ `practice` và câu đó đã được trả lời.
+Câu **đã được trả lời** là câu đã có câu trả lời lưu trong lượt, kể cả khi sau đó bỏ chọn.
 Ở chế độ `exam` chưa nộp, ba trường cuối **không xuất hiện** trong response (không phải `null`, mà là không có).
 
 ### AttemptDetail
@@ -721,9 +722,15 @@ Chỉ trả lượt làm bài của chính mình.
 | status         |              | `in_progress` \| `submitted`                           |
 | sort           | `-startedAt` | Cho phép: `startedAt`, `-startedAt`, `score`, `-score` |
 
-**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`.
+- Gửi nhiều bộ lọc thì lượt phải thỏa **tất cả**.
+- `setId`, `subjectId` không tồn tại hoặc của người khác: trả danh sách rỗng, không trả `404`.
+- `status` tính từ `submittedAt`. Thi thử đã quá giờ nhưng chưa nộp vẫn là `in_progress`.
+- Sắp theo `score`: lượt chưa nộp (`score: null`) luôn nằm **cuối**, dù sắp tăng hay giảm.
+- Hai lượt bằng nhau theo trường đang sắp (cùng điểm, cùng giờ bắt đầu) thì lượt tạo sau đứng trước, để khi chuyển trang không có lượt nào bị lặp hay bị sót.
 
-**Lỗi:** `400`, `401`
+**200 OK**: `data` là `AttemptSummary[]`, kèm `meta`. Không có câu hỏi; xem chi tiết một lượt bằng `GET /api/attempts/:id`.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`
 
 ---
 
@@ -732,6 +739,10 @@ Chỉ trả lượt làm bài của chính mình.
 `GET /api/attempts/:id` · Quyền: **Chủ sở hữu**
 
 Dùng để làm tiếp một bài dở (tải lại trang không mất bài) và để xem lại bài đã nộp. Việc ẩn hay hiện đáp án theo quy tắc ở đối tượng `AttemptQuestion`.
+
+- `isCorrect` lấy từ câu trả lời đã lưu, không tính lại. Câu chưa trả lời trong lượt đã nộp có `isCorrect: false`.
+- `correctCount` đếm trên các câu đang hiển thị.
+- **Hạn chế đã biết:** câu hỏi và đáp án lấy theo đề và câu hỏi hiện tại. Sửa đề hoặc sửa câu sau khi làm bài sẽ làm thay đổi nội dung khi xem lại. Sẽ sửa sau.
 
 **200 OK**: trả `AttemptDetail`.
 
@@ -793,6 +804,10 @@ Server:
 3. Đặt `submittedAt`.
 
 Cả ba bước trong **cùng một giao dịch**. Vẫn cho nộp khi đã quá giờ; điểm tính trên các câu đã lưu.
+
+- Số câu đúng và tổng số câu đếm trên các câu **đang có trong đề** lúc nộp, giống `correctCount`.
+- Đề không còn câu nào (các câu đã bị xóa khỏi ngân hàng câu hỏi) vẫn nộp được, `score: 0`.
+- Hai yêu cầu nộp đến cùng lúc thì chỉ một yêu cầu thành công, yêu cầu kia trả `409 ATTEMPT_ALREADY_SUBMITTED`.
 
 **200 OK**: trả `AttemptDetail` đầy đủ đáp án và giải thích.
 
