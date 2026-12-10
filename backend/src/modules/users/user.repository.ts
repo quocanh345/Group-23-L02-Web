@@ -1,6 +1,7 @@
 import { Prisma, type User } from '../../generated/prisma/client.js'
 import prisma from '../../lib/prisma.js'
 import { EmailTakenError, UserNotFoundError } from './user.errors.js'
+import { error } from 'node:console'
 
 const safeUserSelect = {
   id: true,
@@ -11,6 +12,14 @@ const safeUserSelect = {
 } satisfies Prisma.UserSelect
 
 export type SafeUser = Omit<User, 'passwordHash'>
+
+type FindUsersOptions = {
+  page: number
+  pageSize: number
+  q?: string
+  role?: SafeUser['role']
+  sort: 'createdAt' | '-createdAt'
+}
 
 export class UserRepository {
   async findById(id: number): Promise<SafeUser | null> {
@@ -90,5 +99,69 @@ export class UserRepository {
     return await prisma.user.findUnique({
       where: { email },
     })
+  }
+
+  async findAll(
+    options: FindUsersOptions,
+  ): Promise<{ users: SafeUser[]; total: number }> {
+    const { page, pageSize, q, role, sort } = options
+
+    const where: Prisma.UserWhereInput = {}
+
+    if (role) {
+      where.role = role
+    }
+
+    if (q) {
+      where.OR = [
+        {
+          email: {
+            contains: q,
+            mode: 'insensitive',
+          },
+        },
+        {
+          fullName: {
+            contains: q,
+            mode: 'insensitive',
+          },
+        },
+      ]
+    }
+
+    const [users, total] = await prisma.$transaction([
+      prisma.user.findMany({
+        where,
+        select: safeUserSelect,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        orderBy: [
+          { createdAt: sort === 'createdAt' ? 'asc' : 'desc' },
+          { id: 'asc' },
+        ],
+      }),
+
+      prisma.user.count({ where }),
+    ])
+
+    return { users, total }
+  }
+
+  async updateRole(id: number, role: SafeUser['role']): Promise<SafeUser> {
+    try {
+      return await prisma.user.update({
+        where: { id },
+        data: { role },
+        select: safeUserSelect,
+      })
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new UserNotFoundError()
+      }
+    }
+    throw error
   }
 }
