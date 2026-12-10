@@ -35,7 +35,8 @@ export default function AdminUsersPage() {
   const [total, setTotal] = useState(0)
 
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
+  const [roleError, setRoleError] = useState('')
   const [message, setMessage] = useState('')
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -55,7 +56,7 @@ export default function AdminUsersPage() {
 
     async function loadUsers() {
       setLoading(true)
-      setError('')
+      setListError('')
 
       try {
         const response = await adminApi.listUsers({
@@ -82,7 +83,7 @@ export default function AdminUsersPage() {
 
         setUsers([])
         setTotal(0)
-        setError(getErrorMessage(err))
+        setListError(getErrorMessage(err))
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -105,12 +106,12 @@ export default function AdminUsersPage() {
 
   async function handleChangeRole(target: User) {
     setMessage('')
-    setError('')
+    setRoleError('')
 
     if (savingUserId !== null) return
 
     if (target.id === currentUser?.id) {
-      setError('Bạn không thể thay đổi vai trò của chính mình.')
+      setRoleError('Bạn không thể thay đổi vai trò của chính mình.')
       return
     }
 
@@ -132,20 +133,20 @@ export default function AdminUsersPage() {
 
       setMessage(`Đã đổi vai trò của ${target.fullName} thành ${nextRole}.`)
 
-      // Tải lại dữ liệu từ database sau khi cập nhật
+      // Tải lại danh sách từ backend
       reloadUsers()
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409 && err.code === 'CANNOT_CHANGE_OWN_ROLE') {
-          setError('Bạn không thể thay đổi vai trò của chính mình.')
+          setRoleError('Bạn không thể thay đổi vai trò của chính mình.')
         } else if (err.status === 404) {
-          setError('Không tìm thấy người dùng cần cập nhật.')
+          setRoleError('Không tìm thấy người dùng cần cập nhật.')
           reloadUsers()
         } else {
-          setError(getErrorMessage(err))
+          setRoleError(getErrorMessage(err))
         }
       } else {
-        setError(getErrorMessage(err))
+        setRoleError(getErrorMessage(err))
       }
     } finally {
       setSavingUserId(null)
@@ -192,18 +193,24 @@ export default function AdminUsersPage() {
 
         {message && <p role="status">{message}</p>}
 
-        {error && (
+        {listError && (
           <div role="alert" className="status-error">
-            <p>{error}</p>
+            <p>{listError}</p>
             <button type="button" onClick={reloadUsers}>
               Thử lại
             </button>
           </div>
         )}
 
+        {roleError && (
+          <p role="alert" className="status-error">
+            {roleError}
+          </p>
+        )}
+
         {loading ? (
           <p role="status">Đang tải danh sách người dùng...</p>
-        ) : !error ? (
+        ) : !listError ? (
           <>
             <p>Tổng số người dùng: {total}</p>
 
