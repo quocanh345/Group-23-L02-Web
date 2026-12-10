@@ -23,6 +23,26 @@ export interface QuestionQuery {
 
 export type UpdateQuestionInput = Partial<QuestionInput>
 
+export interface ParseQuestionWarning {
+  index: number
+  message: string
+}
+
+export interface ParseQuestionsResult {
+  questions: QuestionInput[]
+  warnings: ParseQuestionWarning[]
+}
+
+export interface BulkQuestionInput extends QuestionInput {
+  source?: QuestionSource
+  sourceExcerpt?: string
+}
+
+export interface BulkCreateQuestionsResult {
+  createdCount: number
+  questions: Question[]
+}
+
 export const questionsApi = {
   getAll(subjectId: number, params: QuestionQuery = {}) {
     const query = new URLSearchParams()
@@ -77,5 +97,27 @@ export const questionsApi = {
     return apiRequest<void>(`/api/questions/${id}`, {
       method: 'DELETE',
     })
+  },
+
+  // POST /api/questions/parse
+  parse(text: string) {
+    return apiRequest<ApiRespone<ParseQuestionsResult>>(
+      '/api/questions/parse',
+      {
+        method: 'POST',
+        body: { text },
+      },
+    )
+  },
+
+  // POST /api/subjects/:subjectId/questions/bulk
+  bulkCreate(subjectId: number, questions: BulkQuestionInput[]) {
+    return apiRequest<ApiRespone<BulkCreateQuestionsResult>>(
+      `/api/subjects/${subjectId}/questions/bulk`,
+      {
+        method: 'POST',
+        body: { questions },
+      },
+    )
   },
 }
