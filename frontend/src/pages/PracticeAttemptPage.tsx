@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 
 export default function PracticeAttemptPage() {
   const { id } = useParams<{ id: string }>()
   const attemptId = Number(id)
+  const navigate = useNavigate()
 
   const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -95,7 +96,12 @@ export default function PracticeAttemptPage() {
 
     try {
       const response = await attemptsApi.submit(attempt.id)
-      setAttempt(response.data)
+
+      if (response.data.status === 'submitted') {
+        navigate(`/attempts/${response.data.id}/result`, {
+          replace: true,
+        })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể nộp bài ôn tập.')
     } finally {

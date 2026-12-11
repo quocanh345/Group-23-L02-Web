@@ -16,6 +16,7 @@ import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
 import AttemptPage from '../pages/AttemptPage'
+import AttemptResultPage from '../pages/AttemptResultPage'
 
 export default function AppRouter() {
   return (
@@ -68,6 +69,8 @@ export default function AppRouter() {
           <Route path="/exams/start" element={<StartAttemptPage />} />
 
           <Route path="/attempts/:id" element={<AttemptPage />} />
+
+          <Route path="/attempts/:id/result" element={<AttemptResultPage />} />
 
           <Route
             path="/history"
