@@ -1211,6 +1211,169 @@
   }
 }
 
+/* Issue #47 - Admin Users Page */
+
+.admin-users-page {
+  width: 100%;
+}
+
+.admin-users-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.admin-users-heading h1 {
+  margin: 0 0 10px;
+  color: #20243a;
+}
+
+.admin-users-heading p {
+  margin: 0;
+  color: #656b85;
+}
+
+.admin-users-panel {
+  padding: 24px;
+  border: 1px solid #e6e1f2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.admin-users-filters {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-users-filters input,
+.admin-users-filters select {
+  padding: 12px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #20243a;
+  font: inherit;
+}
+
+.admin-users-filters input {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-users-filters select {
+  min-width: 180px;
+}
+
+.admin-users-filters input:focus,
+.admin-users-filters select:focus {
+  outline: 2px solid #b3a0ff;
+  outline-offset: 1px;
+}
+
+.admin-users-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-users-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.admin-users-table th,
+.admin-users-table td {
+  padding: 16px;
+  border-bottom: 1px solid #ece8f5;
+  vertical-align: middle;
+}
+
+.admin-users-table th {
+  background: #faf9ff;
+  color: #525873;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-users-table td {
+  color: #20243a;
+  font-size: 14px;
+}
+
+.admin-users-table tbody tr:hover {
+  background: #fcfbff;
+}
+
+.admin-user-email {
+  display: block;
+  margin-top: 5px;
+  color: #656b85;
+  font-size: 13px;
+}
+
+.admin-role-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-role-badge.admin-role {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.admin-role-badge.learner-role {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.admin-change-role-button {
+  padding: 9px 14px;
+  border: 1px solid #ddd6fe;
+  border-radius: 9px;
+  background: #fff;
+  color: #7146e8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-change-role-button:hover:not(:disabled) {
+  background: #f5f3ff;
+}
+
+.admin-change-role-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-users-panel > .subjects-pagination {
+  margin-top: 24px;
+}
+
+@media (max-width: 640px) {
+  .admin-users-panel {
+    padding: 16px;
+  }
+
+  .admin-users-filters {
+    flex-direction: column;
+  }
+
+  .admin-users-filters select {
+    width: 100%;
+  }
+
+  .admin-users-table {
+    min-width: 660px;
+  }
+}
+
 /* Issue #34 - Question Import */
 
 .question-bank-heading-actions {
@@ -1429,6 +1592,7 @@
     width: 100%;
   }
 }
+
 /* Issue #42 - Start Attempt Page */
 
 .start-attempt-page {
