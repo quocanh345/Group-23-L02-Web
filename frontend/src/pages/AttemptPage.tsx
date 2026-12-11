@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptMode } from '../api/types'
 import PracticeAttemptPage from './PracticeAttemptPage'
-import AttemptPendingPage from './AttemptPendingPage'
+import ExamAttemptPage from './ExamAttemptPage'
 
 type AttemptModeState = {
   id: number
@@ -71,7 +71,7 @@ export default function AttemptPage() {
   }
 
   if (result.mode === 'exam') {
-    return <AttemptPendingPage />
+    return <ExamAttemptPage />
   }
 
   return <p role="alert">Không tìm thấy lượt làm bài.</p>

@@ -1914,3 +1914,64 @@
     width: 100%;
   }
 }
+/* Issue #44 - Exam question navigation */
+
+.exam-navigation {
+  margin-top: 24px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #e6e3f5;
+  border-radius: 16px;
+}
+
+.exam-navigation h3 {
+  margin: 0 0 18px;
+  color: #24243c;
+  font-size: 18px;
+}
+
+.exam-question-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.exam-question-number {
+  min-height: 46px;
+  border: 1px solid #dcd9eb;
+  border-radius: 10px;
+  background: #f7f7fb;
+  color: #34344d;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.exam-question-number.answered {
+  background: #eaf9f0;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.exam-question-number.active {
+  background: #ede9fe;
+  border: 2px solid #7c3aed;
+  color: #6d28d9;
+}
+
+.exam-question-number:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+.exam-navigation > p {
+  margin: 0 0 16px;
+}
+
+.exam-navigation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #64647c;
+}
