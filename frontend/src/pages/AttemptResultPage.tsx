@@ -1,0 +1,263 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { attemptsApi } from '../api/attempts'
+import type { AttemptDetails } from '../api/types'
+
+type ReviewFilter = 'all' | 'wrong'
+
+export default function AttemptResultPage() {
+  const { id } = useParams<{ id: string }>()
+
+  const validId =
+    !!id && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))
+
+  const attemptId = validId ? Number(id) : null
+
+  const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState<ReviewFilter>('all')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    if (attemptId === null) return
+
+    let cancelled = false
+
+    async function loadResult() {
+      setLoading(true)
+      setError('')
+      setAttempt(null)
+
+      try {
+        const response = await attemptsApi.getById(attemptId!)
+
+        if (cancelled) return
+
+        setAttempt(response.data)
+      } catch (err) {
+        if (cancelled) return
+
+        setError(
+          err instanceof Error ? err.message : 'Không thể tải kết quả bài làm.',
+        )
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void loadResult()
+
+    return () => {
+      cancelled = true
+    }
+  }, [attemptId, refreshKey])
+
+  if (attemptId === null) {
+    return <p role="alert">Mã lượt làm bài không hợp lệ.</p>
+  }
+
+  if (loading) {
+    return <p role="status">Đang tải kết quả bài làm...</p>
+  }
+
+  if (error) {
+    return (
+      <section className="attempt-result-page">
+        <p role="alert" className="status-error">
+          {error}
+        </p>
+        <button
+          type="button"
+          onClick={() => setRefreshKey((value) => value + 1)}
+        >
+          Thử lại
+        </button>
+      </section>
+    )
+  }
+
+  if (!attempt) {
+    return <p role="alert">Không tìm thấy kết quả bài làm.</p>
+  }
+
+  if (attempt.status !== 'submitted') {
+    return (
+      <section className="attempt-result-page">
+        <h1>Bài làm chưa được nộp</h1>
+        <p>Bạn cần hoàn thành bài trước khi xem kết quả.</p>
+        <Link to={`/attempts/${attempt.id}`}>Tiếp tục làm bài</Link>
+      </section>
+    )
+  }
+
+  const questions = [...attempt.questions].sort(
+    (a, b) => a.position - b.position,
+  )
+
+  const wrongQuestions = questions.filter(
+    (question) => question.isCorrect !== true,
+  )
+
+  const displayedQuestions = filter === 'wrong' ? wrongQuestions : questions
+
+  return (
+    <section className="attempt-result-page">
+      <header className="attempt-result-header">
+        <div>
+          <h1>Kết quả bài làm</h1>
+          <p>{attempt.set.title}</p>
+          <p>Chế độ: {attempt.mode === 'practice' ? 'Ôn tập' : 'Thi thử'}</p>
+        </div>
+
+        <span className="attempt-result-status">Đã nộp bài</span>
+      </header>
+
+      <div className="attempt-result-summary">
+        <div className="attempt-result-stat">
+          <span>Điểm số</span>
+          <strong>
+            {attempt.score !== null ? attempt.score.toFixed(2) : '—'}
+            /10
+          </strong>
+        </div>
+
+        <div className="attempt-result-stat">
+          <span>Số câu đúng</span>
+          <strong>{attempt.correctCount ?? '—'}</strong>
+        </div>
+
+        <div className="attempt-result-stat">
+          <span>Tổng số câu</span>
+          <strong>{attempt.totalQuestions}</strong>
+        </div>
+      </div>
+
+      <div className="attempt-result-review">
+        <div className="attempt-result-review-heading">
+          <h2>Xem lại bài làm</h2>
+          <p>
+            Kiểm tra đáp án đã chọn, đáp án đúng và lời giải thích của từng câu
+            hỏi.
+          </p>
+        </div>
+
+        <div className="attempt-result-filters" aria-label="Lọc câu hỏi">
+          <button
+            type="button"
+            aria-pressed={filter === 'all'}
+            className={filter === 'all' ? 'active' : ''}
+            onClick={() => setFilter('all')}
+          >
+            Tất cả câu ({questions.length})
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={filter === 'wrong'}
+            className={filter === 'wrong' ? 'active' : ''}
+            onClick={() => setFilter('wrong')}
+          >
+            Chỉ câu sai ({wrongQuestions.length})
+          </button>
+        </div>
+
+        {displayedQuestions.length === 0 ? (
+          <div className="attempt-result-empty">
+            <h3>Không có câu trả lời sai!</h3>
+            <p>Bạn đã trả lời chính xác tất cả câu hỏi.</p>
+          </div>
+        ) : (
+          <div className="attempt-result-questions">
+            {displayedQuestions.map((question) => {
+              const selectedOption = question.options.find(
+                (option) => option.id === question.selectedOptionId,
+              )
+
+              const correctOption = question.options.find(
+                (option) => option.id === question.correctOptionId,
+              )
+
+              return (
+                <article key={question.id} className="attempt-result-question">
+                  <div className="attempt-result-question-heading">
+                    <h3>
+                      Câu {question.position}: {question.content}
+                    </h3>
+
+                    <span
+                      className={
+                        question.isCorrect === true
+                          ? 'result-correct'
+                          : 'result-wrong'
+                      }
+                    >
+                      {question.isCorrect === true
+                        ? 'Chính xác'
+                        : 'Chưa chính xác'}
+                    </span>
+                  </div>
+
+                  <div className="attempt-result-options">
+                    {question.options
+                      .slice()
+                      .sort((a, b) => a.position - b.position)
+                      .map((option) => {
+                        const selected = option.id === question.selectedOptionId
+
+                        const correct = option.id === question.correctOptionId
+
+                        return (
+                          <div
+                            key={option.id}
+                            className={[
+                              'attempt-result-option',
+                              correct ? 'correct' : '',
+                              selected && !correct ? 'incorrect' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span>
+                              {option.position}. {option.content}
+                            </span>
+
+                            <span>
+                              {correct
+                                ? 'Đáp án đúng'
+                                : selected
+                                  ? 'Bạn đã chọn'
+                                  : ''}
+                            </span>
+                          </div>
+                        )
+                      })}
+                  </div>
+
+                  <div className="attempt-result-explanation">
+                    <p>
+                      <strong>Bạn đã chọn: </strong>
+                      {selectedOption ? selectedOption.content : 'Chưa trả lời'}
+                    </p>
+
+                    <p>
+                      <strong>Đáp án đúng: </strong>
+                      {correctOption
+                        ? correctOption.content
+                        : 'Chưa có dữ liệu'}
+                    </p>
+
+                    <p>
+                      <strong>Giải thích: </strong>
+                      {question.explanation || 'Chưa có giải thích.'}
+                    </p>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

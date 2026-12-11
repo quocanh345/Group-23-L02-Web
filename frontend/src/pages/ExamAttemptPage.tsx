@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
@@ -17,6 +17,7 @@ function formatTime(seconds: number) {
 export default function ExamAttemptPage() {
   const { id } = useParams<{ id: string }>()
   const attemptId = Number(id)
+  const navigate = useNavigate()
 
   const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -133,6 +134,14 @@ export default function ExamAttemptPage() {
     }
   }, [attemptId])
 
+  useEffect(() => {
+    if (attempt?.status === 'submitted') {
+      navigate(`/attempts/${attempt.id}/result`, {
+        replace: true,
+      })
+    }
+  }, [attempt, navigate])
+
   async function handleSelectAnswer(questionId: number, optionId: number) {
     if (
       !attempt ||
@@ -210,8 +219,13 @@ export default function ExamAttemptPage() {
       try {
         const response = await attemptsApi.submit(attempt.id)
 
-        setAttempt(response.data)
-        setDeadline(null)
+        if (response.data.status === 'submitted') {
+          setDeadline(null)
+
+          navigate(`/attempts/${response.data.id}/result`, {
+            replace: true,
+          })
+        }
       } catch (err: unknown) {
         // Có thể bài đã được nộp bởi một request khác.
         // Tải lại trạng thái thật từ backend.
@@ -226,6 +240,11 @@ export default function ExamAttemptPage() {
 
             if (response.data.status === 'submitted') {
               setDeadline(null)
+
+              navigate(`/attempts/${response.data.id}/result`, {
+                replace: true,
+              })
+
               return
             }
           } catch (refreshError: unknown) {
@@ -248,7 +267,7 @@ export default function ExamAttemptPage() {
         setSubmitting(false)
       }
     },
-    [attempt, saving],
+    [attempt, saving, navigate],
   )
 
   useEffect(() => {
