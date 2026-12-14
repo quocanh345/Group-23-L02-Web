@@ -14,9 +14,11 @@ import SubjectDetailPage from '../pages/SubjectDetailPage'
 import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
+import AdminUsersPage from '../pages/AdminUsersPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
 import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
+import HistoryPage from '../pages/HistoryPage'
 
 export default function AppRouter() {
   return (
@@ -72,21 +74,16 @@ export default function AppRouter() {
 
           <Route path="/attempts/:id/result" element={<AttemptResultPage />} />
 
-          <Route
-            path="/history"
-            element={<PlaceholderPage title="Lịch sử làm bài" />}
-          />
+          <Route path="/history" element={<HistoryPage />} />
 
           <Route
             path="/settings"
             element={<PlaceholderPage title="Cài đặt" />}
           />
+
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>
-            <Route
-              path="/admin"
-              element={<PlaceholderPage title="Quản trị hệ thống" />}
-            />
+            <Route path="/admin" element={<AdminUsersPage />} />
           </Route>
 
           <Route path="/system-status" element={<SystemStatusPage />} />

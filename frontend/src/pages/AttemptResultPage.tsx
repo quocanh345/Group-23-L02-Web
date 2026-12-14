@@ -219,7 +219,8 @@ export default function AttemptResultPage() {
                               .join(' ')}
                           >
                             <span>
-                              {option.position}. {option.content}
+                              {String.fromCharCode(64 + option.position)}.{' '}
+                              {option.content}
                             </span>
 
                             <span>

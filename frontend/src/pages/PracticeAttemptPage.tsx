@@ -1,50 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 
-export default function PracticeAttemptPage() {
-  const { id } = useParams<{ id: string }>()
-  const attemptId = Number(id)
-  const navigate = useNavigate()
+type PracticeAttemptPageProps = {
+  initialAttempt: AttemptDetails
+}
 
-  const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
+export default function PracticeAttemptPage({
+  initialAttempt,
+}: PracticeAttemptPageProps) {
+  const [attempt, setAttempt] = useState(initialAttempt)
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!Number.isSafeInteger(attemptId) || attemptId <= 0) {
-      return
-    }
-
-    let active = true
-
-    attemptsApi
-      .getById(attemptId)
-      .then((response) => {
-        if (!active) return
-
-        setAttempt(response.data)
-        setError('')
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-
-        setError(
-          err instanceof Error ? err.message : 'Không thể tải bài ôn tập.',
-        )
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [attemptId])
 
   async function handleSelectAnswer(questionId: number, optionId: number) {
     if (!attempt || saving || attempt.status !== 'in_progress') {
@@ -97,24 +67,13 @@ export default function PracticeAttemptPage() {
     try {
       const response = await attemptsApi.submit(attempt.id)
 
-      if (response.data.status === 'submitted') {
-        navigate(`/attempts/${response.data.id}/result`, {
-          replace: true,
-        })
-      }
+      setAttempt(response.data)
+      setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể nộp bài ôn tập.')
     } finally {
       setSubmitting(false)
     }
-  }
-
-  if (!id || !/^[1-9]\d*$/.test(id)) {
-    return <p role="alert">Mã lượt làm bài không hợp lệ.</p>
-  }
-
-  if (loading) {
-    return <p role="status">Đang tải bài ôn tập...</p>
   }
 
   if (!attempt) {
@@ -210,7 +169,7 @@ export default function PracticeAttemptPage() {
                     void handleSelectAnswer(question.id, option.id)
                   }
                 >
-                  <span>{option.position}. </span>
+                  <span>{String.fromCharCode(64 + option.position)}. </span>
                   {option.content}
                 </button>
               )
@@ -255,10 +214,19 @@ export default function PracticeAttemptPage() {
       {submitted ? (
         <div className="practice-result" role="status">
           <h2>Đã hoàn thành bài ôn tập!</h2>
+
           <p>
             Số câu đúng: {attempt.correctCount}/{attempt.totalQuestions}
           </p>
+
           <p>Điểm: {attempt.score ?? 0}/10</p>
+
+          <Link
+            to={`/attempts/${attempt.id}/result`}
+            className="practice-submit-button"
+          >
+            Xem kết quả chi tiết
+          </Link>
         </div>
       ) : (
         <button
