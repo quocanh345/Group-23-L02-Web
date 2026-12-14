@@ -1,5 +1,23 @@
 import { apiRequest } from './client'
-import type { ApiRespone, AttemptDetails, AttemptMode } from './types'
+import type {
+  ApiRespone,
+  AttemptDetails,
+  AttemptMode,
+  AttemptStatus,
+  AttemptSummary,
+  PaginatedRespone,
+} from './types'
+
+export type AttemptSort = 'startedAt' | '-startedAt' | 'score' | '-score'
+
+export interface ListAttemptsParams {
+  page?: number
+  pageSize?: number
+  subjectId?: number
+  mode?: AttemptMode
+  status?: AttemptStatus
+  sort?: AttemptSort
+}
 
 export interface StartAttemptInput {
   setId: number
@@ -21,6 +39,31 @@ export interface SaveAnswerResult {
 }
 
 export const attemptsApi = {
+  // GET /api/attempts
+  list(params: ListAttemptsParams = {}) {
+    const query = new URLSearchParams()
+
+    query.set('page', String(params.page ?? 1))
+    query.set('pageSize', String(params.pageSize ?? 20))
+    query.set('sort', params.sort ?? '-startedAt')
+
+    if (params.subjectId !== undefined) {
+      query.set('subjectId', String(params.subjectId))
+    }
+
+    if (params.mode) {
+      query.set('mode', params.mode)
+    }
+
+    if (params.status) {
+      query.set('status', params.status)
+    }
+
+    return apiRequest<PaginatedRespone<AttemptSummary>>(
+      `/api/attempts?${query.toString()}`,
+    )
+  },
+
   // POST /api/attempts
   start(data: StartAttemptInput) {
     return apiRequest<ApiRespone<AttemptDetails>>('/api/attempts', {

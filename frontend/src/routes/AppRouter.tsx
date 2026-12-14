@@ -17,6 +17,7 @@ import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
 import AdminUsersPage from '../pages/AdminUsersPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
 import AttemptPage from '../pages/AttemptPage'
+import HistoryPage from '../pages/HistoryPage'
 
 export default function AppRouter() {
   return (
@@ -70,10 +71,7 @@ export default function AppRouter() {
 
           <Route path="/attempts/:id" element={<AttemptPage />} />
 
-          <Route
-            path="/history"
-            element={<PlaceholderPage title="Lịch sử làm bài" />}
-          />
+          <Route path="/history" element={<HistoryPage />} />
 
           <Route
             path="/settings"
