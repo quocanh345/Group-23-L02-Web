@@ -5,11 +5,14 @@ import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
 
 function formatTime(seconds: number) {
-  return Math.max(0, seconds)
-    .toString()
-    .padStart(2, '0')
-    .match(/.{1,2}/g)
-    ?.join(':')
+  const safeSeconds = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  const remainingSeconds = safeSeconds % 60
+
+  return [hours, minutes, remainingSeconds]
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':')
 }
 
 type ExamAttemptPageProps = {
