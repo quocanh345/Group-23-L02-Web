@@ -1,7 +1,7 @@
 import prisma from '../../lib/prisma.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { Difficulty } from '../../generated/prisma/client.js'
-import type { WrongStatQuery } from './stat.schema.js'
+import type { OverviewStatQuery, WrongStatQuery } from './stat.schema.js'
 
 // Một dòng kết quả: thông tin câu hỏi và số liệu làm bài của câu đó
 export type WrongQuestionRow = {
@@ -12,6 +12,19 @@ export type WrongQuestionRow = {
   answeredCount: number
   wrongCount: number
   lastWrongAt: Date
+}
+
+// Số lượt và điểm trung bình (null khi chưa có lượt nào)
+export type OverviewTotalsRow = {
+  attemptCount: number
+  averageScore: number | null
+}
+
+// Một chủ đề: topic null là nhóm các câu chưa gắn chủ đề
+export type TopicStatRow = {
+  topic: string | null
+  answeredCount: number
+  correctCount: number
 }
 
 // Tên cột và chiều sắp xếp không truyền được qua ${...} (chỉ giá trị mới
@@ -90,5 +103,59 @@ export class StatRepository {
     ])
 
     return { rows, total: totalRows[0]?.total ?? 0 }
+  }
+
+  // Chỉ tính các lượt ĐÃ NỘP của người dùng. Lọc theo môn qua đề của lượt
+  // (một đề chỉ chứa câu cùng môn), lọc theo chế độ qua attempts.mode
+  async getOverview(userId: number, query: OverviewStatQuery) {
+    const { subjectId, mode } = query
+
+    // Dùng chung cho cả hai truy vấn để chúng luôn đếm trên cùng tập lượt.
+    // mode là enum trong DB, đổi sang text để so với tham số kiểu chuỗi
+    const where = Prisma.sql`
+      WHERE a.user_id = ${userId}
+        AND a.submitted_at IS NOT NULL
+        ${subjectId !== undefined ? Prisma.sql`AND qs.subject_id = ${subjectId}` : Prisma.empty}
+        ${mode !== undefined ? Prisma.sql`AND a.mode::text = ${mode}` : Prisma.empty}
+    `
+
+    const [totalsRows, byTopic] = await prisma.$transaction([
+      // Không GROUP BY nên luôn ra đúng 1 dòng: chưa có lượt nào thì COUNT = 0,
+      // AVG = NULL. ROUND trên kiểu numeric cho đúng 2 chữ số, ::float8 để ra number
+      prisma.$queryRaw<OverviewTotalsRow[]>`
+        SELECT
+          COUNT(*)::int AS "attemptCount",
+          ROUND(AVG(a.score), 2)::float8 AS "averageScore"
+        FROM attempts a
+        JOIN question_sets qs ON qs.id = a.set_id
+        ${where}
+      `,
+      // Mỗi chủ đề một dòng, theo chủ đề HIỆN TẠI của câu. GROUP BY gom các câu
+      // chưa gắn chủ đề vào chung một nhóm topic = NULL. Câu bỏ trống đã được
+      // lưu is_correct = false lúc nộp, nên được tính là đã làm và sai
+      prisma.$queryRaw<TopicStatRow[]>`
+        SELECT
+          q.topic,
+          COUNT(*)::int AS "answeredCount",
+          (COUNT(*) FILTER (WHERE aa.is_correct))::int AS "correctCount"
+        FROM attempt_answers aa
+        JOIN attempts a ON a.id = aa.attempt_id
+        JOIN question_sets qs ON qs.id = a.set_id
+        JOIN questions q ON q.id = aa.question_id
+        ${where}
+        GROUP BY q.topic
+        -- Yếu nhất lên đầu. Bằng nhau: chủ đề làm nhiều câu hơn trước, rồi theo tên, NULL cuối
+        ORDER BY
+          (COUNT(*) FILTER (WHERE aa.is_correct))::numeric / COUNT(*) ASC,
+          COUNT(*) DESC,
+          q.topic ASC NULLS LAST
+      `,
+    ])
+
+    return {
+      attemptCount: totalsRows[0]?.attemptCount ?? 0,
+      averageScore: totalsRows[0]?.averageScore ?? null,
+      byTopic,
+    }
   }
 }

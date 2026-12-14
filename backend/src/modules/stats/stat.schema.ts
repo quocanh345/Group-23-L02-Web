@@ -19,3 +19,10 @@ export const wrongStatSchema = paginationQuerySchema.extend({
 })
 
 export type WrongStatQuery = z.infer<typeof wrongStatSchema>
+
+export const overviewStatSchema = z.object({
+  subjectId: idSchema.optional(),
+  mode: z.enum(['practice', 'exam']).optional(),
+})
+
+export type OverviewStatQuery = z.infer<typeof overviewStatSchema>
