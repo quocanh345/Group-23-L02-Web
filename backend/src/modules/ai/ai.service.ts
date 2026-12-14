@@ -31,7 +31,9 @@ async function requestText(
   input: string,
   signal: AbortSignal,
 ) {
-  if (!provider.key || !provider.model) throw providerError()
+  if (!provider.key?.trim() || !provider.model?.trim()) {
+    throw new Unavailable('MISSING_CONFIG')
+  }
 
   let response: Response
 
@@ -54,6 +56,15 @@ async function requestText(
     })
   } catch {
     throw new Unavailable()
+  }
+
+  if (!response.ok) {
+    console.error(
+      '[AI]',
+      new URL(provider.url).hostname,
+      'HTTP',
+      response.status,
+    )
   }
 
   if ([408, 429].includes(response.status) || response.status >= 500) {
@@ -108,11 +119,17 @@ export async function callAiJson<T>(
   }
 
   const deadline = AbortSignal.timeout(60_000)
+  const hasGroq = Boolean(groq.key?.trim() && groq.model?.trim())
+
+  const geminiSignal = hasGroq
+    ? AbortSignal.any([deadline, AbortSignal.timeout(40_000)])
+    : deadline
+
   let provider = gemini
   let retry = false
 
   while (!deadline.aborted) {
-    const signal = AbortSignal.any([deadline, AbortSignal.timeout(20_000)])
+    const signal = provider === gemini ? geminiSignal : deadline
 
     try {
       const raw = await requestText(
@@ -134,18 +151,28 @@ export async function callAiJson<T>(
 
       return result.data
     } catch (error) {
+      const name = provider === gemini ? 'Gemini' : 'Groq'
+
+      if (signal.aborted) {
+        console.error('[AI]', name, 'TIMEOUT')
+      } else if (error instanceof InvalidOutput) {
+        console.error('[AI]', name, 'INVALID_OUTPUT', retry ? 2 : 1)
+      } else if (error instanceof Unavailable) {
+        console.error('[AI]', name, error.message || 'UNAVAILABLE')
+      } else {
+        console.error('[AI]', name, 'REQUEST_FAILED')
+      }
+
+      if (deadline.aborted) throw providerError()
+
       if (error instanceof InvalidOutput && !retry) {
         retry = true
         continue
       }
 
-      if (
-        error instanceof Unavailable &&
-        provider == gemini &&
-        groq.key &&
-        groq.model
-      ) {
+      if (error instanceof Unavailable && provider === gemini && hasGroq) {
         provider = groq
+        retry = false
         continue
       }
 
