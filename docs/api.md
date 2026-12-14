@@ -853,10 +853,14 @@ Chỉ tính các lượt **đã nộp** của người đang đăng nhập.
 }
 ```
 
-- `byTopic` sắp theo `correctRate` tăng dần (chủ đề yếu nhất lên đầu). `topic: null` là câu chưa gắn chủ đề.
+- `attemptCount`, `averageScore` tính trên các lượt đã nộp. `averageScore` theo thang 10, làm tròn 2 chữ số thập phân.
+- `answeredCount`, `correctCount` đếm câu trả lời của các lượt đó. **Câu bỏ trống tính là đã làm và sai**, giống cách chấm điểm. `correctRate` = `correctCount / answeredCount`, từ 0 đến 1, làm tròn 2 chữ số thập phân.
+- `byTopic` gom theo chủ đề **hiện tại** của câu, sắp theo `correctRate` tăng dần (chủ đề yếu nhất lên đầu). Bằng nhau thì chủ đề làm nhiều câu hơn đứng trước, rồi theo tên; `topic: null` là câu chưa gắn chủ đề, xếp sau các chủ đề cùng tỉ lệ.
+- `subjectId` lọc theo môn của đề đã làm; `mode` lọc theo chế độ. Gửi cả hai thì lượt phải thỏa cả hai.
 - Chưa làm bài nào thì các số đếm bằng 0, `averageScore` và `correctRate` là `null`, `byTopic` là mảng rỗng.
+- Câu bị xóa khỏi ngân hàng thì câu trả lời của nó mất theo, nên không còn trong `answeredCount`, `byTopic`. `averageScore` không đổi vì điểm của lượt đã nộp được giữ nguyên.
 
-**Lỗi:** `400`, `401`, `404 NOT_FOUND` (`subjectId` không phải của mình)
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND` (`subjectId` không tồn tại hoặc không phải của mình)
 
 ---
 
