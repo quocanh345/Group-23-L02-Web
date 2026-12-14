@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
@@ -14,11 +13,15 @@ function formatTime(seconds: number) {
     .join(':')
 }
 
-export default function ExamAttemptPage() {
-  const { id } = useParams<{ id: string }>()
-  const attemptId = Number(id)
+type ExamAttemptPageProps = {
+  initialAttempt: AttemptDetails
+}
 
-  const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
+export default function ExamAttemptPage({
+  initialAttempt,
+}: ExamAttemptPageProps) {
+  const [attempt, setAttempt] = useState(initialAttempt)
+  const attemptId = initialAttempt.id
   const [currentIndex, setCurrentIndex] = useState(0)
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -27,50 +30,22 @@ export default function ExamAttemptPage() {
   // Mỗi lượt thi chỉ tự động kích hoạt nộp một lần.
   // Nếu thất bại, người dùng có thể bấm thử lại.
   const autoSubmitTriedRef = useRef<number | null>(null)
-  const [deadline, setDeadline] = useState<number | null>(null)
-  const [now, setNow] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [initialClock] = useState(() => {
+    const currentTime = Date.now()
+
+    return {
+      now: currentTime,
+      deadline:
+        initialAttempt.status === 'in_progress' &&
+        initialAttempt.remainingSec !== null
+          ? currentTime + initialAttempt.remainingSec * 1000
+          : null,
+    }
+  })
+
+  const [deadline, setDeadline] = useState<number | null>(initialClock.deadline)
+  const [now, setNow] = useState<number | null>(initialClock.now)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!Number.isSafeInteger(attemptId) || attemptId <= 0) {
-      return
-    }
-
-    let active = true
-
-    attemptsApi
-      .getById(attemptId)
-      .then((response) => {
-        if (!active) return
-
-        setAttempt(response.data)
-
-        if (
-          response.data.status === 'in_progress' &&
-          response.data.remainingSec !== null
-        ) {
-          const currentTime = Date.now()
-
-          setNow(currentTime)
-          setDeadline(currentTime + response.data.remainingSec * 1000)
-        }
-
-        setError('')
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-
-        setError(err instanceof Error ? err.message : 'Không thể tải bài thi.')
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [attemptId])
 
   useEffect(() => {
     if (deadline === null) return
@@ -102,12 +77,13 @@ export default function ExamAttemptPage() {
           response.data.remainingSec !== null
         ) {
           const currentTime = Date.now()
-
           setNow(currentTime)
           setDeadline(currentTime + response.data.remainingSec * 1000)
         } else {
           setDeadline(null)
         }
+
+        setError('')
       } catch (err: unknown) {
         if (!active) return
 
@@ -271,14 +247,6 @@ export default function ExamAttemptPage() {
     void submitExam(true)
   }, [attempt, deadline, now, saving, submitting, submitExam])
 
-  if (!id || !/^[1-9]\d*$/.test(id)) {
-    return <p role="alert">Mã lượt làm bài không hợp lệ.</p>
-  }
-
-  if (loading) {
-    return <p role="status">Đang tải bài thi...</p>
-  }
-
   if (!attempt) {
     return <p role="alert">{error || 'Không tìm thấy lượt làm bài.'}</p>
   }
@@ -323,6 +291,12 @@ export default function ExamAttemptPage() {
             Câu {currentIndex + 1}: {questions[currentIndex].content}
           </h2>
 
+          {error && (
+            <p className="status-error" role="alert">
+              {error}
+            </p>
+          )}
+
           <div className="practice-options">
             {[...questions[currentIndex].options]
               .sort((a, b) => a.position - b.position)
@@ -350,7 +324,8 @@ export default function ExamAttemptPage() {
                       )
                     }
                   >
-                    {option.position}. {option.content}
+                    {String.fromCharCode(64 + option.position)}.{' '}
+                    {option.content}
                   </button>
                 )
               })}
@@ -442,8 +417,6 @@ export default function ExamAttemptPage() {
           <span>Chưa trả lời</span>
         </div>
       </div>
-
-      {error && <p role="alert">{error}</p>}
     </section>
   )
 }

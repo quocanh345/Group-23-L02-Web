@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
-import type { AttemptMode } from '../api/types'
+import type { AttemptDetails } from '../api/types'
 import PracticeAttemptPage from './PracticeAttemptPage'
 import ExamAttemptPage from './ExamAttemptPage'
 
-type AttemptModeState = {
+type AttemptLoadState = {
   id: number
-  mode: AttemptMode | null
+  attempt: AttemptDetails | null
   error: string
 }
 
@@ -19,7 +19,7 @@ export default function AttemptPage() {
 
   const attemptId = validId ? Number(id) : null
 
-  const [result, setResult] = useState<AttemptModeState | null>(null)
+  const [result, setResult] = useState<AttemptLoadState | null>(null)
 
   useEffect(() => {
     if (attemptId === null) return
@@ -33,7 +33,7 @@ export default function AttemptPage() {
 
         setResult({
           id: attemptId,
-          mode: response.data.mode,
+          attempt: response.data,
           error: '',
         })
       })
@@ -42,7 +42,7 @@ export default function AttemptPage() {
 
         setResult({
           id: attemptId,
-          mode: null,
+          attempt: null,
           error:
             err instanceof Error ? err.message : 'Không thể tải lượt làm bài.',
         })
@@ -57,7 +57,6 @@ export default function AttemptPage() {
     return <p role="alert">Mã lượt làm bài không hợp lệ.</p>
   }
 
-  // Khi ID thay đổi, không hiển thị dữ liệu của lượt làm bài trước.
   if (!result || result.id !== attemptId) {
     return <p role="status">Đang tải lượt làm bài...</p>
   }
@@ -66,13 +65,19 @@ export default function AttemptPage() {
     return <p role="alert">{result.error}</p>
   }
 
-  if (result.mode === 'practice') {
-    return <PracticeAttemptPage />
+  const attempt = result.attempt
+
+  if (!attempt) {
+    return <p role="alert">Không tìm thấy lượt làm bài.</p>
   }
 
-  if (result.mode === 'exam') {
-    return <ExamAttemptPage />
+  if (attempt.mode === 'practice') {
+    return <PracticeAttemptPage key={attempt.id} initialAttempt={attempt} />
   }
 
-  return <p role="alert">Không tìm thấy lượt làm bài.</p>
+  if (attempt.mode === 'exam') {
+    return <ExamAttemptPage key={attempt.id} initialAttempt={attempt} />
+  }
+
+  return <p role="alert">Chế độ làm bài không hợp lệ.</p>
 }
