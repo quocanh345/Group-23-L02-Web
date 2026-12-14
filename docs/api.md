@@ -853,10 +853,14 @@ Chỉ tính các lượt **đã nộp** của người đang đăng nhập.
 }
 ```
 
-- `byTopic` sắp theo `correctRate` tăng dần (chủ đề yếu nhất lên đầu). `topic: null` là câu chưa gắn chủ đề.
+- `attemptCount`, `averageScore` tính trên các lượt đã nộp. `averageScore` theo thang 10, làm tròn 2 chữ số thập phân.
+- `answeredCount`, `correctCount` đếm câu trả lời của các lượt đó. **Câu bỏ trống tính là đã làm và sai**, giống cách chấm điểm. `correctRate` = `correctCount / answeredCount`, từ 0 đến 1, làm tròn 2 chữ số thập phân.
+- `byTopic` gom theo chủ đề **hiện tại** của câu, sắp theo `correctRate` tăng dần (chủ đề yếu nhất lên đầu). Bằng nhau thì chủ đề làm nhiều câu hơn đứng trước, rồi theo tên; `topic: null` là câu chưa gắn chủ đề, xếp sau các chủ đề cùng tỉ lệ.
+- `subjectId` lọc theo môn của đề đã làm; `mode` lọc theo chế độ. Gửi cả hai thì lượt phải thỏa cả hai.
 - Chưa làm bài nào thì các số đếm bằng 0, `averageScore` và `correctRate` là `null`, `byTopic` là mảng rỗng.
+- Câu bị xóa khỏi ngân hàng thì câu trả lời của nó mất theo, nên không còn trong `answeredCount`, `byTopic`. `averageScore` không đổi vì điểm của lượt đã nộp được giữ nguyên.
 
-**Lỗi:** `400`, `401`, `404 NOT_FOUND` (`subjectId` không phải của mình)
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND` (`subjectId` không tồn tại hoặc không phải của mình)
 
 ---
 
@@ -896,9 +900,22 @@ Chỉ tính các lượt **đã nộp** của người đang đăng nhập.
 }
 ```
 
-`lastWrongAt` là `submittedAt` của lượt gần nhất làm sai câu đó.
+Mỗi phần tử là một câu hỏi:
 
-**Lỗi:** `400`, `401`, `404 NOT_FOUND`
+- `question` chỉ có `id`, `content`, `topic`, `difficulty`, lấy theo nội dung hiện tại của câu. Không có đáp án và giải thích.
+- `answeredCount`: số lượt đã nộp có câu này. `wrongCount`: số lượt trong đó câu này sai. **Câu bỏ trống tính là sai**, giống cách chấm điểm.
+- `wrongRate` = `wrongCount / answeredCount`, từ 0 đến 1, làm tròn 2 chữ số thập phân.
+- `lastWrongAt` là `submittedAt` của lượt gần nhất làm sai câu đó.
+
+Quy tắc:
+
+- Tính cả ôn tập và thi thử. Lượt chưa nộp không được tính.
+- `minWrong` là số nguyên ≥ 1. Câu chỉ hiện khi `wrongCount ≥ minWrong`.
+- Câu bị bỏ khỏi đề nhưng vẫn còn trong ngân hàng câu hỏi vẫn được tính. Câu bị xóa khỏi ngân hàng thì không còn dữ liệu để tính.
+- `topic` khớp chính xác với chủ đề của câu, phân biệt hoa thường.
+- Hai câu bằng nhau theo trường đang sắp thì câu sai gần đây hơn đứng trước, vẫn bằng nữa thì câu có `id` nhỏ hơn đứng trước.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND` (`subjectId` không tồn tại hoặc không phải của mình)
 
 ---
 
