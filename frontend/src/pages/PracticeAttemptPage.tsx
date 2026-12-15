@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 
@@ -15,6 +15,7 @@ export default function PracticeAttemptPage({
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   async function handleSelectAnswer(questionId: number, optionId: number) {
     if (!attempt || saving || attempt.status !== 'in_progress') {
@@ -54,6 +55,14 @@ export default function PracticeAttemptPage({
     }
   }
 
+  useEffect(() => {
+    if (attempt.status === 'submitted') {
+      navigate(`/attempts/${attempt.id}/result`, {
+        replace: true,
+      })
+    }
+  }, [attempt, navigate])
+
   async function handleSubmit() {
     if (!attempt || submitting || saving) return
 
@@ -66,7 +75,15 @@ export default function PracticeAttemptPage({
 
     try {
       const response = await attemptsApi.submit(attempt.id)
+
       setAttempt(response.data)
+      setError('')
+
+      if (response.data.status === 'submitted') {
+        navigate(`/attempts/${response.data.id}/result`, {
+          replace: true,
+        })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể nộp bài ôn tập.')
     } finally {
@@ -212,10 +229,19 @@ export default function PracticeAttemptPage({
       {submitted ? (
         <div className="practice-result" role="status">
           <h2>Đã hoàn thành bài ôn tập!</h2>
+
           <p>
             Số câu đúng: {attempt.correctCount}/{attempt.totalQuestions}
           </p>
+
           <p>Điểm: {attempt.score ?? 0}/10</p>
+
+          <Link
+            to={`/attempts/${attempt.id}/result`}
+            className="practice-submit-button"
+          >
+            Xem kết quả chi tiết
+          </Link>
         </div>
       ) : (
         <button
