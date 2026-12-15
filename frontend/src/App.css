@@ -47,6 +47,77 @@
   padding: 32px;
 }
 
+/* Điện thoại - Issue #130: sidebar thành thanh ngang, menu ẩn sau nút "Menu" */
+.sidebar-toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: auto;
+    padding: 12px 16px;
+    border-right: none;
+    border-bottom: 1px solid #e8e8f3;
+  }
+
+  .sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sidebar-top h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    padding: 8px 14px;
+    border: 1px solid #e8e8f3;
+    border-radius: 8px;
+    background: white;
+    color: #454b68;
+  }
+
+  .sidebar nav {
+    display: none;
+    gap: 4px;
+    margin-top: 12px;
+  }
+
+  .sidebar nav.open {
+    display: flex;
+  }
+
+  .app-header {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+
+  .header-user {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .page-content {
+    padding: 16px;
+  }
+
+  /* Bảng rộng hơn màn hình thì cuộn trong khung của bảng; giữ cột đầu
+     (tên đề, chủ đề, nội dung câu) đủ rộng để chữ không vỡ từng từ */
+  .history-table td:first-child,
+  .stats-table td:first-child {
+    min-width: 180px;
+  }
+}
+
 /* Header của main - Issue #5 */
 .header-user {
   display: flex;
