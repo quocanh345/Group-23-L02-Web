@@ -434,9 +434,18 @@ export default function ExamAttemptPage({
         </p>
 
         <div className="exam-navigation-legend">
-          <span>Đang xem</span>
-          <span>Đã trả lời</span>
-          <span>Chưa trả lời</span>
+          <span>
+            <i className="legend-swatch active" aria-hidden="true" />
+            Đang xem
+          </span>
+          <span>
+            <i className="legend-swatch answered" aria-hidden="true" />
+            Đã trả lời
+          </span>
+          <span>
+            <i className="legend-swatch" aria-hidden="true" />
+            Chưa trả lời
+          </span>
         </div>
       </div>
     </section>
