@@ -9,6 +9,7 @@ import type {
   AttemptSummary,
   Subject,
 } from '../api/types'
+import { pickOption, toPositiveInt, withChanges } from '../utils/searchParams'
 
 const PAGE_SIZE = 10
 
@@ -30,24 +31,6 @@ const SORT_LABELS: Record<AttemptSort, string> = {
 }
 
 type FilterKey = 'subjectId' | 'mode' | 'status' | 'sort'
-
-// Bộ lọc và trang hiện tại nằm trên URL (vd: /history?mode=exam&page=2),
-// nên xem lại bài xong bấm Back vẫn về đúng trang và bộ lọc cũ.
-// Giá trị lạ trên URL thì bỏ qua, để không gửi request sai lên server.
-function pickOption<T extends string>(
-  value: string | null,
-  labels: Record<T, string>,
-): T | undefined {
-  return value !== null && Object.keys(labels).includes(value)
-    ? (value as T)
-    : undefined
-}
-
-function toPositiveInt(value: string | null): number | undefined {
-  return value !== null && /^[1-9]\d{0,8}$/.test(value)
-    ? Number(value)
-    : undefined
-}
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('vi-VN', {
@@ -97,6 +80,8 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function HistoryPage() {
+  // Bộ lọc và trang hiện tại nằm trên URL (vd: /history?mode=exam&page=2),
+  // nên xem lại bài xong bấm Back vẫn về đúng trang và bộ lọc cũ.
   const [searchParams, setSearchParams] = useSearchParams()
 
   const subjectId = toPositiveInt(searchParams.get('subjectId'))
@@ -155,12 +140,10 @@ export default function HistoryPage() {
 
         if (page > lastPage) {
           setSearchParams(
-            (current) => {
-              const next = new URLSearchParams(current)
-              next.delete('page')
-              if (lastPage > 1) next.set('page', String(lastPage))
-              return next
-            },
+            (current) =>
+              withChanges(current, {
+                page: lastPage > 1 ? String(lastPage) : undefined,
+              }),
             { replace: true },
           )
           return
@@ -190,19 +173,9 @@ export default function HistoryPage() {
   // replace: đổi bộ lọc không tạo thêm mục trong lịch sử trình duyệt,
   // nên bấm Back là rời trang luôn, không phải lùi qua từng lần lọc.
   function updateParams(changes: Record<string, string | undefined>) {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-
-        return next
-      },
-      { replace: true },
-    )
+    setSearchParams((current) => withChanges(current, changes), {
+      replace: true,
+    })
   }
 
   // Đổi bộ lọc hoặc cách sắp xếp thì quay về trang 1

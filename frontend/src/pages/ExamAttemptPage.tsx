@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
 
 function formatTime(seconds: number) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const remainingSeconds = seconds % 60
+  const safeSeconds = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  const remainingSeconds = safeSeconds % 60
 
   return [hours, minutes, remainingSeconds]
     .map((value) => String(value).padStart(2, '0'))
@@ -20,8 +22,10 @@ type ExamAttemptPageProps = {
 export default function ExamAttemptPage({
   initialAttempt,
 }: ExamAttemptPageProps) {
+  const navigate = useNavigate()
   const [attempt, setAttempt] = useState(initialAttempt)
   const attemptId = initialAttempt.id
+
   const [currentIndex, setCurrentIndex] = useState(0)
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -109,6 +113,14 @@ export default function ExamAttemptPage({
     }
   }, [attemptId])
 
+  useEffect(() => {
+    if (attempt?.status === 'submitted') {
+      navigate(`/attempts/${attempt.id}/result`, {
+        replace: true,
+      })
+    }
+  }, [attempt, navigate])
+
   async function handleSelectAnswer(questionId: number, optionId: number) {
     if (
       !attempt ||
@@ -186,8 +198,13 @@ export default function ExamAttemptPage({
       try {
         const response = await attemptsApi.submit(attempt.id)
 
-        setAttempt(response.data)
-        setDeadline(null)
+        if (response.data.status === 'submitted') {
+          setDeadline(null)
+
+          navigate(`/attempts/${response.data.id}/result`, {
+            replace: true,
+          })
+        }
       } catch (err: unknown) {
         // Có thể bài đã được nộp bởi một request khác.
         // Tải lại trạng thái thật từ backend.
@@ -202,6 +219,11 @@ export default function ExamAttemptPage({
 
             if (response.data.status === 'submitted') {
               setDeadline(null)
+
+              navigate(`/attempts/${response.data.id}/result`, {
+                replace: true,
+              })
+
               return
             }
           } catch (refreshError: unknown) {
@@ -224,7 +246,7 @@ export default function ExamAttemptPage({
         setSubmitting(false)
       }
     },
-    [attempt, saving],
+    [attempt, saving, navigate],
   )
 
   useEffect(() => {
