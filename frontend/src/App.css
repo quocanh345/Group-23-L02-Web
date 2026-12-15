@@ -1822,8 +1822,10 @@
   color: #b91c1c;
 }
 
+/* Đáp án đã chấm phải hiện rõ màu đúng/sai, không bị làm mờ */
 .practice-option:disabled {
   cursor: default;
+  opacity: 1;
 }
 
 .practice-feedback {

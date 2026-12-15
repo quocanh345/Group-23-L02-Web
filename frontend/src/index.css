@@ -27,3 +27,24 @@ h1,
 h2 {
   color: #20243a;
 }
+
+/* Quy tắc chung cho nút và ô nhập của cả app (trước đây nằm trong Auth.css).
+   Không đặt độ mờ cho nút bị vô hiệu hóa ở đây: mỗi trang tự quyết định. */
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #a7baff;
+  outline-offset: 2px;
+}
