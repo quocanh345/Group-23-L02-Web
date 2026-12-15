@@ -5,6 +5,8 @@ import type { AttemptDetails } from '../api/types'
 
 type ReviewFilter = 'all' | 'wrong'
 
+const PAGE_SIZE = 5
+
 export default function AttemptResultPage() {
   const { id } = useParams<{ id: string }>()
 
@@ -17,6 +19,7 @@ export default function AttemptResultPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<ReviewFilter>('all')
+  const [currentPage, setCurrentPage] = useState(1)
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
@@ -52,6 +55,11 @@ export default function AttemptResultPage() {
       cancelled = true
     }
   }, [attemptId, refreshKey])
+
+  function handleFilterChange(nextFilter: ReviewFilter) {
+    setFilter(nextFilter)
+    setCurrentPage(1)
+  }
 
   if (attemptId === null) {
     return <p role="alert">Mã lượt làm bài không hợp lệ.</p>
@@ -101,6 +109,19 @@ export default function AttemptResultPage() {
 
   const displayedQuestions = filter === 'wrong' ? wrongQuestions : questions
 
+  // Phân trang sau khi lọc câu hỏi
+  const totalPages = Math.max(
+    1,
+    Math.ceil(displayedQuestions.length / PAGE_SIZE),
+  )
+
+  const safePage = Math.min(currentPage, totalPages)
+
+  const paginatedQuestions = displayedQuestions.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  )
+
   return (
     <section className="attempt-result-page">
       <header className="attempt-result-header">
@@ -137,8 +158,8 @@ export default function AttemptResultPage() {
         <div className="attempt-result-review-heading">
           <h2>Xem lại bài làm</h2>
           <p>
-            Kiểm tra đáp án đã chọn, đáp án đúng và lời giải thích của từng câu
-            hỏi.
+            Xem đáp án đúng và mở phần Chi tiết để đọc lời giải thích của từng
+            câu hỏi.
           </p>
         </div>
 
@@ -147,7 +168,7 @@ export default function AttemptResultPage() {
             type="button"
             aria-pressed={filter === 'all'}
             className={filter === 'all' ? 'active' : ''}
-            onClick={() => setFilter('all')}
+            onClick={() => handleFilterChange('all')}
           >
             Tất cả câu ({questions.length})
           </button>
@@ -156,7 +177,7 @@ export default function AttemptResultPage() {
             type="button"
             aria-pressed={filter === 'wrong'}
             className={filter === 'wrong' ? 'active' : ''}
-            onClick={() => setFilter('wrong')}
+            onClick={() => handleFilterChange('wrong')}
           >
             Chỉ câu sai ({wrongQuestions.length})
           </button>
@@ -168,95 +189,123 @@ export default function AttemptResultPage() {
             <p>Bạn đã trả lời chính xác tất cả câu hỏi.</p>
           </div>
         ) : (
-          <div className="attempt-result-questions">
-            {displayedQuestions.map((question) => {
-              const selectedOption = question.options.find(
-                (option) => option.id === question.selectedOptionId,
-              )
+          <>
+            <p className="attempt-result-page-info">
+              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–
+              {Math.min(safePage * PAGE_SIZE, displayedQuestions.length)} trong{' '}
+              {displayedQuestions.length} câu hỏi
+            </p>
 
-              const correctOption = question.options.find(
-                (option) => option.id === question.correctOptionId,
-              )
+            <div className="attempt-result-questions">
+              {paginatedQuestions.map((question) => {
+                const correctOption = question.options.find(
+                  (option) => option.id === question.correctOptionId,
+                )
 
-              return (
-                <article key={question.id} className="attempt-result-question">
-                  <div className="attempt-result-question-heading">
-                    <h3>
-                      Câu {question.position}: {question.content}
-                    </h3>
+                return (
+                  <article
+                    key={question.id}
+                    className="attempt-result-question"
+                  >
+                    <div className="attempt-result-question-heading">
+                      <h3>
+                        Câu {question.position}: {question.content}
+                      </h3>
 
-                    <span
-                      className={
-                        question.isCorrect === true
-                          ? 'result-correct'
-                          : 'result-wrong'
-                      }
-                    >
-                      {question.isCorrect === true
-                        ? 'Chính xác'
-                        : 'Chưa chính xác'}
-                    </span>
-                  </div>
+                      <span
+                        className={
+                          question.isCorrect === true
+                            ? 'result-correct'
+                            : 'result-wrong'
+                        }
+                      >
+                        {question.isCorrect === true
+                          ? 'Chính xác'
+                          : 'Chưa chính xác'}
+                      </span>
+                    </div>
 
-                  <div className="attempt-result-options">
-                    {question.options
-                      .slice()
-                      .sort((a, b) => a.position - b.position)
-                      .map((option) => {
-                        const selected = option.id === question.selectedOptionId
+                    <div className="attempt-result-options">
+                      {question.options
+                        .slice()
+                        .sort((a, b) => a.position - b.position)
+                        .map((option) => {
+                          const selected =
+                            option.id === question.selectedOptionId
 
-                        const correct = option.id === question.correctOptionId
+                          const correct = option.id === question.correctOptionId
 
-                        return (
-                          <div
-                            key={option.id}
-                            className={[
-                              'attempt-result-option',
-                              correct ? 'correct' : '',
-                              selected && !correct ? 'incorrect' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                          >
-                            <span>
-                              {String.fromCharCode(64 + option.position)}.{' '}
-                              {option.content}
-                            </span>
+                          return (
+                            <div
+                              key={option.id}
+                              className={[
+                                'attempt-result-option',
+                                correct ? 'correct' : '',
+                                selected && !correct ? 'incorrect' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                            >
+                              <span>
+                                {String.fromCharCode(64 + option.position)}.{' '}
+                                {option.content}
+                              </span>
 
-                            <span>
-                              {correct
-                                ? 'Đáp án đúng'
-                                : selected
-                                  ? 'Bạn đã chọn'
-                                  : ''}
-                            </span>
-                          </div>
-                        )
-                      })}
-                  </div>
+                              {correct && <span>Đáp án đúng</span>}
+                            </div>
+                          )
+                        })}
+                    </div>
 
-                  <div className="attempt-result-explanation">
-                    <p>
-                      <strong>Bạn đã chọn: </strong>
-                      {selectedOption ? selectedOption.content : 'Chưa trả lời'}
-                    </p>
+                    <details className="attempt-result-details">
+                      <summary>Chi tiết</summary>
 
-                    <p>
-                      <strong>Đáp án đúng: </strong>
-                      {correctOption
-                        ? correctOption.content
-                        : 'Chưa có dữ liệu'}
-                    </p>
+                      <div className="attempt-result-details-content">
+                        <p>
+                          <strong>Đáp án đúng: </strong>
+                          {correctOption
+                            ? correctOption.content
+                            : 'Chưa có dữ liệu'}
+                        </p>
 
-                    <p>
-                      <strong>Giải thích: </strong>
-                      {question.explanation || 'Chưa có giải thích.'}
-                    </p>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+                        <p>
+                          <strong>Giải thích: </strong>
+                          {question.explanation || 'Chưa có giải thích.'}
+                        </p>
+                      </div>
+                    </details>
+                  </article>
+                )
+              })}
+            </div>
+
+            {totalPages > 1 && (
+              <nav
+                className="attempt-result-pagination"
+                aria-label="Phân trang câu hỏi"
+              >
+                <button
+                  type="button"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage(safePage - 1)}
+                >
+                  ← Trang trước
+                </button>
+
+                <span>
+                  Trang {safePage} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage(safePage + 1)}
+                >
+                  Trang sau →
+                </button>
+              </nav>
+            )}
+          </>
         )}
       </div>
     </section>
