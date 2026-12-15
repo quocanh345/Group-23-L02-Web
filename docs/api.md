@@ -417,7 +417,7 @@ Xóa luôn toàn bộ câu hỏi, đề và lịch sử làm bài của môn. Fr
 | -------------- | ------------ | -------------------------------------------------------------- |
 | page, pageSize | 1, 20        |                                                                |
 | q              |              | Tìm trong `content`                                            |
-| topic          |              | Lọc đúng chủ đề                                                |
+| topic          |              | Chủ đề chứa chuỗi này, không phân biệt hoa thường              |
 | difficulty     |              | `easy` \| `medium` \| `hard`                                   |
 | source         |              | `manual` \| `ai`                                               |
 | sort           | `-createdAt` | Cho phép: `createdAt`, `-createdAt`, `updatedAt`, `-updatedAt` |
