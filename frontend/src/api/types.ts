@@ -102,6 +102,35 @@ export interface AttemptDetails extends AttemptSummary {
   totalQuestions: number
 }
 
+export interface TopicStat {
+  topic: string | null
+  answeredCount: number
+  correctCount: number
+  correctRate: number
+}
+
+export interface StatsOverview {
+  attemptCount: number
+  averageScore: number | null
+  answeredCount: number
+  correctCount: number
+  correctRate: number | null
+  byTopic: TopicStat[]
+}
+
+export interface WrongQuestionStat {
+  question: {
+    id: number
+    content: string
+    topic: string | null
+    difficulty: Difficulty
+  }
+  answeredCount: number
+  wrongCount: number
+  wrongRate: number
+  lastWrongAt: string
+}
+
 export interface AiQuota {
   limit: number
   used: number
