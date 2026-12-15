@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
+import { firstUnansweredIndex } from '../utils/attempt'
 
 function formatTime(seconds: number) {
   const safeSeconds = Math.max(0, Math.floor(seconds))
@@ -26,7 +27,10 @@ export default function ExamAttemptPage({
   const [attempt, setAttempt] = useState(initialAttempt)
   const attemptId = initialAttempt.id
 
-  const [currentIndex, setCurrentIndex] = useState(0)
+  // Mở lại bài đang làm thì hiện câu chưa trả lời đầu tiên
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    firstUnansweredIndex(initialAttempt.questions),
+  )
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // Chặn nhiều yêu cầu nộp chạy đồng thời.
