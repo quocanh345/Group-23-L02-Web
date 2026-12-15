@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 
 import { authApi } from '../api/auth'
-import { ApiError } from '../api/client'
+import { ApiError, setUnauthorizedHandler } from '../api/client'
 import type { User } from '../api/types'
 
 import {
@@ -30,6 +30,9 @@ export function useEduQuizAuth() {
   const [sessionError, setSessionError] = useState<string | null>(null)
 
   const [sessionCheck, setSessionCheck] = useState(0)
+
+  // true khi người dùng tự bấm Đăng xuất: khi đó không cần nhớ trang cũ
+  const [loggedOut, setLoggedOut] = useState(false)
 
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
@@ -71,6 +74,19 @@ export function useEduQuizAuth() {
       active = false
     }
   }, [sessionCheck])
+
+  // API trả 401 giữa chừng (cookie hết hạn hoặc bị xóa): xóa user để
+  // ProtectedRoute chuyển về /login
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null)
+      setLoggedOut(false)
+      setFieldErrors({})
+      setAlert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    })
+
+    return () => setUnauthorizedHandler(null)
+  }, [])
 
   function retrySession() {
     setSessionError(null)
@@ -148,6 +164,7 @@ export function useEduQuizAuth() {
       })
 
       setUser(response.data)
+      setLoggedOut(false)
       setLoginPassword('')
     } catch (error) {
       handleError(error)
@@ -225,10 +242,12 @@ export function useEduQuizAuth() {
       await authApi.logout()
 
       setUser(null)
+      setLoggedOut(true)
       setLoginPassword('')
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setUser(null)
+        setLoggedOut(true)
       } else {
         handleError(error)
       }
@@ -240,6 +259,7 @@ export function useEduQuizAuth() {
 
   return {
     user,
+    loggedOut,
     initializing,
     sessionError,
     retrySession,
