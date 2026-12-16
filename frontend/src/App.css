@@ -2175,6 +2175,21 @@
   color: #166534;
 }
 
+/* Ôn tập: lưới số câu, câu đã trả lời sai (Issue #138) */
+.exam-question-number.incorrect {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.practice-navigation {
+  margin-bottom: 20px;
+}
+
+.practice-navigation .exam-question-grid {
+  margin-bottom: 0;
+}
+
 .exam-question-number.active {
   background: #ede9fe;
   border: 2px solid #7c3aed;
