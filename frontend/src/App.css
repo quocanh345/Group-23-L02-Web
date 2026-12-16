@@ -2198,6 +2198,32 @@
   color: #64647c;
 }
 
+/* Ô màu trong chú thích: cùng màu với nút số câu (.exam-question-number) */
+.exam-navigation-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #dcd9eb;
+  border-radius: 4px;
+  background: #f7f7fb;
+}
+
+.legend-swatch.answered {
+  border-color: #86efac;
+  background: #eaf9f0;
+}
+
+.legend-swatch.active {
+  border: 2px solid #7c3aed;
+  background: #ede9fe;
+}
+
 /* Issue #58 - Trang thống kê */
 
 .stats-heading {
