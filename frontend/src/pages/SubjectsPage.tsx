@@ -68,6 +68,15 @@ export default function SubjectsPage() {
       .then((response) => {
         if (!active) return
 
+        // Trang đang xem không còn môn nào (vd. vừa đổi tên môn cuối của trang
+        // cuối khiến nó không còn khớp ô tìm kiếm): về trang cuối còn dữ liệu
+        const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
+
+        if (response.data.length === 0 && page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+
         setSubjects(response.data)
         setMeta(response.meta)
         setError('')

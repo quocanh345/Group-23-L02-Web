@@ -60,6 +60,15 @@ export default function QuestionSetsPage() {
       .then((response) => {
         if (!active) return
 
+        // Trang đang xem không còn đề nào (vd. vừa sửa đề cuối của trang
+        // cuối khiến nó không còn khớp bộ lọc): về trang cuối còn dữ liệu
+        const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
+
+        if (response.data.length === 0 && page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+
         setSets(response.data)
         setMeta(response.meta)
         setError('')

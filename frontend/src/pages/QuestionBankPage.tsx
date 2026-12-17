@@ -66,6 +66,18 @@ export default function QuestionBankPage() {
           .then((response) => {
             if (!active) return
 
+            // Trang đang xem không còn câu nào (vd. vừa sửa câu cuối của trang
+            // cuối khiến nó không còn khớp bộ lọc): về trang cuối còn dữ liệu
+            const lastPage = Math.max(
+              1,
+              Math.ceil(response.meta.total / PAGE_SIZE),
+            )
+
+            if (response.data.length === 0 && page > lastPage) {
+              setPage(lastPage)
+              return
+            }
+
             setQuestions(response.data)
             setMeta(response.meta)
             setError('')
