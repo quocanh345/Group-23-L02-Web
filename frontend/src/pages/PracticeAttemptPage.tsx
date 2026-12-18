@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
+import AttemptLeaveGuard from '../components/AttemptLeaveGuard'
 
 type PracticeAttemptPageProps = {
   initialAttempt: AttemptDetails
@@ -11,7 +12,7 @@ export default function PracticeAttemptPage({
   initialAttempt,
 }: PracticeAttemptPageProps) {
   const [attempt, setAttempt] = useState(initialAttempt)
-  const [currentIndex, setCurrentIndex] = useState(0)
+
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -39,9 +40,9 @@ export default function PracticeAttemptPage({
           questions: previous.questions.map((question) =>
             question.id === questionId
               ? {
-                  ...question,
-                  ...response.data,
-                }
+                ...question,
+                ...response.data,
+              }
               : question,
           ),
         }
@@ -108,10 +109,9 @@ export default function PracticeAttemptPage({
     (a, b) => a.position - b.position,
   )
 
-  const question = questions[currentIndex]
   const submitted = attempt.status === 'submitted'
 
-  if (!question) {
+  if (questions.length === 0) {
     return <p role="alert">Bài ôn tập không có câu hỏi.</p>
   }
 
@@ -121,17 +121,15 @@ export default function PracticeAttemptPage({
 
   return (
     <section className="practice-page">
-      <Link to="/exams/start">← Quay lại chọn chế độ</Link>
+      <AttemptLeaveGuard
+        active={attempt.status === 'in_progress' && !submitting}
+      />
 
       <header className="practice-heading">
         <div>
           <h1>{attempt.set.title}</h1>
           <p>Chế độ ôn tập</p>
         </div>
-
-        <span>
-          Câu {currentIndex + 1} / {questions.length}
-        </span>
       </header>
 
       <div className="practice-progress">
@@ -143,116 +141,160 @@ export default function PracticeAttemptPage({
         />
       </div>
 
-      <p>
-        Đã trả lời {answeredCount}/{questions.length} câu
-      </p>
-
-      <article className="practice-question-card">
-        <h2>
-          Câu {currentIndex + 1}: {question.content}
-        </h2>
-
-        <p>Độ khó: {question.difficulty}</p>
-
-        {question.topic && <p>Chủ đề: {question.topic}</p>}
-
-        <div className="practice-options">
-          {[...question.options]
-            .sort((a, b) => a.position - b.position)
-            .map((option) => {
-              const selected = question.selectedOptionId === option.id
-
-              const correct = question.correctOptionId === option.id
-
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={[
-                    'practice-option',
-                    selected ? 'selected' : '',
-                    correct ? 'correct' : '',
-                    selected && question.isCorrect === false ? 'incorrect' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  disabled={
-                    saving || submitted || question.isCorrect !== undefined
-                  }
-                  aria-pressed={selected}
-                  onClick={() =>
-                    void handleSelectAnswer(question.id, option.id)
-                  }
-                >
-                  <span>{String.fromCharCode(64 + option.position)}. </span>
-                  {option.content}
-                </button>
-              )
-            })}
-        </div>
-
-        {question.isCorrect !== undefined && (
-          <div className="practice-feedback" role="status">
-            <strong>
-              {question.isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác'}
-            </strong>
-
-            {question.explanation && <p>Giải thích: {question.explanation}</p>}
-          </div>
-        )}
-      </article>
-
       {error && (
         <p className="status-error" role="alert">
           {error}
         </p>
       )}
 
-      <div className="practice-actions">
-        <button
-          type="button"
-          disabled={currentIndex === 0 || saving}
-          onClick={() => setCurrentIndex((value) => value - 1)}
-        >
-          ← Câu trước
-        </button>
+      <div className="exam-layout">
+        {/* Cột trái: Danh sách câu hỏi */}
+        <main className="exam-main">
+          <div className="exam-question-list">
+            {questions.map((question, index) => (
+              <article
+                key={question.id}
+                id={`practice-question-${question.id}`}
+                className="practice-question-card exam-question-card"
+              >
+                <h2>
+                  Câu {index + 1}: {question.content}
+                </h2>
 
-        <button
-          type="button"
-          disabled={currentIndex === questions.length - 1 || saving}
-          onClick={() => setCurrentIndex((value) => value + 1)}
-        >
-          Câu sau →
-        </button>
+                <p>Độ khó: {question.difficulty}</p>
+
+                {question.topic && <p>Chủ đề: {question.topic}</p>}
+
+                <div className="practice-options">
+                  {[...question.options]
+                    .sort((a, b) => a.position - b.position)
+                    .map((option) => {
+                      const selected = question.selectedOptionId === option.id
+
+                      const correct = question.correctOptionId === option.id
+
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={[
+                            'practice-option',
+                            selected ? 'selected' : '',
+                            correct ? 'correct' : '',
+                            selected && question.isCorrect === false
+                              ? 'incorrect'
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          disabled={
+                            saving ||
+                            submitting ||
+                            submitted ||
+                            question.isCorrect !== undefined
+                          }
+                          aria-pressed={selected}
+                          onClick={() =>
+                            void handleSelectAnswer(question.id, option.id)
+                          }
+                        >
+                          <span>
+                            {String.fromCharCode(64 + option.position)}.{' '}
+                          </span>
+                          {option.content}
+                        </button>
+                      )
+                    })}
+                </div>
+
+                {question.isCorrect !== undefined && (
+                  <div className="practice-feedback" role="status">
+                    <strong>
+                      {question.isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác'}
+                    </strong>
+
+                    {question.explanation && (
+                      <p>Giải thích: {question.explanation}</p>
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+
+          {/* Nút kết thúc nằm sau câu hỏi cuối cùng */}
+          {submitted ? (
+            <div className="practice-result" role="status">
+              <h2>Đã hoàn thành bài ôn tập!</h2>
+
+              <p>
+                Số câu đúng: {attempt.correctCount}/{attempt.totalQuestions}
+              </p>
+
+              <p>Điểm: {attempt.score ?? 0}/10</p>
+
+              <Link
+                to={`/attempts/${attempt.id}/result`}
+                className="practice-submit-button"
+              >
+                Xem kết quả chi tiết
+              </Link>
+            </div>
+          ) : (
+            <div className="practice-submit-footer">
+              <button
+                type="button"
+                className="practice-submit-button"
+                disabled={submitting || saving}
+                onClick={() => void handleSubmit()}
+              >
+                {submitting ? 'Đang nộp bài...' : 'Kết thúc ôn tập'}
+              </button>
+            </div>
+          )}
+        </main>
+
+        {/* Cột phải: Điều hướng câu hỏi */}
+        <aside className="exam-navigation">
+          <h3>Danh sách câu hỏi</h3>
+
+          <div className="exam-question-grid">
+            {questions.map((question, index) => {
+              const answered = question.selectedOptionId !== null
+
+              return (
+                <button
+                  key={question.id}
+                  type="button"
+                  className={[
+                    'exam-question-number',
+                    answered ? 'answered' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  aria-label={`Câu ${index + 1}${answered ? ', đã trả lời' : ', chưa trả lời'
+                    }`}
+                  onClick={() => {
+                    document
+                      .getElementById(`practice-question-${question.id}`)
+                      ?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      })
+                  }}
+                >
+                  {index + 1}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="exam-navigation-legend">
+            <span>🟩 Đã trả lời</span>
+            <span>⬜ Chưa trả lời</span>
+          </div>
+        </aside>
       </div>
-
-      {submitted ? (
-        <div className="practice-result" role="status">
-          <h2>Đã hoàn thành bài ôn tập!</h2>
-
-          <p>
-            Số câu đúng: {attempt.correctCount}/{attempt.totalQuestions}
-          </p>
-
-          <p>Điểm: {attempt.score ?? 0}/10</p>
-
-          <Link
-            to={`/attempts/${attempt.id}/result`}
-            className="practice-submit-button"
-          >
-            Xem kết quả chi tiết
-          </Link>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="practice-submit-button"
-          disabled={submitting || saving}
-          onClick={() => void handleSubmit()}
-        >
-          {submitting ? 'Đang nộp bài...' : 'Kết thúc ôn tập'}
-        </button>
-      )}
     </section>
   )
 }

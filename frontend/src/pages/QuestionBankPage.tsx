@@ -116,10 +116,18 @@ export default function QuestionBankPage() {
   }
 
   function handleFormSuccess() {
-    setShowForm(false)
-    setEditingQuestion(null)
+    if (editingQuestion) {
+      setShowForm(false)
+      setEditingQuestion(null)
+    }
 
     setPage(1)
+    setSearch('')
+    setTopic('')
+    setDifficulty('')
+    setSource('')
+    setSort('-createdAt')
+
     setLoading(true)
     setRetryKey((value) => value + 1)
   }
