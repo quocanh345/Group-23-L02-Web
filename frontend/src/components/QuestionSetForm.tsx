@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-
 import { questionsApi } from '../api/questions'
 import { questionSetsApi } from '../api/questionSets'
-import type { Question, QuestionSet } from '../api/types'
+import type { Difficulty, Question, QuestionSet } from '../api/types'
 
 interface QuestionSetFormProps {
   subjectId: number
@@ -34,6 +33,8 @@ export default function QuestionSetForm({
   )
 
   const [page, setPage] = useState(1)
+  const [topic, setTopic] = useState('')
+  const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [total, setTotal] = useState(0)
   const [loadingQuestions, setLoadingQuestions] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -49,6 +50,8 @@ export default function QuestionSetForm({
         page,
         pageSize: PAGE_SIZE,
         sort: '-createdAt',
+        topic: topic || undefined,
+        difficulty: difficulty || undefined,
       })
       .then((response) => {
         if (!active) return
@@ -82,7 +85,7 @@ export default function QuestionSetForm({
     return () => {
       active = false
     }
-  }, [subjectId, page])
+  }, [subjectId, page, topic, difficulty])
 
   function toggleQuestion(id: number) {
     setSelectedIds((current) => {
@@ -184,14 +187,52 @@ export default function QuestionSetForm({
         <h3>Chọn câu hỏi từ ngân hàng</h3>
         <p>Đã chọn {selectedIds.length}/200 câu hỏi.</p>
 
+        <div className="question-sets-filters">
+          <div className="question-sets-filter-field">
+            <label htmlFor="manual-exam-topic">Chủ đề / Chương</label>
+
+            <input
+              id="manual-exam-topic"
+              type="search"
+              value={topic}
+              onChange={(event) => {
+                setTopic(event.target.value)
+                setPage(1)
+                setLoadingQuestions(true)
+              }}
+              placeholder="Ví dụ: Chương 1, HTML, CSS..."
+            />
+          </div>
+
+          <div className="question-sets-filter-field">
+            <label htmlFor="manual-exam-difficulty">Độ khó</label>
+
+            <select
+              id="manual-exam-difficulty"
+              value={difficulty}
+              onChange={(event) => {
+                setDifficulty(event.target.value as Difficulty | '')
+                setPage(1)
+                setLoadingQuestions(true)
+              }}
+            >
+              <option value="">Tất cả độ khó</option>
+              <option value="easy">Dễ</option>
+              <option value="medium">Trung bình</option>
+              <option value="hard">Khó</option>
+            </select>
+          </div>
+        </div>
+
         {loadingQuestions ? (
           <p role="status">Đang tải ngân hàng câu hỏi...</p>
         ) : (
           <div className="question-set-available-list">
             {availableQuestions.length === 0 ? (
               <p>
-                Ngân hàng chưa có câu hỏi nào. Vui lòng thêm câu hỏi trước khi
-                tạo đề kiểm tra.
+                {topic || difficulty
+                  ? 'Không tìm thấy câu hỏi phù hợp với bộ lọc.'
+                  : 'Ngân hàng chưa có câu hỏi nào. Vui lòng thêm câu hỏi trước khi tạo đề kiểm tra.'}
               </p>
             ) : (
               availableQuestions.map((item) => (
