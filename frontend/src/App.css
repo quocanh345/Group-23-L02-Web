@@ -2487,7 +2487,8 @@
 }
 
 .result-correct,
-.result-wrong {
+.result-wrong,
+.result-unanswered {
   flex-shrink: 0;
   padding: 7px 12px;
   border-radius: 999px;
@@ -2503,6 +2504,12 @@
 .result-wrong {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.result-unanswered {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
 }
 
 .attempt-result-options {

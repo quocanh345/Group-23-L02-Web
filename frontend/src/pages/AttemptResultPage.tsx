@@ -179,14 +179,14 @@ export default function AttemptResultPage() {
             className={filter === 'wrong' ? 'active' : ''}
             onClick={() => handleFilterChange('wrong')}
           >
-            Chỉ câu sai ({wrongQuestions.length})
+            Câu sai / chưa làm ({wrongQuestions.length})
           </button>
         </div>
 
         {displayedQuestions.length === 0 ? (
           <div className="attempt-result-empty">
-            <h3>Không có câu trả lời sai!</h3>
-            <p>Bạn đã trả lời chính xác tất cả câu hỏi.</p>
+            <h3>Không có câu sai hoặc chưa làm!</h3>
+            <p>Bạn đã trả lời đúng tất cả câu hỏi.</p>
           </div>
         ) : (
           <>
@@ -198,6 +198,19 @@ export default function AttemptResultPage() {
 
             <div className="attempt-result-questions">
               {paginatedQuestions.map((question) => {
+                const isUnanswered = question.selectedOptionId === null
+                const isCorrect = !isUnanswered && question.isCorrect === true
+                const resultClass = isUnanswered
+                  ? 'result-unanswered'
+                  : isCorrect
+                    ? 'result-correct'
+                    : 'result-wrong'
+
+                const resultLabel = isUnanswered
+                  ? 'Chưa trả lời'
+                  : isCorrect
+                    ? 'Chính xác'
+                    : 'Chưa chính xác'
                 const correctOption = question.options.find(
                   (option) => option.id === question.correctOptionId,
                 )
@@ -212,17 +225,7 @@ export default function AttemptResultPage() {
                         Câu {question.position}: {question.content}
                       </h3>
 
-                      <span
-                        className={
-                          question.isCorrect === true
-                            ? 'result-correct'
-                            : 'result-wrong'
-                        }
-                      >
-                        {question.isCorrect === true
-                          ? 'Chính xác'
-                          : 'Chưa chính xác'}
-                      </span>
+                      <span className={resultClass}>{resultLabel}</span>
                     </div>
 
                     <div className="attempt-result-options">
