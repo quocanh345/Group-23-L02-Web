@@ -41,7 +41,7 @@ export default function ExamAttemptPage({
       now: currentTime,
       deadline:
         initialAttempt.status === 'in_progress' &&
-          initialAttempt.remainingSec !== null
+        initialAttempt.remainingSec !== null
           ? currentTime + initialAttempt.remainingSec * 1000
           : null,
     }
@@ -150,9 +150,9 @@ export default function ExamAttemptPage({
           questions: previous.questions.map((question) =>
             question.id === questionId
               ? {
-                ...question,
-                selectedOptionId: response.data.selectedOptionId,
-              }
+                  ...question,
+                  selectedOptionId: response.data.selectedOptionId,
+                }
               : question,
           ),
         }

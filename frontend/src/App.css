@@ -334,7 +334,7 @@
   border-radius: 14px;
 }
 
-.subjects-heading>button {
+.subjects-heading > button {
   padding: 11px 20px;
   border: none;
   border-radius: 10px;
@@ -346,7 +346,7 @@
   transition: background 0.2s;
 }
 
-.subjects-heading>button:hover {
+.subjects-heading > button:hover {
   background: #5b32cb;
 }
 
@@ -498,7 +498,7 @@
   text-decoration: underline;
 }
 
-.subjects-page>.subject-card h1 {
+.subjects-page > .subject-card h1 {
   margin-top: 0;
 }
 
@@ -775,7 +775,7 @@
   background: #fff;
 }
 
-.question-set-form>div {
+.question-set-form > div {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -836,7 +836,7 @@
   border-radius: 9px;
 }
 
-.question-set-selected-list li>div {
+.question-set-selected-list li > div {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -996,7 +996,7 @@
   margin: 0;
 }
 
-.question-form>div {
+.question-form > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1056,7 +1056,7 @@
   cursor: not-allowed;
 }
 
-.question-form-options>button {
+.question-form-options > button {
   align-self: flex-start;
   padding: 10px 16px;
   border: 1px solid #ddd6fe;
@@ -1066,7 +1066,7 @@
   cursor: pointer;
 }
 
-.question-form-options>button:disabled {
+.question-form-options > button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1121,7 +1121,7 @@
 
 /* Issue #36 - Question Sets UI Polish */
 
-.question-sets-page>a:first-child {
+.question-sets-page > a:first-child {
   display: inline-flex;
   margin-bottom: 20px;
   color: #7146e8;
@@ -1129,7 +1129,7 @@
   text-decoration: none;
 }
 
-.question-sets-page>a:first-child:hover {
+.question-sets-page > a:first-child:hover {
   text-decoration: underline;
 }
 
@@ -1489,7 +1489,7 @@
   cursor: not-allowed;
 }
 
-.admin-users-panel>.subjects-pagination {
+.admin-users-panel > .subjects-pagination {
   margin-top: 24px;
 }
 
@@ -1566,19 +1566,19 @@
   font-size: 22px;
 }
 
-.question-import-form>p {
+.question-import-form > p {
   color: #656b85;
   line-height: 1.6;
 }
 
-.question-import-form>label {
+.question-import-form > label {
   display: block;
   margin: 20px 0 10px;
   color: #30354f;
   font-weight: 600;
 }
 
-.question-import-form>textarea {
+.question-import-form > textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -1593,7 +1593,7 @@
   resize: vertical;
 }
 
-.question-import-form>textarea:focus {
+.question-import-form > textarea:focus {
   outline: 2px solid #b3a0ff;
   outline-offset: 2px;
 }
@@ -1657,7 +1657,7 @@
     padding: 18px;
   }
 
-  .question-import-form>textarea {
+  .question-import-form > textarea {
     min-height: 200px;
   }
 }
@@ -1750,7 +1750,7 @@
   background: #fff;
 }
 
-.start-attempt-form>div {
+.start-attempt-form > div {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1799,7 +1799,7 @@
   accent-color: #7146e8;
 }
 
-.start-attempt-form>button[type='submit'] {
+.start-attempt-form > button[type='submit'] {
   padding: 13px 20px;
   border: 0;
   border-radius: 10px;
@@ -1810,11 +1810,11 @@
   cursor: pointer;
 }
 
-.start-attempt-form>button[type='submit']:hover:not(:disabled) {
+.start-attempt-form > button[type='submit']:hover:not(:disabled) {
   background: #5b32cb;
 }
 
-.start-attempt-form>button[type='submit']:disabled {
+.start-attempt-form > button[type='submit']:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -1838,7 +1838,7 @@
   margin: 0 auto;
 }
 
-.practice-page>a {
+.practice-page > a {
   display: inline-flex;
   margin-bottom: 24px;
   color: #7146e8;
@@ -1846,7 +1846,7 @@
   text-decoration: none;
 }
 
-.practice-page>a:hover {
+.practice-page > a:hover {
   text-decoration: underline;
 }
 
@@ -1870,7 +1870,7 @@
   color: #656b85;
 }
 
-.practice-heading>span {
+.practice-heading > span {
   padding: 10px 16px;
   border-radius: 20px;
   background: #ede7ff;
@@ -1909,7 +1909,7 @@
   line-height: 1.5;
 }
 
-.practice-question-card>p {
+.practice-question-card > p {
   color: #656b85;
   font-size: 14px;
 }
@@ -2193,7 +2193,7 @@
   color: #656b85;
 }
 
-.history-panel>.subjects-pagination {
+.history-panel > .subjects-pagination {
   margin-top: 24px;
 }
 
@@ -2272,7 +2272,7 @@
   outline-offset: 2px;
 }
 
-.exam-navigation>p {
+.exam-navigation > p {
   margin: 0 0 16px;
 }
 
@@ -2880,7 +2880,6 @@
   justify-content: flex-end;
   margin-top: 24px;
 }
-
 
 /* Confirmation when leaving an active attempt */
 

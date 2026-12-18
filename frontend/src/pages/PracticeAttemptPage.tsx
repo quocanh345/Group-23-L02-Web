@@ -46,9 +46,9 @@ export default function PracticeAttemptPage({
           questions: previous.questions.map((question) =>
             question.id === questionId
               ? {
-                ...question,
-                ...response.data,
-              }
+                  ...question,
+                  ...response.data,
+                }
               : question,
           ),
         }
@@ -278,8 +278,9 @@ export default function PracticeAttemptPage({
                   ]
                     .filter(Boolean)
                     .join(' ')}
-                  aria-label={`Câu ${index + 1}${answered ? ', đã trả lời' : ', chưa trả lời'
-                    }`}
+                  aria-label={`Câu ${index + 1}${
+                    answered ? ', đã trả lời' : ', chưa trả lời'
+                  }`}
                   onClick={() => {
                     document
                       .getElementById(`practice-question-${question.id}`)
