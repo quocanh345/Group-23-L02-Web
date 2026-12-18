@@ -25,6 +25,13 @@ export class ApiError extends Error {
   }
 }
 
+// AuthProvider đăng ký hàm này để biết khi phiên đăng nhập hết hạn
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -51,6 +58,12 @@ export async function apiRequest<T>(
     })
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', 'Không thể kết nối đến máy chủ')
+  }
+
+  // 401 ở API khác /api/auth/* nghĩa là cookie đã hết hạn hoặc bị xóa.
+  // Riêng /api/auth/login trả 401 khi sai mật khẩu, nên bỏ qua cả nhóm /api/auth/.
+  if (response.status === 401 && !path.startsWith('/api/auth/')) {
+    unauthorizedHandler?.()
   }
 
   if (!response.ok) {

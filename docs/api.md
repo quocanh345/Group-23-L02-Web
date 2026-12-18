@@ -417,7 +417,7 @@ Xóa luôn toàn bộ câu hỏi, đề và lịch sử làm bài của môn. Fr
 | -------------- | ------------ | -------------------------------------------------------------- |
 | page, pageSize | 1, 20        |                                                                |
 | q              |              | Tìm trong `content`                                            |
-| topic          |              | Lọc đúng chủ đề                                                |
+| topic          |              | Chủ đề chứa chuỗi này, không phân biệt hoa thường              |
 | difficulty     |              | `easy` \| `medium` \| `hard`                                   |
 | source         |              | `manual` \| `ai`                                               |
 | sort           | `-createdAt` | Cho phép: `createdAt`, `-createdAt`, `updatedAt`, `-updatedAt` |
@@ -529,13 +529,15 @@ D. Mã hóa
         ]
       }
     ],
-    "warnings": [{ "index": 4, "message": "Câu 5 không có dòng 'Đáp án'" }]
+    "warnings": [{ "index": 4, "message": "Không có dòng 'Đáp án' hợp lệ" }]
   }
 }
 ```
 
 - `questions` theo dạng `QuestionInput`, chưa được lưu.
 - `warnings[].index` là vị trí câu trong mảng `questions`, tính từ 0 (nên `index: 4` là "Câu 5").
+- `warnings[].message` chỉ có nội dung cảnh báo, không kèm số câu; frontend tự ghi "Câu N:" từ `index`.
+- Không tìm thấy câu nào thì trả `200` với `questions: []`, `warnings: []`.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401`
 

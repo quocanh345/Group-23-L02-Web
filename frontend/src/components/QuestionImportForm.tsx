@@ -19,6 +19,7 @@ export default function QuestionImportForm({
   const [drafts, setDrafts] = useState<QuestionInput[]>([])
   const [warnings, setWarnings] = useState<ParseQuestionWarning[]>([])
   const [parsing, setParsing] = useState(false)
+  const [foundNothing, setFoundNothing] = useState(false)
   const [error, setError] = useState('')
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -37,12 +38,14 @@ export default function QuestionImportForm({
 
     setParsing(true)
     setError('')
+    setFoundNothing(false)
 
     try {
       const response = await questionsApi.parse(text)
 
       setDrafts(response.data.questions)
       setWarnings(response.data.warnings)
+      setFoundNothing(response.data.questions.length === 0)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
@@ -150,7 +153,10 @@ D. Mã hóa
       <textarea
         id="question-import-text"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          setFoundNothing(false)
+        }}
         placeholder="Dán các câu hỏi của bạn vào đây..."
         rows={10}
         maxLength={50000}
@@ -177,6 +183,28 @@ D. Mã hóa
           {parsing ? 'Đang phân tích...' : 'Phân tích văn bản'}
         </button>
       </div>
+
+      {foundNothing && (
+        <div className="question-import-warnings" role="alert">
+          <h3>Không tìm thấy câu hỏi nào</h3>
+
+          <p>Kiểm tra lại văn bản theo đúng định dạng:</p>
+
+          <ul>
+            <li>
+              Mỗi câu bắt đầu bằng <code>Câu 1:</code> hoặc <code>1.</code> ở
+              đầu dòng.
+            </li>
+            <li>
+              Mỗi lựa chọn nằm trên một dòng, bắt đầu bằng <code>A.</code> đến{' '}
+              <code>F.</code> (hoặc <code>A)</code> đến <code>F)</code>).
+            </li>
+            <li>
+              Đáp án đúng ghi ở dòng <code>Đáp án: B</code>.
+            </li>
+          </ul>
+        </div>
+      )}
 
       {warnings.length > 0 && (
         <div className="question-import-warnings">

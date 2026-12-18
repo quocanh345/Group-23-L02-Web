@@ -117,7 +117,11 @@ export default function AttemptResultPage() {
         <div className="attempt-result-stat">
           <span>Điểm số</span>
           <strong>
-            {attempt.score !== null ? attempt.score.toFixed(2) : '—'}
+            {attempt.score !== null
+              ? attempt.score.toLocaleString('vi-VN', {
+                  maximumFractionDigits: 2,
+                })
+              : '—'}
             /10
           </strong>
         </div>

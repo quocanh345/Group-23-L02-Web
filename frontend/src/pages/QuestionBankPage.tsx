@@ -327,7 +327,8 @@ export default function QuestionBankPage() {
                 question={question}
                 onEdit={handleEdit}
                 onDelete={(item) => void handleDelete(item)}
-                deleting={deletingId !== null}
+                deleting={deletingId === question.id}
+                deleteDisabled={deletingId !== null}
               />
             ))}
           </div>

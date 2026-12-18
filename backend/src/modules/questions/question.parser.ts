@@ -36,10 +36,7 @@ export const parseQuestionsFromText = (text: string) => {
     const index = questions.length
 
     const addWarning = (message: string) => {
-      warnings.push({
-        index,
-        message: `Câu ${index + 1}: ${message}`,
-      })
+      warnings.push({ index, message })
     }
 
     const matchedOptions = question.options.filter(
@@ -47,7 +44,7 @@ export const parseQuestionsFromText = (text: string) => {
     )
 
     if (question.answer === null) {
-      addWarning("Không có dòng 'Đáp án' hợp lệ ")
+      addWarning("Không có dòng 'Đáp án' hợp lệ")
     } else if (matchedOptions.length !== 1) {
       addWarning('Đáp án không khớp duy nhất với 1 lựa chọn')
     }

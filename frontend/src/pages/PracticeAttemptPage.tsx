@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
-import type { AttemptDetails } from '../api/types'
+import type { AttemptDetails, Difficulty } from '../api/types'
 import AttemptLeaveGuard from '../components/AttemptLeaveGuard'
+
+const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  easy: 'Dễ',
+  medium: 'Trung bình',
+  hard: 'Khó',
+}
 
 type PracticeAttemptPageProps = {
   initialAttempt: AttemptDetails
@@ -161,7 +167,7 @@ export default function PracticeAttemptPage({
                   Câu {index + 1}: {question.content}
                 </h2>
 
-                <p>Độ khó: {question.difficulty}</p>
+                <p>Độ khó: {DIFFICULTY_LABELS[question.difficulty]}</p>
 
                 {question.topic && <p>Chủ đề: {question.topic}</p>}
 
