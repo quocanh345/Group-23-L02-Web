@@ -165,6 +165,7 @@ Chạy trong **`backend/`** (hoặc thêm `--prefix backend` khi đứng ở g�
 | `npm run prisma:generate` | Sinh lại Prisma Client                          |
 | `npm run prisma:studio`   | Mở Prisma Studio để xem và sửa dữ liệu          |
 | `npm run prisma:seed`     | Đổ dữ liệu mẫu vào database (`prisma db seed`)  |
+| `npm run demo:seed`       | Nạp lại dữ liệu cho buổi demo (xem mục 5)       |
 
 Chạy trong **`frontend/`**: `dev`, `build`, `preview`, `lint`, `format`, `format:check`.
 
@@ -268,3 +269,28 @@ Lưu ý:
 - Vì tạo lại nên `id` của môn, câu hỏi và đề đổi sau mỗi lần chạy. Đừng ghi cứng các `id` này (trong Postman, frontend...).
 - Prisma 7 **không tự chạy seed** sau `prisma:migrate`, phải chạy lệnh trên.
 - Tài khoản mẫu chỉ dùng cho môi trường dev.
+
+### Dữ liệu demo
+
+Dùng cho buổi demo, để các trang lịch sử, thống kê và câu hay sai có sẵn số liệu. Chạy sau khi đã `prisma:migrate` và `prisma:generate`:
+
+```bash
+npm --prefix backend run demo:seed
+```
+
+Script nằm ở `backend/prisma/demo-seed.ts`, tạo sẵn cho tài khoản `demo@example.com` / `Demo@345` (learner):
+
+| Dữ liệu     | Chi tiết                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Môn học     | "Mạng máy tính", "Cơ sở dữ liệu", "Lập trình JavaScript"                                                    |
+| Câu hỏi     | 12 câu mỗi môn, có chủ đề, độ khó và giải thích                                                             |
+| Đề          | Mỗi môn 2 đề: "Đề 1: Kiến thức cơ bản" (8 câu) và "Đề tổng hợp" (12 câu)                                    |
+| Lượt đã nộp | 11 lượt ôn tập và thi thử trong 2 tuần gần nhất, mỗi môn có một chủ đề hay sai (IP, Chuẩn hóa, Bất đồng bộ) |
+| Lượt dở     | 1 lượt ôn tập "Mạng máy tính - Đề tổng hợp" đã trả lời 3 câu, để demo "Làm tiếp"                            |
+
+Lưu ý:
+
+- Mỗi lần chạy sẽ **xóa toàn bộ** môn, đề, câu hỏi, lượt làm bài và lượt AI của tài khoản demo rồi tạo lại như ban đầu. Nên chạy lại ngay trước buổi demo. Dữ liệu của tài khoản khác không bị đụng tới.
+- Mật khẩu và họ tên của tài khoản demo được đặt lại mỗi lần chạy.
+- Ngày làm bài tính lùi từ lúc chạy lệnh, nên chạy lại là các lượt luôn nằm trong 2 tuần gần nhất.
+- Không cần chạy `prisma:seed` trước; hai lệnh độc lập với nhau.
