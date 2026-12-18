@@ -1,4 +1,5 @@
 import type { CreateQuestion } from './question.schema.js'
+import { normalizeText } from '../../lib/normalize-text.js'
 
 type ParsedQuestion = Pick<
   CreateQuestion,
@@ -27,10 +28,11 @@ type ParseTarget = 'question' | 'option' | 'explanation' | 'none'
 
 // Nhận diện câu hỏi có số thứ tự.
 const questionPattern =
-  /^(?:(?:Câu(?:\s+hỏi)?|Question)\s*(\d+)(?:\s*[.:)\-–—]\s*|\s+|$)|(\d+)\s*[.:)\-–—]\s*)(.*)$/i
+  /^(?:(?:Câu(?:\s+hỏi)?|Question)\s*(\d+)(?:\s*[.:)\-–—]\s*|\s+|$)|(\d+)\s*(?:\.(?!\d)|\)|[:\-–—](?=\s|$))\s*)(.*)$/i
 
 // Nhận diện lựa chọn ở đầu dòng hoặc nằm cùng một dòng.
-const optionPattern = /(?:^|\s)(?:\(([A-F])\)|([A-F])\s*[.):\-–—])\s*/gi
+const optionPattern =
+  /(?:^([A-F])\s*[:\-–—]|(?:^|\s)(?:\(([A-F])\)|([A-F])[.)]))\s*/g
 
 // Nhận diện đáp án đúng của từng câu.
 const answerPattern =
@@ -47,18 +49,6 @@ const answerKeyPattern =
 // Nhận diện các dòng không thuộc nội dung câu hỏi.
 const ignoredLinePattern =
   /^(?:HẾT|THE END|---+|===+|Trang\s+\d+(?:\s*\/\s*\d+)?|Page\s+\d+(?:\s*of\s*\d+)?)$/i
-
-const normalizeText = (text: string): string => {
-  return text
-    .normalize('NFC')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u00A0/g, ' ')
-    .replace(/[\u200B\uFEFF]/g, '')
-    .replace(/：/g, ':')
-    .replace(/．/g, '.')
-    .replace(/（/g, '(')
-    .replace(/）/g, ')')
-}
 
 const appendContent = (current: string, addition: string): string => {
   return current ? `${current}\n${addition}`.trim() : addition.trim()
@@ -78,8 +68,10 @@ const parseAnswerKeyLine = (
 }
 
 // Tách nhiều lựa chọn nằm trên cùng một dòng.
-const parseOptionsFromLine = (line: string) => {
-  const matches = Array.from(line.matchAll(optionPattern))
+const parseOptionsFromLine = (line: string, inQuestion = false) => {
+  const matches = Array.from(line.matchAll(optionPattern)).filter(
+    (match) => !inQuestion || !match[1],
+  )
 
   return matches.map((match, index) => {
     const start = match.index + match[0].length
@@ -88,11 +80,47 @@ const parseOptionsFromLine = (line: string) => {
       index + 1 < matches.length ? matches[index + 1].index : line.length
 
     return {
-      label: (match[1] ?? match[2]).toUpperCase(),
+      label: match[1] ?? match[2] ?? match[3],
       content: line.slice(start, end).trim(),
       index: match.index,
     }
   })
+}
+
+const getInlineOptions = (content: string) => {
+  const options = parseOptionsFromLine(content, true)
+
+  const start = options.findIndex(
+    (option, index) =>
+      option.label === 'A' && options[index + 1]?.label === 'B',
+  )
+
+  return start < 0 ? [] : options.slice(start)
+}
+
+// Kiểm tra xem các dòng phía sau có chứa lựa chọn trước khi gặp câu hỏi tiếp theo hay không.
+const hasOptionsBelow = (lines: string[], index: number) => {
+  let firstLabel: string | undefined
+
+  for (let i = index + 1; i < lines.length; i++) {
+    const line = lines[i].trim()
+
+    if (questionPattern.test(line) || answerKeyPattern.test(line)) {
+      return false
+    }
+
+    const options = parseOptionsFromLine(line)
+
+    if (options[0]?.index !== 0) continue
+
+    for (const option of options) {
+      firstLabel ??= option.label
+
+      if (option.label !== firstLabel) return true
+    }
+  }
+
+  return false
 }
 
 export const parseQuestionsFromText = (text: string) => {
@@ -127,7 +155,7 @@ export const parseQuestionsFromText = (text: string) => {
     answerKey.set(number, answers)
   }
 
-  for (const rawLine of lines) {
+  for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.trim()
 
     if (!line) continue
@@ -160,16 +188,22 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     // Nhận diện câu hỏi mới.
+    // Nhận diện câu hỏi mới.
     const questionMatch = line.match(questionPattern)
 
-    if (questionMatch) {
+    const content = questionMatch?.[3].trim() ?? ''
+    const inlineOptions = questionMatch ? getInlineOptions(content) : []
+
+    if (
+      questionMatch &&
+      (questionMatch[1] ||
+        target !== 'explanation' ||
+        inlineOptions.length > 0 ||
+        hasOptionsBelow(lines, index))
+    ) {
       finishQuestion()
 
       const number = Number(questionMatch[1] ?? questionMatch[2])
-
-      const content = questionMatch[3].trim()
-
-      const inlineOptions = parseOptionsFromLine(content)
 
       currentQuestion = {
         number,
@@ -223,8 +257,7 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     // Nhận diện một hoặc nhiều lựa chọn.
-    const options = parseOptionsFromLine(line)
-
+    const options = target === 'explanation' ? [] : parseOptionsFromLine(line)
     if (options.length > 0 && options[0].index === 0) {
       currentQuestion.options.push(
         ...options.map((option) => ({
