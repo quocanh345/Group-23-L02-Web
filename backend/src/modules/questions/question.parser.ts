@@ -32,7 +32,7 @@ const questionPattern =
 
 // Nhận diện lựa chọn ở đầu dòng hoặc nằm cùng một dòng.
 const optionPattern =
-  /(?:^([A-F])\s*[:\-–—]|(?:^|\s)(?:\(([A-F])\)|([A-F])[.)]))\s*/g
+  /(?:^([A-F])\s*[:\-–—]|(?:^|[ \t])(?:\(([A-F])\)|([A-F])[.)]))/g
 
 // Nhận diện đáp án đúng của từng câu.
 const answerPattern =
@@ -68,27 +68,90 @@ const parseAnswerKeyLine = (
 }
 
 // Tách nhiều lựa chọn nằm trên cùng một dòng.
-const parseOptionsFromLine = (line: string, inQuestion = false) => {
-  const matches = Array.from(line.matchAll(optionPattern)).filter(
-    (match) => !inQuestion || !match[1],
+const parseOptionsFromLine = (
+  line: string,
+  inQuestion = false,
+  explicitLabelsBelow = new Set<string>(),
+) => {
+  const getLabel = (match: RegExpMatchArray) => match[1] ?? match[2] ?? match[3]
+
+  const candidates = Array.from(line.matchAll(optionPattern)).filter(
+    (match) => {
+      if (match.index === 0) return !inQuestion
+
+      return (
+        match[0].startsWith('\t') || /[ \t]/.test(line[match.index - 1] ?? '')
+      )
+    },
   )
+
+  const start = candidates.findIndex((match) =>
+    inQuestion ? getLabel(match) === 'A' : match.index === 0,
+  )
+
+  if (start < 0) return []
+
+  const matches = [candidates[start]]
+
+  for (const candidate of candidates.slice(start + 1)) {
+    const previous = matches[matches.length - 1]
+    const expected = String.fromCharCode(getLabel(previous).charCodeAt(0) + 1)
+
+    if (
+      getLabel(candidate) === expected &&
+      !explicitLabelsBelow.has(expected)
+    ) {
+      matches.push(candidate)
+    }
+  }
 
   return matches.map((match, index) => {
     const start = match.index + match[0].length
-
     const end =
       index + 1 < matches.length ? matches[index + 1].index : line.length
 
     return {
-      label: match[1] ?? match[2] ?? match[3],
+      label: getLabel(match),
       content: line.slice(start, end).trim(),
       index: match.index,
     }
   })
 }
 
-const getInlineOptions = (content: string) => {
-  const options = parseOptionsFromLine(content, true)
+const getExplicitLabelsBelow = (lines: string[], index: number) => {
+  const labels = new Set<string>()
+
+  for (let i = index + 1; i < lines.length; i++) {
+    const line = lines[i].trim()
+    const nextQuestion = line.match(questionPattern)
+
+    if (
+      nextQuestion?.[1] ||
+      (nextQuestion && labels.size > 0) ||
+      answerPattern.test(line) ||
+      answerKeyPattern.test(line) ||
+      explanationPattern.test(line)
+    ) {
+      break
+    }
+
+    const match = line.matchAll(optionPattern).next().value
+
+    if (match?.index === 0) {
+      labels.add(match[1] ?? match[2] ?? match[3])
+    }
+  }
+
+  return labels
+}
+
+const getInlineOptions = (
+  content: string,
+  explicitLabelsBelow: Set<string>,
+) => {
+  if (explicitLabelsBelow.has('A')) return []
+
+  const options = parseOptionsFromLine(content, true, explicitLabelsBelow)
 
   const start = options.findIndex(
     (option, index) =>
@@ -188,18 +251,25 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     // Nhận diện câu hỏi mới.
-    // Nhận diện câu hỏi mới.
     const questionMatch = line.match(questionPattern)
-
     const content = questionMatch?.[3].trim() ?? ''
-    const inlineOptions = questionMatch ? getInlineOptions(content) : []
+    const inlineOptions = questionMatch
+      ? getInlineOptions(content, getExplicitLabelsBelow(lines, index))
+      : []
+
+    const isExplicitQuestion = Boolean(questionMatch?.[1])
+    const isInsideQuestionWithoutOptions =
+      currentQuestion !== null &&
+      currentQuestion.options.length === 0 &&
+      target === 'question'
 
     if (
       questionMatch &&
-      (questionMatch[1] ||
-        target !== 'explanation' ||
-        inlineOptions.length > 0 ||
-        hasOptionsBelow(lines, index))
+      (isExplicitQuestion ||
+        (!isInsideQuestionWithoutOptions &&
+          (target !== 'explanation' ||
+            inlineOptions.length > 0 ||
+            hasOptionsBelow(lines, index))))
     ) {
       finishQuestion()
 
@@ -257,7 +327,15 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     // Nhận diện một hoặc nhiều lựa chọn.
-    const options = target === 'explanation' ? [] : parseOptionsFromLine(line)
+    let options = target === 'explanation' ? [] : parseOptionsFromLine(line)
+
+    if (options.length > 1) {
+      options = parseOptionsFromLine(
+        line,
+        false,
+        getExplicitLabelsBelow(lines, index),
+      )
+    }
     if (options.length > 0 && options[0].index === 0) {
       currentQuestion.options.push(
         ...options.map((option) => ({
@@ -354,7 +432,9 @@ export const parseQuestionsFromText = (text: string) => {
 
     const labels = question.options.map((option) => option.label)
 
-    if (new Set(labels).size !== labels.length) {
+    const hasDuplicateLabels = new Set(labels).size !== labels.length
+
+    if (hasDuplicateLabels) {
       addWarning('Có lựa chọn bị trùng ký hiệu')
     }
 
@@ -384,6 +464,7 @@ export const parseQuestionsFromText = (text: string) => {
       options: question.options.map((option) => ({
         content: option.content,
         isCorrect:
+          !hasDuplicateLabels &&
           answer !== null &&
           matchedOptions.length === 1 &&
           option.label === answer,
