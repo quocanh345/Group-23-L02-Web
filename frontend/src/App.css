@@ -2785,3 +2785,10 @@
     gap: 4px;
   }
 }
+
+/* Khoảng cách giữa hai nút trong trang chi tiết môn học */
+.subject-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
