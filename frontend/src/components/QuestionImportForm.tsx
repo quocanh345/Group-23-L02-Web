@@ -39,13 +39,17 @@ export default function QuestionImportForm({
     setParsing(true)
     setError('')
     setFoundNothing(false)
+    setDrafts([])
+    setWarnings([])
 
     try {
       const response = await questionsApi.parse(text)
+      const parsedQuestions = response.data.questions
+      const parseWarnings = response.data.warnings
 
-      setDrafts(response.data.questions)
-      setWarnings(response.data.warnings)
-      setFoundNothing(response.data.questions.length === 0)
+      setDrafts(parsedQuestions)
+      setWarnings(parseWarnings)
+      setFoundNothing(parsedQuestions.length === 0)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
@@ -84,7 +88,9 @@ export default function QuestionImportForm({
     setEditingIndex(null)
   }
 
+  const hasParseIssue = foundNothing || warnings.length > 0
   const canSave =
+    !hasParseIssue &&
     drafts.length >= 1 &&
     drafts.length <= 100 &&
     drafts.every((question) => {
@@ -156,6 +162,10 @@ D. Mã hóa
         onChange={(event) => {
           setText(event.target.value)
           setFoundNothing(false)
+          setWarnings([])
+          setDrafts([])
+          setError('')
+          setEditingIndex(null)
         }}
         placeholder="Dán các câu hỏi của bạn vào đây..."
         rows={10}
@@ -184,43 +194,17 @@ D. Mã hóa
         </button>
       </div>
 
-      {foundNothing && (
+      {hasParseIssue && (
         <div className="question-import-warnings" role="alert">
-          <h3>Không tìm thấy câu hỏi nào</h3>
-
-          <p>Kiểm tra lại văn bản theo đúng định dạng:</p>
-
-          <ul>
-            <li>
-              Mỗi câu bắt đầu bằng <code>Câu 1:</code> hoặc <code>1.</code> ở
-              đầu dòng.
-            </li>
-            <li>
-              Mỗi lựa chọn nằm trên một dòng, bắt đầu bằng <code>A.</code> đến{' '}
-              <code>F.</code> (hoặc <code>A)</code> đến <code>F)</code>).
-            </li>
-            <li>
-              Đáp án đúng ghi ở dòng <code>Đáp án: B</code>.
-            </li>
-          </ul>
+          <h3>Chưa nhận dạng được câu hỏi</h3>
+          <p>
+            Kiểm tra lại văn bản theo đúng định dạng mẫu và bấm Phân tích văn
+            bản để thử lại.
+          </p>
         </div>
       )}
 
-      {warnings.length > 0 && (
-        <div className="question-import-warnings">
-          <h3>Cảnh báo ({warnings.length})</h3>
-
-          <ul>
-            {warnings.map((warning, index) => (
-              <li key={index}>
-                Câu {warning.index + 1}: {warning.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {drafts.length > 0 && (
+      {!hasParseIssue && drafts.length > 0 && (
         <div className="question-import-preview">
           <h3>Câu hỏi đã phân tích ({drafts.length})</h3>
           {drafts.map((question, index) => {
