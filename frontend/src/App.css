@@ -10,6 +10,12 @@
   padding: 24px;
   background: white;
   border-right: 1px solid #e8e8f3;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  align-self: flex-start;
+  flex-shrink: 0;
 }
 
 .sidebar nav {
