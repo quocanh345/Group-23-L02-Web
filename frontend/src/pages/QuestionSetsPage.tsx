@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { questionSetsApi, type QuestionSetSort } from '../api/questionSets'
 import QuestionSetForm from '../components/QuestionSetForm'
@@ -36,6 +36,14 @@ export default function QuestionSetsPage() {
   const [editingSet, setEditingSet] = useState<QuestionSet | null>(null)
   const [editingLoadingId, setEditingLoadingId] = useState<number | null>(null)
   const [editError, setEditError] = useState('')
+  const formRef = useRef<HTMLDivElement>(null)
+
+  // Form nằm ở đầu trang: mở form (hoặc đổi đề đang sửa) thì cuộn tới form
+  useEffect(() => {
+    if (showForm) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [showForm, editingSet])
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -51,6 +59,15 @@ export default function QuestionSetsPage() {
       })
       .then((response) => {
         if (!active) return
+
+        // Trang đang xem không còn đề nào (vd. vừa sửa đề cuối của trang
+        // cuối khiến nó không còn khớp bộ lọc): về trang cuối còn dữ liệu
+        const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
+
+        if (response.data.length === 0 && page > lastPage) {
+          setPage(lastPage)
+          return
+        }
 
         setSets(response.data)
         setMeta(response.meta)
@@ -105,10 +122,12 @@ export default function QuestionSetsPage() {
   }
 
   function handleFormSuccess() {
+    // Tạo mới thì về trang 1 để thấy đề vừa tạo; sửa thì giữ trang đang xem
+    if (!editingSet) setPage(1)
+
     setShowForm(false)
     setEditingSet(null)
 
-    setPage(1)
     setLoading(true)
     setRetryKey((value) => value + 1)
   }
@@ -169,15 +188,17 @@ export default function QuestionSetsPage() {
         </p>
       )}
 
-      {showForm && (
-        <QuestionSetForm
-          key={editingSet?.id ?? 'new'}
-          subjectId={subjectId}
-          question={editingSet}
-          onSuccess={handleFormSuccess}
-          onCancel={handleCancelForm}
-        />
-      )}
+      <div ref={formRef}>
+        {showForm && (
+          <QuestionSetForm
+            key={editingSet?.id ?? 'new'}
+            subjectId={subjectId}
+            question={editingSet}
+            onSuccess={handleFormSuccess}
+            onCancel={handleCancelForm}
+          />
+        )}
+      </div>
 
       <div className="question-sets-filters">
         <div className="question-sets-filter-field">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { questionsApi, type QuestionSort } from '../api/questions'
 import type {
@@ -37,6 +37,14 @@ export default function QuestionBankPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [showImportForm, setShowImportForm] = useState(false)
+  const formRef = useRef<HTMLDivElement>(null)
+
+  // Form nằm ở đầu trang: mở form (hoặc đổi câu đang sửa) thì cuộn tới form
+  useEffect(() => {
+    if (showForm || showImportForm) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [showForm, showImportForm, editingQuestion])
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -57,6 +65,18 @@ export default function QuestionBankPage() {
           })
           .then((response) => {
             if (!active) return
+
+            // Trang đang xem không còn câu nào (vd. vừa sửa câu cuối của trang
+            // cuối khiến nó không còn khớp bộ lọc): về trang cuối còn dữ liệu
+            const lastPage = Math.max(
+              1,
+              Math.ceil(response.meta.total / PAGE_SIZE),
+            )
+
+            if (response.data.length === 0 && page > lastPage) {
+              setPage(lastPage)
+              return
+            }
 
             setQuestions(response.data)
             setMeta(response.meta)
@@ -116,6 +136,7 @@ export default function QuestionBankPage() {
   }
 
   function handleFormSuccess() {
+    // Sửa thì đóng form và giữ nguyên bộ lọc/trang đang xem; tạo mới thì reset để thấy câu vừa tạo
     if (editingQuestion) {
       setShowForm(false)
       setEditingQuestion(null)
@@ -194,32 +215,34 @@ export default function QuestionBankPage() {
         </div>
       </header>
 
-      {showForm && (
-        <QuestionForm
-          key={editingQuestion?.id ?? 'new'}
-          subjectId={subjectId}
-          question={editingQuestion}
-          onSuccess={handleFormSuccess}
-          onCancel={handleCancelForm}
-        />
-      )}
+      <div ref={formRef}>
+        {showForm && (
+          <QuestionForm
+            key={editingQuestion?.id ?? 'new'}
+            subjectId={subjectId}
+            question={editingQuestion}
+            onSuccess={handleFormSuccess}
+            onCancel={handleCancelForm}
+          />
+        )}
 
-      {showImportForm && (
-        <QuestionImportForm
-          subjectId={subjectId}
-          onSuccess={() => {
-            setShowImportForm(false)
-            setPage(1)
-            setSearch('')
-            setTopic('')
-            setDifficulty('')
-            setSource('')
-            setLoading(true)
-            setRetryKey((value) => value + 1)
-          }}
-          onCancel={handleCancelImport}
-        />
-      )}
+        {showImportForm && (
+          <QuestionImportForm
+            subjectId={subjectId}
+            onSuccess={() => {
+              setShowImportForm(false)
+              setPage(1)
+              setSearch('')
+              setTopic('')
+              setDifficulty('')
+              setSource('')
+              setLoading(true)
+              setRetryKey((value) => value + 1)
+            }}
+            onCancel={handleCancelImport}
+          />
+        )}
+      </div>
 
       <div className="question-bank-filters">
         <input
