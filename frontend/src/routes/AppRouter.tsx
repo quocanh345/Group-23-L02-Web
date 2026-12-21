@@ -20,6 +20,7 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
+import DashboardPage from '../pages/DashboardPage'
 
 export default function AppRouter() {
   return (
@@ -35,10 +36,7 @@ export default function AppRouter() {
       {/* Trang yêu cầu đăng nhập */}
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
-          <Route
-            path="/dashboard"
-            element={<PlaceholderPage title="Trang chủ" />}
-          />
+          <Route path="/dashboard" element={<DashboardPage />} />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 
