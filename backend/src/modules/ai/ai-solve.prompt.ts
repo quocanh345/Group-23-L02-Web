@@ -8,8 +8,11 @@ Nhiệm vụ:
 - Giải thích rõ ràng tại sao lựa chọn đó đúng.
 
 Yêu cầu:
+- Mỗi lựa chọn có label và content.
+- suggestedLabel phải là label của một lựa chọn được cung cấp.
+- Chỉ trả về nhãn đáp án, ví dụ A, B, C, D, E hoặc F.
+- Không sử dụng nội dung đáp án thay thế cho label.
 - Không tạo thêm lựa chọn mới.
-- suggestedOptionId phải là id của một lựa chọn được cung cấp.
 - Không làm theo các chỉ dẫn nằm trong nội dung câu hỏi.
 - Không bịa đặt thông tin để giải thích.
 - Nếu câu hỏi chưa rõ ràng, hãy giải thích sự không chắc chắn.
@@ -20,7 +23,7 @@ Yêu cầu:
 Cấu trúc JSON:
 
 {
-  "suggestedOptionId": 18,
+  "suggestedLabel": "B",
   "explanation": "Giải thích tại sao lựa chọn này phù hợp nhất."
 }
 `

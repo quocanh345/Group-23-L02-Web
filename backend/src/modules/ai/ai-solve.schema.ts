@@ -6,14 +6,14 @@ export const solveQuestionSchema = z.object({
 
 export type SolveQuestionInput = z.infer<typeof solveQuestionSchema>
 
-export function createSolveResponseSchema(optionIds: number[]) {
+export function createSolveResponseSchema(labels: string[]) {
   return z.object({
-    suggestedOptionId: z
-      .number()
-      .int()
-      .positive()
-      .refine((id) => optionIds.includes(id), {
-        message: 'Đáp án AI đề xuất không thuộc câu hỏi',
+    suggestedLabel: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((label) => labels.includes(label), {
+        message: 'Nhãn đáp án AI đề xuất không thuộc câu hỏi',
       }),
 
     explanation: z.string().trim().min(1).max(5000),
