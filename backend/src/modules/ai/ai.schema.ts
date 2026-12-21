@@ -83,3 +83,58 @@ export function createGeneratedQuestionsResponseSchema(
       message: 'AI không sinh được câu hỏi hợp lệ',
     })
 }
+
+export const createReviewSetSchema = z.object({
+  subjectId: z.number().int().positive().max(2147483647),
+
+  title: z.string().trim().min(1).max(200).optional(),
+
+  wrongQuestionCount: z.number().int().min(1).max(30),
+
+  newQuestionCount: z.number().int().min(0).max(20).default(0),
+})
+
+export type CreateReviewSetInput = z.infer<typeof createReviewSetSchema>
+
+export function createReviewQuestionsResponseSchema(
+  count: number,
+  originalContents: string[],
+) {
+  const normalize = (content: string) =>
+    normalizeForComparison(content).toLowerCase()
+
+  const originals = new Set(originalContents.map(normalize))
+
+  return z
+    .object({
+      questions: z.array(createQuestionSchema).length(count),
+    })
+    .refine(
+      ({ questions }) => {
+        const seen = new Set(originals)
+
+        for (const question of questions) {
+          const content = normalize(question.content)
+
+          if (seen.has(content)) {
+            return false
+          }
+
+          seen.add(content)
+
+          const options = question.options.map((option) =>
+            normalize(option.content),
+          )
+
+          if (new Set(options).size !== options.length) {
+            return false
+          }
+        }
+
+        return true
+      },
+      {
+        message: 'Câu hỏi hoặc lựa chọn bị trùng lặp',
+      },
+    )
+}

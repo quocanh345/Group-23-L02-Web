@@ -1,0 +1,111 @@
+import prisma from '../../lib/prisma.js'
+import { AppError } from '../../lib/errors.js'
+import type { Prisma } from '../../generated/prisma/client.js'
+
+import { statService } from '../stats/stat.service.js'
+import { QuestionSetRepository } from '../question-sets/question-set.repository.js'
+import { questionSetService } from '../question-sets/question-set.service.js'
+import type { CreateQuestion } from '../questions/question.schema.js'
+
+import { aiQuotaService } from './ai-quota.service.js'
+import { callAiJson } from './ai.service.js'
+import { REVIEW_QUESTIONS_PROMPT } from './ai.prompt.js'
+import {
+  createReviewQuestionsResponseSchema,
+  type CreateReviewSetInput,
+} from './ai.schema.js'
+
+const questionSetRepository = new QuestionSetRepository()
+
+function createDefaultTitle(): string {
+  const date = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date())
+
+  return `Ôn tập câu sai - ${date}`
+}
+
+async function createReviewSet(userId: number, input: CreateReviewSetInput) {
+  const { subjectId, wrongQuestionCount, newQuestionCount } = input
+
+  const { rows } = await statService.findWrongQuestions(userId, {
+    subjectId,
+    minWrong: 1,
+    sort: '-wrongCount',
+    page: 1,
+    pageSize: wrongQuestionCount,
+  })
+
+  if (rows.length === 0) {
+    throw new AppError(
+      'NO_WRONG_QUESTIONS',
+      'Bạn chưa có câu trả lời sai trong môn học này',
+    )
+  }
+
+  const wrongQuestions = rows.map((row) => row.question)
+
+  const wrongQuestionIds = wrongQuestions.map((question) => question.id)
+
+  const title = input.title ?? createDefaultTitle()
+
+  async function saveReviewSet(
+    tx: Prisma.TransactionClient,
+    newQuestions: CreateQuestion[],
+  ) {
+    const questionSet = await questionSetRepository.createReviewSet(
+      tx,
+      subjectId,
+      title,
+      wrongQuestionIds,
+      newQuestions,
+    )
+
+    return questionSetService.toDetail(questionSet)
+  }
+
+  if (newQuestionCount === 0) {
+    return prisma.$transaction((tx) => saveReviewSet(tx, []))
+  }
+
+  const responseSchema = createReviewQuestionsResponseSchema(
+    newQuestionCount,
+    wrongQuestions.map((question) => question.content),
+  )
+
+  const aiInput = {
+    count: newQuestionCount,
+
+    wrongQuestions: wrongQuestions.map((question) => ({
+      content: question.content,
+      topic: question.topic,
+      difficulty: question.difficulty,
+    })),
+  }
+
+  const { result, quota } = await aiQuotaService.runWithQuotaAndSave(
+    userId,
+    'review',
+
+    () =>
+      callAiJson(
+        REVIEW_QUESTIONS_PROMPT,
+        JSON.stringify(aiInput),
+        responseSchema,
+      ),
+
+    (tx, data) => saveReviewSet(tx, data.questions),
+  )
+
+  return {
+    ...result,
+    quota,
+  }
+}
+
+export const aiReviewService = {
+  createReviewSet,
+}
