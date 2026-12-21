@@ -4,7 +4,10 @@ interface QuestionCardProps {
   question: Question
   onEdit: (question: Question) => void
   onDelete: (question: Question) => void
+  /** Câu này đang được xóa: nút xóa đổi chữ thành "Đang xóa..." */
   deleting?: boolean
+  /** Có câu khác đang được xóa: tạm khóa nút xóa nhưng giữ nguyên chữ */
+  deleteDisabled?: boolean
 }
 
 const difficultyLabels = {
@@ -18,6 +21,7 @@ export default function QuestionCard({
   onEdit,
   onDelete,
   deleting = false,
+  deleteDisabled = false,
 }: QuestionCardProps) {
   return (
     <article className="question-card">
@@ -69,7 +73,7 @@ export default function QuestionCard({
           type="button"
           className="question-delete-button"
           onClick={() => onDelete(question)}
-          disabled={deleting}
+          disabled={deleting || deleteDisabled}
         >
           {deleting ? 'Đang xóa...' : 'Xóa câu hỏi'}
         </button>

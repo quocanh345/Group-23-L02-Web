@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { subjectsApi, type SubjectSort } from '../api/subjects'
 import type { Subject, PaginationMeta } from '../api/types'
 import SubjectForm from '../components/SubjectForm'
@@ -12,6 +12,7 @@ export default function SubjectsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null)
+  const formRef = useRef<HTMLDivElement>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -46,6 +47,13 @@ export default function SubjectsPage() {
     return () => clearTimeout(timer)
   }, [search])
 
+  // Form nằm ở đầu trang: mở form (hoặc đổi môn đang sửa) thì cuộn tới form
+  useEffect(() => {
+    if (showForm) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [showForm, editingSubject])
+
   // Gọi API khi tìm kiếm, sắp xếp hoặc đổi trang
   useEffect(() => {
     let active = true
@@ -59,6 +67,15 @@ export default function SubjectsPage() {
       })
       .then((response) => {
         if (!active) return
+
+        // Trang đang xem không còn môn nào (vd. vừa đổi tên môn cuối của trang
+        // cuối khiến nó không còn khớp ô tìm kiếm): về trang cuối còn dữ liệu
+        const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
+
+        if (response.data.length === 0 && page > lastPage) {
+          setPage(lastPage)
+          return
+        }
 
         setSubjects(response.data)
         setMeta(response.meta)
@@ -146,9 +163,11 @@ export default function SubjectsPage() {
   }
 
   function handleFormSuccess() {
+    // Tạo mới thì về trang 1 để thấy môn vừa tạo; sửa thì giữ trang đang xem
+    if (!editingSubject) setPage(1)
+
     setShowForm(false)
     setEditingSubject(null)
-    setPage(1)
     setRetryKey((value) => value + 1)
   }
 
@@ -171,14 +190,16 @@ export default function SubjectsPage() {
         </p>
       )}
 
-      {showForm && (
-        <SubjectForm
-          key={editingSubject?.id ?? 'new'}
-          subject={editingSubject}
-          onSuccess={handleFormSuccess}
-          onCancel={() => setShowForm(false)}
-        />
-      )}
+      <div ref={formRef}>
+        {showForm && (
+          <SubjectForm
+            key={editingSubject?.id ?? 'new'}
+            subject={editingSubject}
+            onSuccess={handleFormSuccess}
+            onCancel={() => setShowForm(false)}
+          />
+        )}
+      </div>
 
       <div className="subjects-toolbar">
         <input

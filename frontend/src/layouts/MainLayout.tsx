@@ -1,15 +1,35 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../context/auth-context'
 
 export default function MainLayout() {
   const { user, logout, loading, alert } = useAuth()
+  // Chỉ dùng trên điện thoại: menu ẩn, bấm nút "Menu" mới hiện
+  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
-        <h2>EduQuiz</h2>
+        <div className="sidebar-top">
+          <h2>EduQuiz</h2>
 
-        <nav>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="main-nav"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? 'Đóng' : 'Menu'}
+          </button>
+        </div>
+
+        {/* Bấm một mục thì đóng menu (trên điện thoại) */}
+        <nav
+          id="main-nav"
+          className={menuOpen ? 'open' : undefined}
+          onClick={() => setMenuOpen(false)}
+        >
           <NavLink to="/dashboard">Trang chủ</NavLink>
 
           <NavLink to="/subjects">Danh sách môn</NavLink>

@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { firstUnansweredIndex } from '../utils/attempt'
 import { attemptsApi } from '../api/attempts'
-import type { AttemptDetails } from '../api/types'
+import type { AttemptDetails, Difficulty } from '../api/types'
+
+const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  easy: 'Dễ',
+  medium: 'Trung bình',
+  hard: 'Khó',
+}
 
 type PracticeAttemptPageProps = {
   initialAttempt: AttemptDetails
@@ -11,7 +18,10 @@ export default function PracticeAttemptPage({
   initialAttempt,
 }: PracticeAttemptPageProps) {
   const [attempt, setAttempt] = useState(initialAttempt)
-  const [currentIndex, setCurrentIndex] = useState(0)
+  // Mở lại bài đang làm thì hiện câu chưa trả lời đầu tiên
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    firstUnansweredIndex(initialAttempt.questions),
+  )
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -152,7 +162,7 @@ export default function PracticeAttemptPage({
           Câu {currentIndex + 1}: {question.content}
         </h2>
 
-        <p>Độ khó: {question.difficulty}</p>
+        <p>Độ khó: {DIFFICULTY_LABELS[question.difficulty]}</p>
 
         {question.topic && <p>Chủ đề: {question.topic}</p>}
 
@@ -224,6 +234,43 @@ export default function PracticeAttemptPage({
         >
           Câu sau →
         </button>
+      </div>
+
+      <div className="exam-navigation practice-navigation">
+        <h3>Danh sách câu hỏi</h3>
+
+        <div className="exam-question-grid">
+          {questions.map((item, index) => {
+            const answered = item.isCorrect !== undefined
+            const active = currentIndex === index
+            const status = !answered
+              ? 'chưa trả lời'
+              : item.isCorrect
+                ? 'trả lời đúng'
+                : 'trả lời sai'
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={[
+                  'exam-question-number',
+                  answered && item.isCorrect ? 'answered' : '',
+                  answered && !item.isCorrect ? 'incorrect' : '',
+                  active ? 'active' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-label={`Câu ${index + 1}, ${status}`}
+                aria-current={active ? 'step' : undefined}
+                disabled={saving}
+                onClick={() => setCurrentIndex(index)}
+              >
+                {index + 1}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {submitted ? (

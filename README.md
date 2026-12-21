@@ -145,11 +145,14 @@ thư viện thì có thể bỏ qua, dự án vẫn chạy bình thường.
 
 Chạy ở **thư mục gốc**:
 
-| Lệnh              | Tác dụng                             |
-| ----------------- | ------------------------------------ |
-| `npm run dev`     | Chạy backend và frontend cùng lúc    |
-| `npm run db:up`   | Bật PostgreSQL (Docker)              |
-| `npm run db:down` | Tắt PostgreSQL, dữ liệu vẫn được giữ |
+| Lệnh                 | Tác dụng                                                 |
+| -------------------- | -------------------------------------------------------- |
+| `npm run dev`        | Chạy backend và frontend cùng lúc                        |
+| `npm run db:up`      | Bật PostgreSQL (Docker)                                  |
+| `npm run db:down`    | Tắt PostgreSQL, dữ liệu vẫn được giữ                     |
+| `npm run demo`       | Build rồi chạy bản demo (xem mục 6)                      |
+| `npm run demo:build` | Chỉ build backend và frontend                            |
+| `npm run demo:start` | Chạy bản đã build: backend cổng 3000, frontend cổng 5173 |
 
 Chạy trong **`backend/`** (hoặc thêm `--prefix backend` khi đứng ở gốc):
 
@@ -162,9 +165,11 @@ Chạy trong **`backend/`** (hoặc thêm `--prefix backend` khi đứng ở g�
 | `npm run format`          | Định dạng code bằng Prettier                    |
 | `npm run format:check`    | Kiểm tra định dạng, không sửa file (CI dùng)    |
 | `npm run prisma:migrate`  | Tạo và áp dụng migration (`prisma migrate dev`) |
+| `npm run prisma:deploy`   | Chỉ áp dụng migration có sẵn, không tạo mới     |
 | `npm run prisma:generate` | Sinh lại Prisma Client                          |
 | `npm run prisma:studio`   | Mở Prisma Studio để xem và sửa dữ liệu          |
 | `npm run prisma:seed`     | Đổ dữ liệu mẫu vào database (`prisma db seed`)  |
+| `npm run demo:seed`       | Nạp lại dữ liệu cho buổi demo (xem mục 5)       |
 
 Chạy trong **`frontend/`**: `dev`, `build`, `preview`, `lint`, `format`, `format:check`.
 
@@ -268,3 +273,74 @@ Lưu ý:
 - Vì tạo lại nên `id` của môn, câu hỏi và đề đổi sau mỗi lần chạy. Đừng ghi cứng các `id` này (trong Postman, frontend...).
 - Prisma 7 **không tự chạy seed** sau `prisma:migrate`, phải chạy lệnh trên.
 - Tài khoản mẫu chỉ dùng cho môi trường dev.
+
+### Dữ liệu demo
+
+Dùng cho buổi demo, để các trang lịch sử, thống kê và câu hay sai có sẵn số liệu. Chạy sau khi đã `prisma:migrate` và `prisma:generate`:
+
+```bash
+npm --prefix backend run demo:seed
+```
+
+Script nằm ở `backend/prisma/demo-seed.ts`, tạo sẵn cho tài khoản `demo@example.com` / `Demo@345` (learner):
+
+| Dữ liệu     | Chi tiết                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Môn học     | "Mạng máy tính", "Cơ sở dữ liệu", "Lập trình JavaScript"                                                    |
+| Câu hỏi     | 12 câu mỗi môn, có chủ đề, độ khó và giải thích                                                             |
+| Đề          | Mỗi môn 2 đề: "Đề 1: Kiến thức cơ bản" (8 câu) và "Đề tổng hợp" (12 câu)                                    |
+| Lượt đã nộp | 11 lượt ôn tập và thi thử trong 2 tuần gần nhất, mỗi môn có một chủ đề hay sai (IP, Chuẩn hóa, Bất đồng bộ) |
+| Lượt dở     | 1 lượt ôn tập "Mạng máy tính - Đề tổng hợp" đã trả lời 3 câu, để demo "Làm tiếp"                            |
+
+Lưu ý:
+
+- Mỗi lần chạy sẽ **xóa toàn bộ** môn, đề, câu hỏi, lượt làm bài và lượt AI của tài khoản demo rồi tạo lại như ban đầu. Nên chạy lại ngay trước buổi demo. Dữ liệu của tài khoản khác không bị đụng tới.
+- Mật khẩu và họ tên của tài khoản demo được đặt lại mỗi lần chạy.
+- Ngày làm bài tính lùi từ lúc chạy lệnh, nên chạy lại là các lượt luôn nằm trong 2 tuần gần nhất.
+- Không cần chạy `prisma:seed` trước; hai lệnh độc lập với nhau.
+
+## 6. Chạy bản demo trên máy
+
+Buổi demo chạy bản đã build thay cho `npm run dev`: không có hot reload, trang tải nhanh hơn và không tự khởi động lại giữa chừng. Mọi thứ chạy trên máy, chỉ phần AI cần Internet. Kịch bản demo nằm ở [`docs/demo.md`](docs/demo.md).
+
+### Lần đầu trên máy demo
+
+Làm đủ mục 2 (clone, cài thư viện, tạo `backend/.env` và `frontend/.env`, điền `JWT_SECRET`), điền thêm API key AI (`AI_API_KEY`, `GROQ_API_KEY`) vào `backend/.env`, rồi chạy:
+
+```bash
+npm run db:up                               # cần mở Docker Desktop trước
+npm --prefix backend run prisma:deploy      # áp dụng migration
+npm --prefix backend run prisma:generate    # sinh Prisma Client
+npm --prefix backend run demo:seed          # nạp dữ liệu demo
+npm run demo                                # build rồi chạy
+```
+
+Mở http://localhost:5173 và đăng nhập `demo@example.com` / `Demo@345`. Dừng bằng `Ctrl + C`.
+
+### Trước mỗi buổi demo
+
+1. Mở Docker Desktop, chạy `npm run db:up`.
+2. Tắt `npm run dev` nếu đang chạy, vì bản demo dùng cùng cổng 3000 và 5173.
+3. `npm --prefix backend run demo:seed` để đưa tài khoản demo về đúng dữ liệu ban đầu.
+4. `npm run demo:start` (đã build từ lần trước) hoặc `npm run demo` (build lại).
+5. Đăng nhập thử, mở trang Thống kê để chắc chắn có số liệu.
+
+### Khi có bản mới trên `main`
+
+```bash
+git pull
+npm install && npm install --prefix backend && npm install --prefix frontend
+npm --prefix backend run prisma:deploy
+npm --prefix backend run prisma:generate
+npm --prefix backend run demo:seed
+npm run demo
+```
+
+So `backend/.env.example` với `backend/.env` của máy demo; có biến mới thì thêm vào `.env`. File `.env` không bao giờ commit.
+
+### Phương án dự phòng
+
+- **Mất Internet:** mọi trang trừ AI vẫn chạy bình thường. Bỏ qua bước AI theo phần "Khi AI chậm hoặc lỗi" trong [`docs/demo.md`](docs/demo.md).
+- **Máy demo hỏng:** chuẩn bị sẵn máy thứ hai làm đủ phần "Lần đầu trên máy demo" và chạy thử trước buổi demo.
+- **`npm run demo:start` báo cổng đã bị dùng:** còn `npm run dev` hoặc một bản demo khác đang chạy. Tắt nó rồi chạy lại.
+- **Đăng nhập báo lỗi máy chủ:** thường do database chưa bật. Mở Docker Desktop, chạy `npm run db:up` rồi tải lại trang.

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
+import { firstUnansweredIndex } from '../utils/attempt'
 
 function formatTime(seconds: number) {
   const safeSeconds = Math.max(0, Math.floor(seconds))
@@ -26,7 +27,10 @@ export default function ExamAttemptPage({
   const [attempt, setAttempt] = useState(initialAttempt)
   const attemptId = initialAttempt.id
 
-  const [currentIndex, setCurrentIndex] = useState(0)
+  // Mở lại bài đang làm thì hiện câu chưa trả lời đầu tiên
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    firstUnansweredIndex(initialAttempt.questions),
+  )
   const [saving, setSaving] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // Chặn nhiều yêu cầu nộp chạy đồng thời.
@@ -434,9 +438,18 @@ export default function ExamAttemptPage({
         </p>
 
         <div className="exam-navigation-legend">
-          <span>Đang xem</span>
-          <span>Đã trả lời</span>
-          <span>Chưa trả lời</span>
+          <span>
+            <i className="legend-swatch active" aria-hidden="true" />
+            Đang xem
+          </span>
+          <span>
+            <i className="legend-swatch answered" aria-hidden="true" />
+            Đã trả lời
+          </span>
+          <span>
+            <i className="legend-swatch" aria-hidden="true" />
+            Chưa trả lời
+          </span>
         </div>
       </div>
     </section>

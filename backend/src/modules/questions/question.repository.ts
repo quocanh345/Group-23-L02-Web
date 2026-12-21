@@ -42,7 +42,7 @@ export class QuestionRepository {
     const where: Prisma.QuestionWhereInput = {
       subjectId,
       content: q ? { contains: q, mode: 'insensitive' } : undefined,
-      topic: topic ? topic : undefined,
+      topic: topic ? { contains: topic, mode: 'insensitive' } : undefined,
       difficulty,
       source,
     }
