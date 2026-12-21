@@ -1,8 +1,9 @@
 import * as z from 'zod'
+import { normalizeText } from '../../lib/normalize-text.js'
 import { createQuestionSchema } from '../questions/question.schema.js'
 
 export const generateQuestionsSchema = z.object({
-  text: z.string().max(20000).trim().min(100),
+  text: z.string().trim().min(100).max(20000),
 
   count: z.number().int().min(1).max(20),
 
@@ -13,24 +14,44 @@ export const generateQuestionsSchema = z.object({
 
 export type GenerateQuestionsInput = z.infer<typeof generateQuestionsSchema>
 
+function normalizeForComparison(text: string): string {
+  return normalizeText(text).replace(/\s+/g, ' ').replace(/[“”]/g, '"').trim()
+}
+
 export const generatedQuestionSchema = createQuestionSchema.extend({
   sourceExcerpt: z.string().trim().min(1).max(2000),
 })
 
-export type GeneratedQuestions = z.infer<typeof generatedQuestionSchema>
+export type GeneratedQuestion = z.infer<typeof generatedQuestionSchema>
 
 export function createGeneratedQuestionsResponseSchema(
   input: GenerateQuestionsInput,
 ) {
+  const normalizedText = normalizeForComparison(input.text)
+
   return z
     .object({
       questions: z.array(z.unknown()),
     })
     .transform(({ questions }) => {
-      const validQuestions: GeneratedQuestions[] = []
+      const validQuestions: GeneratedQuestion[] = []
 
       for (const question of questions) {
-        const parsed = generatedQuestionSchema.safeParse(question)
+        let candidate = question
+
+        if (
+          input.difficulty &&
+          typeof question === 'object' &&
+          question !== null &&
+          !Array.isArray(question)
+        ) {
+          candidate = {
+            ...question,
+            difficulty: input.difficulty,
+          }
+        }
+
+        const parsed = generatedQuestionSchema.safeParse(candidate)
 
         if (!parsed.success) {
           continue
@@ -38,15 +59,16 @@ export function createGeneratedQuestionsResponseSchema(
 
         const data = parsed.data
 
-        if (!input.text.includes(data.sourceExcerpt)) {
+        const excerpt = normalizeForComparison(data.sourceExcerpt)
+
+        if (!excerpt || !normalizedText.includes(excerpt)) {
           continue
         }
 
-        if (input.difficulty && data.difficulty !== input.difficulty) {
-          continue
-        }
-
-        validQuestions.push(data)
+        validQuestions.push({
+          ...data,
+          difficulty: data.difficulty ?? 'medium',
+        })
 
         if (validQuestions.length >= input.count) {
           break
