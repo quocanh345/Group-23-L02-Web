@@ -3,9 +3,13 @@ import { useBlocker } from 'react-router'
 
 type AttemptLeaveGuardProps = {
   active: boolean
+  mode?: 'practice' | 'exam'
 }
 
-export default function AttemptLeaveGuard({ active }: AttemptLeaveGuardProps) {
+export default function AttemptLeaveGuard({
+  active,
+  mode = 'practice',
+}: AttemptLeaveGuardProps) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       active && currentLocation.pathname !== nextLocation.pathname,
@@ -43,8 +47,9 @@ export default function AttemptLeaveGuard({ active }: AttemptLeaveGuardProps) {
         <h2 id="attempt-leave-title">Bạn muốn rời bài làm?</h2>
 
         <p id="attempt-leave-description">
-          Bạn đang trong quá trình làm bài. Nếu rời khỏi trang, bài làm hiện tại
-          có thể chưa được hoàn thành.
+          {mode === 'exam'
+            ? 'Bạn đang trong quá trình thi thử. Nếu rời khỏi trang, đồng hồ vẫn tiếp tục tính thời gian trên hệ thống và bài làm có thể tự động nộp khi hết giờ.'
+            : 'Bạn đang trong quá trình làm bài. Nếu rời khỏi trang, bài làm hiện tại có thể chưa được hoàn thành.'}
         </p>
 
         <div className="attempt-leave-actions">

@@ -119,14 +119,14 @@ export default function QuestionBankPage() {
     if (editingQuestion) {
       setShowForm(false)
       setEditingQuestion(null)
+    } else {
+      setPage(1)
+      setSearch('')
+      setTopic('')
+      setDifficulty('')
+      setSource('')
+      setSort('-createdAt')
     }
-
-    setPage(1)
-    setSearch('')
-    setTopic('')
-    setDifficulty('')
-    setSource('')
-    setSort('-createdAt')
 
     setLoading(true)
     setRetryKey((value) => value + 1)

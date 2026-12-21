@@ -290,6 +290,7 @@ export default function ExamAttemptPage({
     <section className="practice-page">
       <AttemptLeaveGuard
         active={attempt.status === 'in_progress' && !submitting}
+        mode="exam"
       />
       <header className="practice-heading">
         <div>

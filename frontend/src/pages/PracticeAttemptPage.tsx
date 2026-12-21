@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails, Difficulty } from '../api/types'
@@ -23,6 +23,30 @@ export default function PracticeAttemptPage({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const didAutoScrollRef = useRef(false)
+
+  useEffect(() => {
+    if (didAutoScrollRef.current) return
+    didAutoScrollRef.current = true
+
+    if (attempt.status !== 'in_progress') return
+
+    const sortedQuestions = [...attempt.questions].sort(
+      (a, b) => a.position - b.position,
+    )
+    const hasAnswered = sortedQuestions.some(
+      (item) => item.selectedOptionId !== null,
+    )
+    const firstUnanswered = sortedQuestions.find(
+      (item) => item.selectedOptionId === null,
+    )
+
+    if (hasAnswered && firstUnanswered) {
+      document
+        .getElementById(`practice-question-${firstUnanswered.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [attempt])
 
   async function handleSelectAnswer(questionId: number, optionId: number) {
     if (!attempt || saving || attempt.status !== 'in_progress') {
@@ -129,6 +153,7 @@ export default function PracticeAttemptPage({
     <section className="practice-page">
       <AttemptLeaveGuard
         active={attempt.status === 'in_progress' && !submitting}
+        mode="practice"
       />
 
       <header className="practice-heading">

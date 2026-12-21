@@ -45,45 +45,51 @@ export default function QuestionSetForm({
   useEffect(() => {
     let active = true
 
-    questionsApi
-      .getAll(subjectId, {
-        page,
-        pageSize: PAGE_SIZE,
-        sort: '-createdAt',
-        topic: topic || undefined,
-        difficulty: difficulty || undefined,
-      })
-      .then((response) => {
-        if (!active) return
-
-        setAvailableQuestions(response.data)
-
-        setQuestionCache((current) => {
-          const next = new Map(current)
-
-          response.data.forEach((item) => {
-            next.set(item.id, item)
+    const timer = setTimeout(
+      () => {
+        questionsApi
+          .getAll(subjectId, {
+            page,
+            pageSize: PAGE_SIZE,
+            sort: '-createdAt',
+            topic: topic || undefined,
+            difficulty: difficulty || undefined,
           })
+          .then((response) => {
+            if (!active) return
 
-          return next
-        })
+            setAvailableQuestions(response.data)
 
-        setTotal(response.meta.total)
-        setLoadingQuestions(false)
-      })
-      .catch((err: unknown) => {
-        if (!active) return
+            setQuestionCache((current) => {
+              const next = new Map(current)
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Không thể tải ngân hàng câu hỏi.',
-        )
-        setLoadingQuestions(false)
-      })
+              response.data.forEach((item) => {
+                next.set(item.id, item)
+              })
+
+              return next
+            })
+
+            setTotal(response.meta.total)
+            setLoadingQuestions(false)
+          })
+          .catch((err: unknown) => {
+            if (!active) return
+
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'Không thể tải ngân hàng câu hỏi.',
+            )
+            setLoadingQuestions(false)
+          })
+      },
+      topic ? 350 : 0,
+    )
 
     return () => {
       active = false
+      clearTimeout(timer)
     }
   }, [subjectId, page, topic, difficulty])
 
@@ -224,7 +230,7 @@ export default function QuestionSetForm({
           </div>
         </div>
 
-        {loadingQuestions ? (
+        {loadingQuestions && availableQuestions.length === 0 ? (
           <p role="status">Đang tải ngân hàng câu hỏi...</p>
         ) : (
           <div className="question-set-available-list">
