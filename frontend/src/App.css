@@ -10,6 +10,12 @@
   padding: 24px;
   background: white;
   border-right: 1px solid #e8e8f3;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  align-self: flex-start;
+  flex-shrink: 0;
 }
 
 .sidebar nav {
@@ -2667,7 +2673,8 @@
 }
 
 .result-correct,
-.result-wrong {
+.result-wrong,
+.result-unanswered {
   flex-shrink: 0;
   padding: 7px 12px;
   border-radius: 999px;
@@ -2683,6 +2690,12 @@
 .result-wrong {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.result-unanswered {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
 }
 
 .attempt-result-options {
@@ -2783,6 +2796,96 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
+  }
+}
+
+/* Issue #45 enhancement - Collapsible details */
+
+.attempt-result-details {
+  margin-top: 18px;
+  border: 1px solid #e6e1f2;
+  border-radius: 10px;
+  background: #f5f3ff;
+  overflow: hidden;
+}
+
+.attempt-result-details summary {
+  padding: 14px 18px;
+  color: #7146e8;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.attempt-result-details summary:hover {
+  background: #ede9fe;
+}
+
+.attempt-result-details summary:focus-visible {
+  outline: 2px solid #7146e8;
+  outline-offset: -2px;
+}
+
+.attempt-result-details-content {
+  padding: 0 18px 16px;
+  color: #4b5270;
+  line-height: 1.7;
+}
+
+.attempt-result-details-content p {
+  margin: 10px 0;
+}
+
+.attempt-result-details-content strong {
+  color: #30354f;
+}
+
+/* Issue #45 enhancement - Pagination */
+
+.attempt-result-page-info {
+  margin: 0 0 18px;
+  color: #656b85;
+  font-size: 14px;
+}
+
+.attempt-result-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.attempt-result-pagination button {
+  padding: 10px 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: 9px;
+  background: #fff;
+  color: #7146e8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attempt-result-pagination button:hover:not(:disabled) {
+  background: #f5f3ff;
+}
+
+.attempt-result-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.attempt-result-pagination span {
+  color: #525873;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .attempt-result-pagination {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 }
 

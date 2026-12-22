@@ -4,7 +4,10 @@
   "scripts": {
     "dev": "concurrently -n backend,frontend -c blue,green \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
     "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "demo": "npm run demo:build && npm run demo:start",
+    "demo:build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "demo:start": "concurrently -n backend,frontend -c blue,green \"npm --prefix backend start\" \"npm --prefix frontend run preview -- --port 5173 --strictPort\""
   },
   "devDependencies": {
     "concurrently": "^10.0.7"
