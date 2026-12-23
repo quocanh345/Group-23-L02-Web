@@ -134,10 +134,7 @@ export default function AiReviewSetPage() {
 
       <div className="ai-review-card">
         <h2>Tạo đề ôn tập từ câu sai</h2>
-        <p>
-          Chọn số câu sai muốn ôn tập và số câu hỏi AI sinh thêm. Nếu không sử
-          dụng AI, bạn sẽ không bị trừ lượt.
-        </p>
+        <p>Chọn số câu sai muốn ôn tập và tạo thêm câu hỏi liên quan.</p>
 
         <form onSubmit={(event) => void handleCreate(event)}>
           <div className="ai-review-field">
@@ -189,9 +186,7 @@ export default function AiReviewSetPage() {
             </div>
 
             <div className="ai-review-field">
-              <label htmlFor="review-new-count">
-                Số câu AI sinh thêm (0–20)
-              </label>
+              <label htmlFor="review-new-count">Số câu tạo thêm (0–20)</label>
               <input
                 id="review-new-count"
                 type="number"
@@ -205,23 +200,6 @@ export default function AiReviewSetPage() {
               />
             </div>
           </div>
-
-          <p className="ai-review-note">
-            {newCount === 0
-              ? 'Không sử dụng AI — không tốn lượt.'
-              : 'Sử dụng AI — tốn 1 lượt nếu tạo thành công.'}
-          </p>
-
-          {quota && (
-            <p className="ai-review-note">
-              Lượt AI còn lại: {quota.remaining}/{quota.limit}
-            </p>
-          )}
-
-          <p className="ai-review-note">
-            Đề được tạo từ câu sai của toàn môn học, không giới hạn theo bộ lọc
-            chủ đề ở trang Thống kê.
-          </p>
 
           {error && (
             <p className="status-error" role="alert">
