@@ -94,12 +94,6 @@ export default function QuestionSetsPage() {
     setPage(1)
   }
 
-  function handleCreate() {
-    setEditingSet(null)
-    setEditError('')
-    setShowForm(true)
-  }
-
   async function handleEdit(set: QuestionSetSummary) {
     if (editingLoadingId !== null) return
 
@@ -180,14 +174,12 @@ export default function QuestionSetsPage() {
           <p>Quản lý các đề kiểm tra của môn học.</p>
         </div>
 
-        <button
-          type="button"
+        <Link
           className="question-set-create-button"
-          onClick={handleCreate}
-          disabled={editingLoadingId !== null}
+          to={`/exams/manual?subjectId=${subjectId}`}
         >
           + Tạo đề
-        </button>
+        </Link>
       </header>
 
       {editError && (
