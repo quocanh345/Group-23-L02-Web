@@ -3133,3 +3133,28 @@
     padding: 18px;
   }
 }
+
+.stats-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.stats-review-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border: 1px solid #7046e8;
+  border-radius: 10px;
+  background: #7046e8;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.stats-review-button:hover {
+  background: #5b35c9;
+  color: #fff;
+}
