@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import type { Question, Difficulty } from '../api/types'
 import { questionsApi } from '../api/questions'
 import { ApiError } from '../api/client'
@@ -65,7 +65,7 @@ export default function QuestionForm({
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
+  const [success, setSuccess] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const isEditing = Boolean(question || draftQuestion)
@@ -147,13 +147,12 @@ export default function QuestionForm({
     return Object.keys(errors).length === 0
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (loading) return
-
     setError('')
-
+    setSuccess('')
     if (!validateForm()) return
 
     const data: QuestionInput = {
@@ -179,6 +178,13 @@ export default function QuestionForm({
         await questionsApi.update(question.id, data)
       } else {
         await questionsApi.create(subjectId, data)
+
+        setContent('')
+        setExplanation('')
+        setDifficulty('medium')
+        setAnswers(initialAnswers.map((answer) => ({ ...answer })))
+        setFieldErrors({})
+        setSuccess('Đã thêm câu hỏi thành công! Bạn có thể nhập câu tiếp theo.')
       }
 
       onSuccess()
@@ -220,6 +226,11 @@ export default function QuestionForm({
           rows={3}
           required
         />
+        {success && (
+          <p role="status" className="status-success">
+            {success}
+          </p>
+        )}
         {fieldErrors.content && (
           <p className="field-error" role="alert">
             {fieldErrors.content}

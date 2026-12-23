@@ -2799,6 +2799,157 @@
   }
 }
 
+.question-set-create-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.status-success {
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+
+/* Exam - Continuous questions and sidebar */
+.exam-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: start;
+}
+
+.exam-main {
+  min-width: 0;
+}
+
+.exam-question-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.exam-layout .exam-navigation {
+  position: sticky;
+  top: 24px;
+  margin-top: 0;
+  padding: 18px;
+
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.exam-layout .exam-question-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.exam-question-card {
+  scroll-margin-top: 24px;
+}
+
+.exam-submit-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+@media (max-width: 900px) {
+  .exam-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .exam-layout .exam-navigation {
+    position: static;
+  }
+}
+
+.exam-question-number {
+  background: #fff;
+  border: 1px solid #dcd9eb;
+}
+
+.exam-question-number.answered {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+/* Practice - Continuous questions */
+
+.practice-question-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.practice-submit-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+/* Confirmation when leaving an active attempt */
+
+.attempt-leave-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.attempt-leave-dialog {
+  width: 100%;
+  max-width: 430px;
+  padding: 28px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.attempt-leave-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  color: #1e1b4b;
+}
+
+.attempt-leave-dialog p {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.attempt-leave-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.attempt-leave-actions button {
+  padding: 11px 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  background: #fff;
+  color: #6d28d9;
+  cursor: pointer;
+}
+
+.attempt-leave-actions .attempt-leave-confirm {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+
 /* Issue #45 enhancement - Collapsible details */
 
 .attempt-result-details {

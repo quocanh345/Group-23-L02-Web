@@ -136,11 +136,18 @@ export default function QuestionBankPage() {
   }
 
   function handleFormSuccess() {
-    // Tạo mới thì về trang 1 để thấy câu vừa tạo; sửa thì giữ trang đang xem
-    if (!editingQuestion) setPage(1)
-
-    setShowForm(false)
-    setEditingQuestion(null)
+    // Sửa thì đóng form và giữ nguyên bộ lọc/trang đang xem; tạo mới thì reset để thấy câu vừa tạo
+    if (editingQuestion) {
+      setShowForm(false)
+      setEditingQuestion(null)
+    } else {
+      setPage(1)
+      setSearch('')
+      setTopic('')
+      setDifficulty('')
+      setSource('')
+      setSort('-createdAt')
+    }
 
     setLoading(true)
     setRetryKey((value) => value + 1)
