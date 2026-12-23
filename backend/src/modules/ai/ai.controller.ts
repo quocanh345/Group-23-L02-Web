@@ -4,7 +4,8 @@ import { validate } from '../../lib/validate.js'
 
 import { aiQuotaService } from './ai-quota.service.js'
 import { aiGenerateService } from './ai-generate.service.js'
-import { generateQuestionsSchema } from './ai.schema.js'
+import { generateQuestionsSchema, createReviewSetSchema } from './ai.schema.js'
+import { aiReviewService } from './ai-review.service.js'
 import { solveQuestionSchema } from './ai-solve.schema.js'
 import { aiSolveService } from './ai-solve.service.js'
 
@@ -47,6 +48,20 @@ export const solveQuestion = async (req: Request, res: Response) => {
   const result = await aiSolveService.solveQuestion(req.user.userId, input)
 
   return res.status(200).json({
+    data: result,
+  })
+}
+
+export const createReviewSet = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const input = validate(createReviewSetSchema, req.body)
+
+  const result = await aiReviewService.createReviewSet(req.user.userId, input)
+
+  return res.status(201).json({
     data: result,
   })
 }

@@ -1,6 +1,7 @@
 import prisma from '../../lib/prisma.js'
 import { AppError } from '../../lib/errors.js'
 import type { AiAction } from '../../generated/prisma/enums.js'
+import type { Prisma } from '../../generated/prisma/client.js'
 import { AI_DAILY_LIMIT } from './ai-quota.config.js'
 import { getVietnamDayRange } from './ai-quota.utils.js'
 
@@ -11,10 +12,13 @@ export type AiQuota = {
   resetsAt: string
 }
 
-async function getQuota(userId: number): Promise<AiQuota> {
+async function getQuota(
+  userId: number,
+  db: Prisma.TransactionClient = prisma,
+): Promise<AiQuota> {
   const { startOfDay, endOfDay } = getVietnamDayRange()
 
-  const used = await prisma.aiUsage.count({
+  const used = await db.aiUsage.count({
     where: {
       userId,
       createdAt: {
@@ -32,8 +36,11 @@ async function getQuota(userId: number): Promise<AiQuota> {
   }
 }
 
-async function ensureQuota(userId: number): Promise<void> {
-  const quota = await getQuota(userId)
+async function ensureQuota(
+  userId: number,
+  db: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  const quota = await getQuota(userId, db)
 
   if (quota.remaining <= 0) {
     throw new AppError(
@@ -43,8 +50,12 @@ async function ensureQuota(userId: number): Promise<void> {
   }
 }
 
-async function recordUsage(userId: number, action: AiAction): Promise<void> {
-  await prisma.aiUsage.create({
+async function recordUsage(
+  userId: number,
+  action: AiAction,
+  db: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  await db.aiUsage.create({
     data: {
       userId,
       action,
@@ -54,14 +65,10 @@ async function recordUsage(userId: number, action: AiAction): Promise<void> {
 
 const pendingRequests = new Map<number, Promise<void>>()
 
-async function runWithQuota<T>(
+async function withUserLock<T>(
   userId: number,
-  action: AiAction,
   operation: () => Promise<T>,
-): Promise<{
-  result: T
-  quota: AiQuota
-}> {
+): Promise<T> {
   const previous = pendingRequests.get(userId)
 
   let release!: () => void
@@ -75,6 +82,25 @@ async function runWithQuota<T>(
   await previous
 
   try {
+    return await operation()
+  } finally {
+    release()
+
+    if (pendingRequests.get(userId) === current) {
+      pendingRequests.delete(userId)
+    }
+  }
+}
+
+async function runWithQuota<T>(
+  userId: number,
+  action: AiAction,
+  operation: () => Promise<T>,
+): Promise<{
+  result: T
+  quota: AiQuota
+}> {
+  return withUserLock(userId, async () => {
     await ensureQuota(userId)
 
     const result = await operation()
@@ -87,16 +113,43 @@ async function runWithQuota<T>(
       result,
       quota,
     }
-  } finally {
-    release()
+  })
+}
 
-    if (pendingRequests.get(userId) === current) {
-      pendingRequests.delete(userId)
-    }
-  }
+async function runWithQuotaAndSave<T, R>(
+  userId: number,
+  action: AiAction,
+  operation: () => Promise<T>,
+  save: (tx: Prisma.TransactionClient, data: T) => Promise<R>,
+): Promise<{
+  result: R
+  quota: AiQuota
+}> {
+  return withUserLock(userId, async () => {
+    await ensureQuota(userId)
+
+    // Gọi AI trước khi mở transaction.
+    const data = await operation()
+
+    return prisma.$transaction(async (tx) => {
+      await ensureQuota(userId, tx)
+
+      const result = await save(tx, data)
+
+      await recordUsage(userId, action, tx)
+
+      const quota = await getQuota(userId, tx)
+
+      return {
+        result,
+        quota,
+      }
+    })
+  })
 }
 
 export const aiQuotaService = {
   getQuota,
   runWithQuota,
+  runWithQuotaAndSave,
 }
