@@ -1044,6 +1044,8 @@ Server:
 
 1. Lấy tối đa `wrongQuestionCount` câu sai nhiều nhất của môn (cách tính như `/api/stats/wrong-questions`).
 2. Nếu `newQuestionCount > 0`: gửi các câu đó cho AI để sinh thêm câu **mới** cùng chủ đề; lưu vào ngân hàng câu hỏi với `source: "ai"`.
+   - Server kiểm tra từng câu AI trả về. Câu sai định dạng, trùng một câu sai ở bước 1, trùng câu mới khác hoặc có hai lựa chọn trùng nội dung thì chỉ bỏ câu đó. AI trả thừa thì lấy `newQuestionCount` câu đầu.
+   - Vì vậy số câu mới **có thể ít hơn** `newQuestionCount`. Chỉ khi không còn câu mới hợp lệ nào thì mới trả `502`.
 3. Tạo đề `type: "review"` gồm câu sai trước, câu mới sau.
 
 Các bước lưu trong **cùng một giao dịch**.
@@ -1061,7 +1063,7 @@ Các bước lưu trong **cùng một giao dịch**.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `409 NO_WRONG_QUESTIONS`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
-AI lỗi thì **không** tạo đề, để người dùng thử lại hoặc đặt `newQuestionCount: 0`.
+AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** tạo đề và **không** tính lượt AI, để người dùng thử lại hoặc đặt `newQuestionCount: 0`.
 
 ---
 
