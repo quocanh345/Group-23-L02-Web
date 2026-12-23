@@ -121,7 +121,7 @@ Chờ quá 30 giây hoặc báo lỗi → làm theo mục 3.
 
 Trước buổi demo:
 
-- Kiểm tra máy demo có Internet và `backend/.env` có API key AI.
+- Kiểm tra máy demo có Internet và `backend/.env` có đủ key lẫn tên model AI ([README mục 2, bước 5](../README.md#bước-5-cấu-hình-ai)); chạy thử lệnh `generate-questions` ở đó.
 - Chạy `demo:seed` để lượt AI trong ngày của tài khoản demo về 0. Còn bao nhiêu lượt thì xem bằng `GET /api/ai/quota`.
 - Tạo sẵn một đề AI (bước 4) và một đề ôn từ câu sai (bước 7), đặt tên có chữ "dự phòng".
 - Quay lại màn hình cả vòng chính trong buổi tập thử, lưu video trên máy demo.
