@@ -20,6 +20,7 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
+import AiReviewSetPage from '../pages/AiReviewSetPage'
 
 export default function AppRouter() {
   return (
@@ -64,10 +65,7 @@ export default function AppRouter() {
             element={<PlaceholderPage title="Tạo đề thủ công" />}
           />
 
-          <Route
-            path="/exams/ai"
-            element={<PlaceholderPage title="Tạo đề tự động" />}
-          />
+          <Route path="/exams/ai" element={<AiReviewSetPage />} />
 
           <Route path="/exams/start" element={<StartAttemptPage />} />
 
