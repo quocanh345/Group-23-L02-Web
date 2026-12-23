@@ -1,7 +1,6 @@
 import { Prisma, type User } from '../../generated/prisma/client.js'
 import prisma from '../../lib/prisma.js'
 import { EmailTakenError, UserNotFoundError } from './user.errors.js'
-import { error } from 'node:console'
 
 const safeUserSelect = {
   id: true,
@@ -161,7 +160,7 @@ export class UserRepository {
       ) {
         throw new UserNotFoundError()
       }
+      throw error
     }
-    throw error
   }
 }
