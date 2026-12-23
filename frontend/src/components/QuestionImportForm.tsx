@@ -68,11 +68,27 @@ export default function QuestionImportForm({
       current.map((question, i) => (i === index ? updated : question)),
     )
 
+    // Cảnh báo cũ của câu đã được người dùng chỉnh sửa
+    setWarnings((current) =>
+      current.filter((warning) => warning.index !== index),
+    )
+
     setEditingIndex(null)
   }
 
   function handleDeleteDraft(index: number) {
     setDrafts((current) => current.filter((_, i) => i !== index))
+
+    // Cập nhật lại vị trí cảnh báo của các câu còn lại
+    setWarnings((current) =>
+      current
+        .filter((warning) => warning.index !== index)
+        .map((warning) => ({
+          ...warning,
+          index: warning.index > index ? warning.index - 1 : warning.index,
+        })),
+    )
+
     setEditingIndex(null)
   }
 
