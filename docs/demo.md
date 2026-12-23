@@ -24,7 +24,7 @@ Cài máy demo theo [README mục 6](../README.md#6-chạy-bản-demo-trên-máy
 - [ ] Đăng nhập thử `demo@example.com` / `Demo@345`, mở trang Thống kê thấy 11 lượt đã nộp.
 - [ ] Tắt thông báo của máy, phóng to trình duyệt (`Ctrl` `+`) để người xem đọc được.
 
-**Tránh bấm** các mục menu Trang chủ, Tạo đề thủ công, Tạo đề tự động, Cài đặt: hiện vẫn là trang chờ. Tạo đề đi đường Danh sách môn → chọn môn → Danh sách đề kiểm tra. Mã môn thay đổi sau mỗi lần `demo:seed`, nên đừng lưu sẵn link có mã môn; đi bằng menu.
+Trang chủ, Tạo đề tự động và Cài đặt chưa xong nên đang ẩn khỏi menu (#162); Trạng thái hệ thống chỉ hiện với admin. Tạo đề đi đường Danh sách môn → chọn môn → Danh sách đề kiểm tra. Mã môn thay đổi sau mỗi lần `demo:seed`, nên đừng lưu sẵn link có mã môn; đi bằng menu.
 
 ## 2. Các bước
 
