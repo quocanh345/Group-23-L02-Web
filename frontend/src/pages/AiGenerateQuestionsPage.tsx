@@ -274,11 +274,15 @@ export default function AiGenerateQuestionsPage() {
               id="ai-document-prompt"
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Ví dụ: Tập trung vào sự khác nhau giữa TCP và UDP."
+              placeholder="Tính năng này sẽ được hỗ trợ trong phiên bản tiếp theo..."
               rows={3}
               maxLength={1000}
               disabled={generating || saving}
             />
+
+            <p className="ai-review-note">
+              Tính năng nhập yêu cầu riêng cho AI đang được phát triển.
+            </p>
 
             <span className="ai-generate-counter">
               {prompt.length} / 1.000 ký tự
