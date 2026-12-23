@@ -20,7 +20,7 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
-import AiReviewSetPage from '../pages/AiReviewSetPage'
+import AiExamPage from '../pages/AiExamPage'
 import ManualExamPage from '../pages/ManualExamPage'
 
 export default function AppRouter() {
@@ -63,7 +63,7 @@ export default function AppRouter() {
 
           <Route path="/exams/manual" element={<ManualExamPage />} />
 
-          <Route path="/exams/ai" element={<AiReviewSetPage />} />
+          <Route path="/exams/ai" element={<AiExamPage />} />
 
           <Route path="/exams/start" element={<StartAttemptPage />} />
 
