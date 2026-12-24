@@ -62,9 +62,7 @@ export default function AiGenerateQuestionsPage() {
   const [count, setCount] = useState(5)
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [topic, setTopic] = useState('')
-  const [prompt, setPrompt] = useState('')
   const [drafts, setDrafts] = useState<AiGeneratedQuestion[]>([])
-  const [generatedFrom, setGeneratedFrom] = useState<string | null>(null)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
 
   const [quota, setQuota] = useState<AiQuota | null>(null)
@@ -105,12 +103,9 @@ export default function AiGenerateQuestionsPage() {
     }
   }, [])
 
-  const sourceChanged = generatedFrom !== null && text !== generatedFrom
-
   const canSave =
     !generating &&
     !saving &&
-    !sourceChanged &&
     editingIndex === null &&
     subjects.some((subject) => subject.id === subjectId) &&
     drafts.length > 0 &&
@@ -157,7 +152,6 @@ export default function AiGenerateQuestionsPage() {
 
       setDrafts(response.data.questions)
       setQuota(response.data.quota)
-      setGeneratedFrom(sourceText)
       setEditingIndex(null)
     } catch (err) {
       setError(getAiError(err))
@@ -229,6 +223,13 @@ export default function AiGenerateQuestionsPage() {
           Ngân hàng câu hỏi.
         </p>
 
+        {quota && (
+          <p className="ai-review-note" role="status">
+            Lượt AI còn lại hôm nay: <strong>{quota.remaining}</strong> /{' '}
+            {quota.limit}
+          </p>
+        )}
+
         <form onSubmit={(event) => void handleGenerate(event)}>
           <div className="ai-review-field">
             <label htmlFor="ai-document-subject">Môn học *</label>
@@ -262,30 +263,6 @@ export default function AiGenerateQuestionsPage() {
             />
             <span className="ai-generate-counter">
               {text.length.toLocaleString('vi-VN')} / 20.000 ký tự
-            </span>
-          </div>
-
-          <div className="ai-review-field">
-            <label htmlFor="ai-document-prompt">
-              Yêu cầu dành cho AI (tùy chọn)
-            </label>
-
-            <textarea
-              id="ai-document-prompt"
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Tính năng này sẽ được hỗ trợ trong phiên bản tiếp theo..."
-              rows={3}
-              maxLength={1000}
-              disabled={generating || saving}
-            />
-
-            <p className="ai-review-note">
-              Tính năng nhập yêu cầu riêng cho AI đang được phát triển.
-            </p>
-
-            <span className="ai-generate-counter">
-              {prompt.length} / 1.000 ký tự
             </span>
           </div>
 
@@ -374,13 +351,6 @@ export default function AiGenerateQuestionsPage() {
         <div className="ai-review-card ai-generate-preview">
           <h2>Câu hỏi đã tạo ({drafts.length})</h2>
           <p>Xem và chỉnh sửa các câu hỏi trước khi lưu.</p>
-
-          {sourceChanged && (
-            <p className="status-error" role="alert">
-              Nội dung tài liệu đã thay đổi. Vui lòng phân tích lại trước khi
-              lưu.
-            </p>
-          )}
 
           {drafts.map((question, index) => (
             <article key={index} className="question-import-item">
