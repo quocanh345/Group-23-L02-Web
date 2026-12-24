@@ -105,6 +105,51 @@ export class StatRepository {
     return { rows, total: totalRows[0]?.total ?? 0 }
   }
 
+  async getToday(userId: number, startOfDay: Date, endOfDay: Date) {
+    const dayRange = {
+      gte: startOfDay,
+      lt: endOfDay,
+    }
+
+    const submittedToday = {
+      userId,
+      submittedAt: dayRange,
+    }
+
+    const [questionSetCount, answeredCount, attemptCount] =
+      await prisma.$transaction(
+        [
+          prisma.questionSet.count({
+            where: {
+              subject: {
+                ownerId: userId,
+              },
+              createdAt: dayRange,
+            },
+          }),
+
+          prisma.attemptAnswer.count({
+            where: {
+              attempt: submittedToday,
+            },
+          }),
+
+          prisma.attempt.count({
+            where: submittedToday,
+          }),
+        ],
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        },
+      )
+
+    return {
+      questionSetCount,
+      answeredCount,
+      attemptCount,
+    }
+  }
+
   // Chỉ tính các lượt ĐÃ NỘP của người dùng. Lọc theo môn qua đề của lượt
   // (một đề chỉ chứa câu cùng môn), lọc theo chế độ qua attempts.mode
   async getOverview(userId: number, query: OverviewStatQuery) {

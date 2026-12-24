@@ -1,6 +1,9 @@
 import * as z from 'zod'
 import { normalizeText } from '../../lib/normalize-text.js'
-import { createQuestionSchema } from '../questions/question.schema.js'
+import {
+  createQuestionSchema,
+  type CreateQuestion,
+} from '../questions/question.schema.js'
 
 export const generateQuestionsSchema = z.object({
   text: z.string().trim().min(100).max(20000),
@@ -96,6 +99,8 @@ export const createReviewSetSchema = z.object({
 
 export type CreateReviewSetInput = z.infer<typeof createReviewSetSchema>
 
+// Kiểm tra từng câu AI trả về: câu lỗi, trùng câu gốc, trùng câu trước
+// hoặc có lựa chọn trùng thì bỏ riêng câu đó. Lấy tối đa `count` câu.
 export function createReviewQuestionsResponseSchema(
   count: number,
   originalContents: string[],
@@ -107,34 +112,46 @@ export function createReviewQuestionsResponseSchema(
 
   return z
     .object({
-      questions: z.array(createQuestionSchema).length(count),
+      questions: z.array(z.unknown()),
     })
-    .refine(
-      ({ questions }) => {
-        const seen = new Set(originals)
+    .transform(({ questions }) => {
+      const seen = new Set(originals)
+      const validQuestions: CreateQuestion[] = []
 
-        for (const question of questions) {
-          const content = normalize(question.content)
+      for (const question of questions) {
+        const parsed = createQuestionSchema.safeParse(question)
 
-          if (seen.has(content)) {
-            return false
-          }
-
-          seen.add(content)
-
-          const options = question.options.map((option) =>
-            normalize(option.content),
-          )
-
-          if (new Set(options).size !== options.length) {
-            return false
-          }
+        if (!parsed.success) {
+          continue
         }
 
-        return true
-      },
-      {
-        message: 'Câu hỏi hoặc lựa chọn bị trùng lặp',
-      },
-    )
+        const content = normalize(parsed.data.content)
+
+        if (seen.has(content)) {
+          continue
+        }
+
+        const options = parsed.data.options.map((option) =>
+          normalize(option.content),
+        )
+
+        if (new Set(options).size !== options.length) {
+          continue
+        }
+
+        seen.add(content)
+        validQuestions.push(parsed.data)
+
+        if (validQuestions.length >= count) {
+          break
+        }
+      }
+
+      return {
+        questions: validQuestions,
+      }
+    })
+    .refine((data) => data.questions.length > 0, {
+      message: 'AI không sinh được câu hỏi ôn tập hợp lệ',
+    })
 }

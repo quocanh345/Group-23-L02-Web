@@ -284,6 +284,8 @@ type LineInfo = {
   isExplanation: boolean
   /** Nhãn lựa chọn đầu tiên nếu dòng bắt đầu bằng một lựa chọn. */
   startLabel: string | null
+  /** Nhãn đầu dòng viết thường, ví dụ "a." hoặc "b)". */
+  startsWithLowerCase: boolean
   options: LineOption[]
 }
 
@@ -312,6 +314,7 @@ const buildLineInfos = (lines: string[]): LineInfo[] =>
   lines.flatMap((rawLine, index) =>
     splitInlineAnswer(rawLine.trim()).map((text) => {
       const firstMarker = text.matchAll(optionPattern).next().value
+      const startMarker = firstMarker?.index === 0 ? firstMarker : null
 
       return {
         sourceLine: index + 1,
@@ -320,7 +323,10 @@ const buildLineInfos = (lines: string[]): LineInfo[] =>
         answerReading: parseAnswerLine(text),
         isAnswerKey: answerKeyPattern.test(text),
         isExplanation: explanationPattern.test(text),
-        startLabel: firstMarker?.index === 0 ? getLabel(firstMarker) : null,
+        startLabel: startMarker ? getLabel(startMarker) : null,
+        startsWithLowerCase: startMarker
+          ? isLowerCaseLabel(startMarker)
+          : false,
         options: parseOptionsFromLine(text),
       }
     }),
@@ -413,6 +419,26 @@ const hasOptionsBelow = (infos: LineInfo[], index: number) => {
 
       if (option.label !== firstLabel) return true
     }
+  }
+
+  return false
+}
+
+// Đề có ý nhỏ a., b. trong nội dung rồi mới đến lựa chọn A., B.:
+// tìm dòng bắt đầu bằng lựa chọn viết hoa trước câu hỏi tiếp theo.
+const hasUpperCaseOptionsBelow = (infos: LineInfo[], index: number) => {
+  for (let i = index + 1; i < infos.length; i++) {
+    const info = infos[i]
+
+    if (
+      info.question ||
+      info.isAnswerKey ||
+      info.answerReading ||
+      info.isExplanation
+    )
+      return false
+
+    if (info.startLabel && !info.startsWithLowerCase) return true
   }
 
   return false
@@ -701,6 +727,17 @@ export const parseQuestionsFromText = (text: string) => {
       )
 
       target = 'explanation'
+      continue
+    }
+
+    // Nhãn chữ thường chỉ là lựa chọn khi câu không có lựa chọn viết hoa.
+    // Ngược lại, "a. ...", "b) ..." là ý nhỏ thuộc nội dung câu hỏi.
+    if (
+      target === 'question' &&
+      info.startsWithLowerCase &&
+      hasUpperCaseOptionsBelow(infos, index)
+    ) {
+      currentQuestion.content = appendContent(currentQuestion.content, line)
       continue
     }
 

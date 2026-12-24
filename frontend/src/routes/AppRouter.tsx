@@ -83,9 +83,9 @@ export default function AppRouter() {
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminUsersPage />} />
-          </Route>
 
-          <Route path="/system-status" element={<SystemStatusPage />} />
+            <Route path="/system-status" element={<SystemStatusPage />} />
+          </Route>
         </Route>
       </Route>
 
