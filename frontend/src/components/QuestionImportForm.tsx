@@ -16,6 +16,7 @@ export default function QuestionImportForm({
   onCancel,
 }: QuestionImportFormProps) {
   const [text, setText] = useState('')
+  const [parsedText, setParsedText] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<QuestionInput[]>([])
   const [warnings, setWarnings] = useState<ParseQuestionWarning[]>([])
   const [parsing, setParsing] = useState(false)
@@ -36,16 +37,23 @@ export default function QuestionImportForm({
       return
     }
 
+    const textToParse = text
+
     setParsing(true)
     setError('')
     setFoundNothing(false)
+    setDrafts([])
+    setWarnings([])
 
     try {
-      const response = await questionsApi.parse(text)
+      const response = await questionsApi.parse(textToParse)
+      const parsedQuestions = response.data.questions
+      const parseWarnings = response.data.warnings
 
-      setDrafts(response.data.questions)
-      setWarnings(response.data.warnings)
-      setFoundNothing(response.data.questions.length === 0)
+      setDrafts(parsedQuestions)
+      setWarnings(parseWarnings)
+      setFoundNothing(parsedQuestions.length === 0)
+      setParsedText(textToParse)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
@@ -84,7 +92,11 @@ export default function QuestionImportForm({
     setEditingIndex(null)
   }
 
+  const hasParseIssue = foundNothing
+  const sourceChanged = parsedText !== null && text !== parsedText
   const canSave =
+    !hasParseIssue &&
+    !sourceChanged &&
     drafts.length >= 1 &&
     drafts.length <= 100 &&
     drafts.every((question) => {
@@ -155,7 +167,7 @@ D. Mã hóa
         value={text}
         onChange={(event) => {
           setText(event.target.value)
-          setFoundNothing(false)
+          setError('')
         }}
         placeholder="Dán các câu hỏi của bạn vào đây..."
         rows={10}
@@ -163,6 +175,13 @@ D. Mã hóa
       />
 
       <p>{text.length.toLocaleString('vi-VN')} / 50.000 ký tự</p>
+
+      {sourceChanged && (
+        <p role="status">
+          Văn bản đã thay đổi. Hãy bấm "Phân tích văn bản" để cập nhật bản xem
+          trước.
+        </p>
+      )}
 
       {error && (
         <p className="status-error" role="alert">
@@ -184,39 +203,34 @@ D. Mã hóa
         </button>
       </div>
 
-      {foundNothing && (
+      {(foundNothing || warnings.length > 0) && (
         <div className="question-import-warnings" role="alert">
-          <h3>Không tìm thấy câu hỏi nào</h3>
+          <h3>
+            {foundNothing
+              ? 'Chưa nhận dạng được câu hỏi'
+              : `Có ${warnings.length} cảnh báo khi phân tích`}
+          </h3>
 
-          <p>Kiểm tra lại văn bản theo đúng định dạng:</p>
+          {foundNothing && warnings.length === 0 && (
+            <p>
+              Không tìm thấy câu hỏi hợp lệ. Vui lòng kiểm tra định dạng văn bản
+              và thử phân tích lại.
+            </p>
+          )}
 
-          <ul>
-            <li>
-              Mỗi câu bắt đầu bằng <code>Câu 1:</code> hoặc <code>1.</code> ở
-              đầu dòng.
-            </li>
-            <li>
-              Mỗi lựa chọn nằm trên một dòng, bắt đầu bằng <code>A.</code> đến{' '}
-              <code>F.</code> (hoặc <code>A)</code> đến <code>F)</code>).
-            </li>
-            <li>
-              Đáp án đúng ghi ở dòng <code>Đáp án: B</code>.
-            </li>
-          </ul>
-        </div>
-      )}
+          {warnings.length > 0 && (
+            <>
+              <p>Vui lòng kiểm tra những câu hỏi sau:</p>
 
-      {warnings.length > 0 && (
-        <div className="question-import-warnings">
-          <h3>Cảnh báo ({warnings.length})</h3>
-
-          <ul>
-            {warnings.map((warning, index) => (
-              <li key={index}>
-                Câu {warning.index + 1}: {warning.message}
-              </li>
-            ))}
-          </ul>
+              <ul>
+                {warnings.map((warning, index) => (
+                  <li key={`${warning.index}-${index}`}>
+                    <strong>Câu {warning.index + 1}:</strong> {warning.message}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
@@ -281,6 +295,7 @@ D. Mã hóa
               </article>
             )
           })}
+
           {saveError && (
             <p className="status-error" role="alert">
               {saveError}
@@ -291,12 +306,22 @@ D. Mã hóa
               API chỉ hỗ trợ lưu tối đa 100 câu hỏi mỗi lần.
             </p>
           )}
-          {!canSave && drafts.length <= 100 && (
+
+          {sourceChanged ? (
             <p className="status-error" role="alert">
-              Vui lòng kiểm tra nội dung và chọn chính xác một đáp án đúng cho
-              mỗi câu trước khi lưu.
+              Văn bản gốc đã thay đổi. Vui lòng phân tích lại trước khi lưu để
+              đảm bảo dữ liệu được cập nhật.
             </p>
+          ) : (
+            !canSave &&
+            drafts.length <= 100 && (
+              <p className="status-error" role="alert">
+                Vui lòng kiểm tra nội dung câu hỏi và đảm bảo mỗi câu có chính
+                xác một đáp án đúng trước khi lưu.
+              </p>
+            )
           )}
+
           <div className="question-import-save-actions">
             <button
               type="button"

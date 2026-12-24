@@ -1,5 +1,6 @@
 import prisma from '../../lib/prisma.js'
 import type { Prisma } from '../../generated/prisma/client.js'
+import type { CreateQuestion } from '../questions/question.schema.js'
 import type {
   CreateQuestionSet,
   UpdateQuestionSet,
@@ -107,6 +108,62 @@ export class QuestionSetRepository {
           })),
         },
       },
+      include: detailInclude,
+    })
+  }
+
+  async createReviewSet(
+    tx: Prisma.TransactionClient,
+    subjectId: number,
+    title: string,
+    wrongQuestionIds: number[],
+    newQuestions: CreateQuestion[],
+  ) {
+    const newQuestionIds: number[] = []
+
+    for (const question of newQuestions) {
+      const created = await tx.question.create({
+        data: {
+          subjectId,
+          content: question.content,
+          explanation: question.explanation ?? null,
+          topic: question.topic ?? null,
+          difficulty: question.difficulty ?? 'medium',
+          source: 'ai',
+
+          answerOptions: {
+            create: question.options.map((option, index) => ({
+              content: option.content,
+              isCorrect: option.isCorrect,
+              position: index + 1,
+            })),
+          },
+        },
+
+        select: {
+          id: true,
+        },
+      })
+
+      newQuestionIds.push(created.id)
+    }
+
+    const questionIds = [...wrongQuestionIds, ...newQuestionIds]
+
+    return tx.questionSet.create({
+      data: {
+        subjectId,
+        title,
+        type: 'review',
+
+        setQuestions: {
+          create: questionIds.map((questionId, index) => ({
+            questionId,
+            position: index + 1,
+          })),
+        },
+      },
+
       include: detailInclude,
     })
   }
