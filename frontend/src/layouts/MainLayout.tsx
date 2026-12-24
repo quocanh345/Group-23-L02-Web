@@ -24,19 +24,18 @@ export default function MainLayout() {
           </button>
         </div>
 
-        {/* Bấm một mục thì đóng menu (trên điện thoại) */}
+        {/* Bấm một mục thì đóng menu (trên điện thoại).
+            Đang ẩn vì vẫn là trang giữ chỗ: Trang chủ (/dashboard),
+            Tạo đề tự động (/exams/ai, #55), Cài đặt (/settings, trên header).
+            PR làm xong trang nào thì thêm lại link của trang đó. */}
         <nav
           id="main-nav"
           className={menuOpen ? 'open' : undefined}
           onClick={() => setMenuOpen(false)}
         >
-          <NavLink to="/dashboard">Trang chủ</NavLink>
-
           <NavLink to="/subjects">Danh sách môn</NavLink>
 
           <NavLink to="/exams/manual">Tạo đề thủ công</NavLink>
-
-          <NavLink to="/exams/ai">Tạo đề tự động</NavLink>
 
           <NavLink to="/exams/start">Chế độ làm bài</NavLink>
 
@@ -45,9 +44,11 @@ export default function MainLayout() {
           <NavLink to="/stats">Thống kê</NavLink>
 
           {user?.role === 'admin' && (
-            <NavLink to="/admin">Quản trị hệ thống</NavLink>
+            <>
+              <NavLink to="/admin">Quản trị hệ thống</NavLink>
+              <NavLink to="/system-status">Trạng thái hệ thống</NavLink>
+            </>
           )}
-          <NavLink to="/system-status">Trạng thái hệ thống</NavLink>
         </nav>
       </aside>
 
@@ -57,8 +58,6 @@ export default function MainLayout() {
 
           <div className="header-user">
             <span>{user?.fullName}</span>
-
-            <NavLink to="/settings">Cài đặt</NavLink>
 
             <button type="button" onClick={logout} disabled={loading}>
               {loading ? 'Đang đăng xuất...' : 'Đăng xuất'}

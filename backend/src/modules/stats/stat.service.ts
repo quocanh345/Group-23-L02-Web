@@ -1,5 +1,6 @@
 import { subjectService } from '../subjects/subject.service.js'
 import { StatRepository } from './stat.repository.js'
+import { getVietnamDayRange } from '../ai/ai-quota.utils.js'
 import type { TopicStatRow, WrongQuestionRow } from './stat.repository.js'
 import type { OverviewStatQuery, WrongStatQuery } from './stat.schema.js'
 
@@ -54,6 +55,12 @@ class StatService {
     )
 
     return { rows: rows.map((row) => this.toWrongQuestion(row)), total }
+  }
+
+  async getToday(userId: number) {
+    const { startOfDay, endOfDay } = getVietnamDayRange()
+
+    return this.statRepository.getToday(userId, startOfDay, endOfDay)
   }
 
   async getOverview(userId: number, query: OverviewStatQuery) {
