@@ -116,6 +116,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                             |
 | **Thống kê**  |                                           |                      |                                                     |
 | GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                      |
+| GET | `/api/stats/today` | Đăng nhập | Số đề tạo, số câu đã làm và lượt nộp hôm nay |
 | GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                               |
 | **AI**        |                                           |                      |                                                     |
 | GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
@@ -819,7 +820,40 @@ Cả ba bước trong **cùng một giao dịch**. Vẫn cho nộp khi đã quá
 
 ## 8. Thống kê
 
-Chỉ tính các lượt **đã nộp** của người đang đăng nhập.
+Chỉ thống kê dữ liệu của người đang đăng nhập. Đối với kết quả làm bài,
+chỉ tính các lượt **đã nộp**.
+
+### Số liệu hôm nay
+
+`GET /api/stats/today` · Quyền: **Đăng nhập**
+
+Không có query hoặc body.
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "questionSetCount": 3,
+    "answeredCount": 45,
+    "attemptCount": 2
+  }
+}
+```
+
+- `questionSetCount`: số đề thuộc môn học của người dùng được tạo trong ngày.
+- `answeredCount`: tổng số câu trong các lượt nộp trong ngày, bao gồm cả câu bỏ trống, giống `/api/stats/overview`.
+- `attemptCount`: số lượt làm bài đã nộp trong ngày, gồm cả luyện tập và thi thử.
+- Ngày được tính theo giờ Việt Nam (UTC+7), từ 00:00 hôm nay đến trước 00:00 ngày tiếp theo.
+- Lượt bắt đầu từ hôm trước nhưng nộp hôm nay vẫn được tính cho hôm nay.
+- Lượt chưa nộp không được tính.
+- Chưa có hoạt động thì cả ba số đếm đều bằng 0.
+
+**Lỗi:** `401 UNAUTHENTICATED`
+
+---
+
+### Tổng quan
 
 ### Tổng quan
 
