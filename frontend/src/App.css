@@ -3413,6 +3413,461 @@
   }
 }
 
+/* Dashboard - EduQuiz Home */
+
+.dashboard-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  color: #20243a;
+}
+
+.dashboard-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.dashboard-hero h1 {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.dashboard-hero p {
+  margin: 0 0 8px;
+  color: #656b85;
+}
+
+.dashboard-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: right;
+  position: static;
+  min-width: 230px;
+}
+
+.dashboard-clock span {
+  color: #656b85;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dashboard-clock strong {
+  color: #20243a;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dashboard-stat {
+  background: white;
+  border: 1px solid #e8e8f3;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dashboard-stat span {
+  color: #656b85;
+  font-size: 14px;
+}
+
+.dashboard-stat strong {
+  color: #7046e8;
+  font-size: 30px;
+}
+
+.dashboard-schedule {
+  background: white;
+  border: 1px solid #e8e8f3;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.dashboard-section-heading h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.dashboard-section-heading p {
+  margin: 0;
+  color: #656b85;
+}
+
+.dashboard-week-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-week-controls button {
+  border: 1px solid #e8e8f3;
+  border-radius: 9px;
+  background: white;
+  padding: 9px 13px;
+  color: #7046e8;
+  cursor: pointer;
+}
+
+.dashboard-week-controls span {
+  font-size: 13px;
+  color: #656b85;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dashboard-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 85px;
+  padding: 12px 4px;
+  background: #f8f8fc;
+  border: 1px solid #e8e8f3;
+  border-radius: 12px;
+  cursor: pointer;
+  color: #20243a;
+}
+
+.dashboard-day strong {
+  font-size: 15px;
+}
+
+.dashboard-day > span {
+  color: #9295a8;
+  font-size: 12px;
+}
+
+.dashboard-day.selected {
+  background: #eee7ff;
+  border-color: #7046e8;
+  color: #6d28d9;
+}
+
+.dashboard-today-dot {
+  position: absolute;
+  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7046e8;
+}
+
+.dashboard-tasks {
+  margin-top: 26px;
+  border-top: 1px solid #e8e8f3;
+  padding-top: 24px;
+}
+
+.dashboard-tasks-heading h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dashboard-tasks-heading p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+.dashboard-empty {
+  margin-top: 24px;
+  padding: 40px 16px;
+  text-align: center;
+  border: 1px dashed #ddd6fe;
+  border-radius: 14px;
+  background: #faf9ff;
+}
+
+.dashboard-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ede7ff;
+  color: #7046e8;
+  font-size: 24px;
+}
+
+.dashboard-empty h4 {
+  margin: 16px 0 8px;
+}
+
+.dashboard-empty p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-schedule {
+    padding: 16px;
+  }
+
+  .dashboard-week {
+    gap: 5px;
+  }
+
+  .dashboard-day {
+    min-height: 72px;
+    padding: 8px 2px;
+  }
+
+  .dashboard-day strong {
+    font-size: 13px;
+  }
+
+  .dashboard-day > span {
+    font-size: 11px;
+  }
+
+  .dashboard-section-heading {
+    align-items: flex-start;
+  }
+
+  .dashboard-week-controls {
+    flex-wrap: wrap;
+  }
+}
+
+/* Dashboard Todo */
+
+.dashboard-todo {
+  margin-top: 22px;
+}
+
+.dashboard-todo-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 4px;
+  border-bottom: 1px solid #eeeef5;
+}
+
+.dashboard-todo-check {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 8px;
+  padding: 0;
+  border: 1.5px solid #20243a;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+
+.dashboard-todo-check.completed {
+  background: #b9a4f5;
+  border-color: #b9a4f5;
+}
+
+.dashboard-todo-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-todo-text-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: text;
+  color: inherit;
+}
+
+.dashboard-todo-title {
+  font-size: 20px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-todo-title.completed {
+  color: #b2a5cc;
+  text-decoration: line-through;
+}
+
+.dashboard-todo-time {
+  color: #9295a8;
+  font-size: 13px;
+}
+
+.dashboard-todo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dashboard-todo-editor > input,
+.dashboard-todo-add-form > input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #ddd6fe;
+  border-radius: 9px;
+  padding: 11px 12px;
+  font: inherit;
+}
+
+.dashboard-todo-editor-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-todo-editor-bottom span {
+  color: #9295a8;
+}
+
+.dashboard-todo-editor-bottom .dashboard-todo-time-input {
+  width: 130px;
+  box-sizing: border-box;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  padding: 9px;
+  text-align: center;
+  font: inherit;
+  font-size: 13px;
+}
+
+.dashboard-todo-editor-bottom button {
+  padding: 9px 13px;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  background: white;
+  color: #7046e8;
+  cursor: pointer;
+}
+
+.dashboard-todo-editor-bottom button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dashboard-todo-delete {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #ef4444;
+  border-radius: 50%;
+  background: #fff1f2;
+  color: #dc2626;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dashboard-todo-add-button {
+  margin-top: 20px;
+  padding: 12px 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: 10px;
+  background: #f5f1ff;
+  color: #7046e8;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-todo-add-button:hover {
+  background: #ede7ff;
+}
+
+.dashboard-todo-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #e8e8f3;
+  border-radius: 12px;
+  background: #faf9ff;
+}
+
+.dashboard-todo-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+/* Dashboard - Greeting Icons */
+
+.dashboard-greeting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-greeting-icon {
+  flex-shrink: 0;
+}
+
+.dashboard-greeting-icon.morning {
+  color: #f59e0b;
+}
+
+.dashboard-greeting-icon.noon {
+  color: #eab308;
+}
+
+.dashboard-greeting-icon.afternoon {
+  color: #f59e0b;
+}
+
+.dashboard-greeting-icon.night {
+  color: #7c3aed;
+}
+
 /* Khoảng cách giữa hai nút trong trang chi tiết môn học */
 .subject-detail-actions {
   display: flex;
@@ -3530,4 +3985,59 @@
 .stats-review-button:hover {
   background: #5b35c9;
   color: #fff;
+}
+
+/* Dashboard Todo - header */
+
+.dashboard-todo {
+  margin-top: 0;
+}
+
+.dashboard-todo-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.dashboard-todo-heading h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dashboard-todo-heading p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+.dashboard-todo-heading .dashboard-todo-add-button {
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .dashboard-todo-heading {
+    align-items: flex-start;
+  }
+}
+
+.dashboard-stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+
+.dashboard-stat-header span {
+  color: #656b85;
+  font-size: 14px;
+}
+
+.dashboard-stat-header svg {
+  flex-shrink: 0;
+  color: #8b5cf6;
 }
