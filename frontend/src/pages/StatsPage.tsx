@@ -504,6 +504,19 @@ export default function StatsPage() {
                     Trang sau
                   </button>
                 </div>
+
+                <div className="stats-review-actions">
+                  <Link
+                    to={
+                      subjectId
+                        ? `/exams/ai?mode=review&subjectId=${subjectId}`
+                        : '/exams/ai?mode=review'
+                    }
+                    className="stats-review-button"
+                  >
+                    Ôn tập lại
+                  </Link>
+                </div>
               </>
             )}
           </section>

@@ -20,8 +20,9 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
-import DashboardPage from '../pages/DashboardPage'
+import AiReviewSetPage from '../pages/AiReviewSetPage'
 import ManualExamPage from '../pages/ManualExamPage'
+import HomePage from '../pages/HomePage'
 
 export default function AppRouter() {
   return (
@@ -37,7 +38,7 @@ export default function AppRouter() {
       {/* Trang yêu cầu đăng nhập */}
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<HomePage />} />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 
@@ -60,10 +61,7 @@ export default function AppRouter() {
 
           <Route path="/exams/manual" element={<ManualExamPage />} />
 
-          <Route
-            path="/exams/ai"
-            element={<PlaceholderPage title="Tạo đề tự động" />}
-          />
+          <Route path="/exams/ai" element={<AiReviewSetPage />} />
 
           <Route path="/exams/start" element={<StartAttemptPage />} />
 

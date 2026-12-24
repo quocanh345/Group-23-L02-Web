@@ -109,6 +109,12 @@ export interface TopicStat {
   correctRate: number
 }
 
+export interface StatsToday {
+  questionSetCount: number
+  answeredCount: number
+  attemptCount: number
+}
+
 export interface StatsOverview {
   attemptCount: number
   averageScore: number | null

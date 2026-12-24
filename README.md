@@ -126,11 +126,65 @@ npm run dev
 ```
 
 Cấu hình database mặc định trong `.env.example` đã khớp
-với `docker-compose.yml`. Chỉ cần điền `AI_API_KEY` khi
-làm phần AI. **Không bao giờ commit file `.env`.**
+với `docker-compose.yml`. Phần AI cần cấu hình thêm ở bước 5.
+**Không bao giờ commit file `.env`.**
 
 Nếu thấy cảnh báo `npm warn install-scripts` khi cài
 thư viện thì có thể bỏ qua, dự án vẫn chạy bình thường.
+
+### Bước 5: Cấu hình AI
+
+Chỉ cần khi làm hoặc demo các chức năng AI (sinh câu hỏi từ tài liệu, giải câu hỏi, tạo đề ôn từ câu sai). Điền vào `backend/.env`:
+
+| Biến             | Bắt buộc                   | Ý nghĩa                                                                                |
+| ---------------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| `AI_API_KEY`     | có                         | Key của **Gemini**, tạo ở [Google AI Studio](https://aistudio.google.com/apikey)       |
+| `GEMINI_MODEL`   | có                         | Tên model Gemini, nhóm dùng `gemini-3.8-flash`                                         |
+| `GROQ_API_KEY`   | không                      | Key của **Groq**, phương án dự phòng, tạo ở [GroqCloud](https://console.groq.com/keys) |
+| `GROQ_MODEL`     | có nếu điền `GROQ_API_KEY` | Tên model Groq, phải hỗ trợ JSON mode; nhóm dùng `openai/gpt-oss-120b`                 |
+| `AI_DAILY_LIMIT` | không                      | Số lượt AI mỗi người mỗi ngày, mặc định 20                                             |
+
+Lưu ý:
+
+- Mỗi nhà cung cấp cần **cả key lẫn tên model**. Thiếu một trong hai thì backend coi như không có nhà cung cấp đó; thiếu cả Gemini lẫn Groq thì mọi chức năng AI trả `502 AI_PROVIDER_ERROR`.
+- Backend gọi Gemini trước. Có cấu hình Groq thì khi Gemini báo lỗi, quá tải hoặc chậm quá 40 giây, backend chuyển sang Groq. Mỗi yêu cầu chờ tối đa 60 giây.
+- Dùng đúng model cả nhóm đã thống nhất (cũng ghi ở `ROADMAP.md` mục 4), để kết quả trên các máy giống nhau:
+
+  ```dotenv
+  GEMINI_MODEL=gemini-3.8-flash
+  GROQ_MODEL=openai/gpt-oss-120b
+  ```
+
+- Mỗi người tự tạo key cho máy mình. Không gửi key qua tin nhắn, không commit.
+
+Xem tên model mà key của mình dùng được (Git Bash; trên PowerShell gõ `curl.exe`):
+
+```bash
+curl -H "Authorization: Bearer <AI_API_KEY>" https://generativelanguage.googleapis.com/v1beta/openai/models
+curl -H "Authorization: Bearer <GROQ_API_KEY>" https://api.groq.com/openai/v1/models
+```
+
+Tên model là giá trị `id` trong kết quả. Nếu `id` có dạng `models/<tên>` thì chỉ điền phần `<tên>`.
+
+**Chạy thử** sau khi điền (khởi động lại backend để đọc `.env` mới). Lệnh cuối tốn 1 lượt AI:
+
+```bash
+curl -c cookie.txt -H "Content-Type: application/json" -d '{"email":"learner@example.com","password":"Learner@345"}' http://localhost:3000/api/auth/login
+curl -b cookie.txt http://localhost:3000/api/ai/quota
+curl -b cookie.txt -H "Content-Type: application/json" -d '{"count":3,"text":"<dán một đoạn tài liệu dài từ 100 ký tự>"}' http://localhost:3000/api/ai/generate-questions
+```
+
+Nhận về `questions` là chạy được. Nếu trả `502`, xem log backend:
+
+| Log                                                                        | Nguyên nhân                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `[AI] Gemini MISSING_CONFIG`                                               | Thiếu `AI_API_KEY` hoặc `GEMINI_MODEL`                            |
+| `[AI] generativelanguage.googleapis.com HTTP 400`, `401`, `403` hoặc `404` | Key sai, hoặc tên model sai hay key không dùng được model đó      |
+| `... HTTP 429`                                                             | Hết hạn mức miễn phí của nhà cung cấp, thử lại sau hoặc dùng Groq |
+| `[AI] Gemini TIMEOUT`                                                      | Gemini trả lời quá chậm                                           |
+| `[AI] Gemini INVALID_OUTPUT`                                               | Model trả về sai khuôn JSON; thử model khác                       |
+
+Xóa `cookie.txt` sau khi thử.
 
 ## 3. Địa chỉ khi chạy
 
@@ -305,7 +359,7 @@ Buổi demo chạy bản đã build thay cho `npm run dev`: không có hot reloa
 
 ### Lần đầu trên máy demo
 
-Làm đủ mục 2 (clone, cài thư viện, tạo `backend/.env` và `frontend/.env`, điền `JWT_SECRET`), điền thêm API key AI (`AI_API_KEY`, `GROQ_API_KEY`) vào `backend/.env`, rồi chạy:
+Làm đủ mục 2 (clone, cài thư viện, tạo `backend/.env` và `frontend/.env`, điền `JWT_SECRET`), cấu hình AI theo bước 5 của mục 2 và chạy thử lệnh `generate-questions` ở đó, rồi chạy:
 
 ```bash
 npm run db:up                               # cần mở Docker Desktop trước
