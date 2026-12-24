@@ -88,6 +88,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                           |
 | POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                           |
 | GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                |
+| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập      |
 | **Môn học**   |                                           |                      |                                                     |
 | GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                              |
 | POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                             |
@@ -326,9 +327,31 @@ Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông đi�
 
 `GET /api/auth/me` · Quyền: **Đăng nhập**
 
+
 **200 OK**: trả `User`.
 
 **Lỗi:** `401 UNAUTHENTICATED`
+
+---
+
+### Cập nhật tên hiển thị
+
+`PATCH /api/auth/me` · Quyền: **Đăng nhập**
+
+Chỉ cập nhật tên hiển thị của người đang đăng nhập.
+
+**Body**
+
+| Trường   | Kiểu   | Bắt buộc | Quy tắc                                      |
+| -------- | ------ | -------- | -------------------------------------------- |
+| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu  |
+
+Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi kèm.
+
+**200 OK**: trả `User` sau khi cập nhật, cùng dạng với `GET /api/auth/me`.
+
+**Lỗi:** `400 VALIDATION_ERROR` (`details[].field` là `fullName`),
+`401 UNAUTHENTICATED`
 
 ---
 

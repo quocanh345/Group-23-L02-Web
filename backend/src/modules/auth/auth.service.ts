@@ -4,6 +4,7 @@ import { UserRepository, type SafeUser } from '../users/user.repository.js'
 import {
   EmailTakenError,
   InvalidCredentialsError,
+  UserNotFoundError,
 } from '../users/user.errors.js'
 
 type RegisterData = {
@@ -75,6 +76,18 @@ export class AuthService {
     }
 
     return user
+  }
+
+  async updateFullName(userId: number, fullName: string): Promise<SafeUser> {
+    try {
+      return await this.userRepository.update(userId, { fullName })
+    } catch (error) {
+      if (error instanceof UserNotFoundError) {
+        throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+      }
+
+      throw error
+    }
   }
 }
 

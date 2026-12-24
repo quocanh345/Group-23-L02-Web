@@ -4,7 +4,7 @@ import { COOKIE_NAME, cookieOptions } from './auth.cookie.js'
 import { authService } from './auth.service.js'
 import { UnauthenticatedError } from '../../lib/errors.js'
 import { validate } from '../../lib/validate.js'
-import { registerSchema, loginSchema } from './auth.schema.js'
+import { registerSchema, loginSchema, updateMeSchema } from './auth.schema.js'
 
 //Register
 export const register = async (req: Request, res: Response) => {
@@ -57,6 +57,18 @@ export const getMe = async (req: Request, res: Response) => {
   }
 
   const user = await authService.getCurrentUser(req.user.userId)
+
+  return res.status(200).json({ data: user })
+}
+
+export const updateMe = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const data = validate(updateMeSchema, req.body)
+
+  const user = await authService.updateFullName(req.user.userId, data.fullName)
 
   return res.status(200).json({ data: user })
 }
