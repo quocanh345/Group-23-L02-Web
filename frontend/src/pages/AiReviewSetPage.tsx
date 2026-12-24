@@ -4,6 +4,7 @@ import { aiApi } from '../api/ai'
 import { ApiError } from '../api/client'
 import { subjectsApi } from '../api/subjects'
 import type { AiQuota, Subject } from '../api/types'
+import { attemptsApi } from '../api/attempts'
 
 export default function AiReviewSetPage() {
   const navigate = useNavigate()
@@ -24,6 +25,7 @@ export default function AiReviewSetPage() {
 
   const [quota, setQuota] = useState<AiQuota | null>(null)
   const [loading, setLoading] = useState(false)
+  const [createdSetId, setCreatedSetId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [loadingSubjects, setLoadingSubjects] = useState(true)
 
@@ -59,7 +61,7 @@ export default function AiReviewSetPage() {
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (loading) return
+    if (loading || createdSetId !== null) return
 
     if (!subjectId || !subjects.some((subject) => subject.id === subjectId)) {
       setError('Vui lòng chọn môn học hợp lệ.')
@@ -92,14 +94,30 @@ export default function AiReviewSetPage() {
     setError('')
 
     try {
-      await aiApi.createReviewSet({
+      const response = await aiApi.createReviewSet({
         subjectId,
         ...(title.trim() ? { title: title.trim() } : {}),
         wrongQuestionCount: wrongCount,
         newQuestionCount: newCount,
       })
 
-      navigate(`/subjects/${subjectId}/question-sets`)
+      const setId = response.data.id
+      setCreatedSetId(setId)
+
+      try {
+        const attemptResponse = await attemptsApi.start({
+          setId,
+          mode: 'practice',
+          timeLimitSec: null,
+        })
+
+        navigate(`/attempts/${attemptResponse.data.id}`)
+      } catch {
+        setError(
+          'Đề ôn tập đã được tạo thành công nhưng không thể bắt đầu làm bài. ' +
+            'Bạn có thể mở đề đã tạo trong danh sách đề của môn học.',
+        )
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         switch (err.code) {
@@ -186,7 +204,9 @@ export default function AiReviewSetPage() {
             </div>
 
             <div className="ai-review-field">
-              <label htmlFor="review-new-count">Số câu tạo thêm (0–20)</label>
+              <label htmlFor="review-new-count">
+                Số câu AI tạo thêm (0–20, tốn 1 lượt AI nếu lớn hơn 0)
+              </label>
               <input
                 id="review-new-count"
                 type="number"
@@ -204,6 +224,18 @@ export default function AiReviewSetPage() {
           {error && (
             <p className="status-error" role="alert">
               {error}
+            </p>
+          )}
+
+          {createdSetId !== null && (
+            <p className="ai-review-note">
+              Đề đã được lưu.{' '}
+              <button
+                type="button"
+                onClick={() => navigate(`/subjects/${subjectId}/question-sets`)}
+              >
+                Xem danh sách đề
+              </button>
             </p>
           )}
 
@@ -225,7 +257,12 @@ export default function AiReviewSetPage() {
             <button
               type="submit"
               className="ai-review-submit"
-              disabled={loading || loadingSubjects || !subjectId}
+              disabled={
+                loading ||
+                loadingSubjects ||
+                !subjectId ||
+                createdSetId !== null
+              }
             >
               {loading ? 'Đang tạo đề...' : 'Tạo đề ôn tập'}
             </button>
