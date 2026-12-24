@@ -32,3 +32,7 @@ export const loginSchema = z.object({
     .min(1, 'Vui lòng nhập mật khẩu')
     .refine(isWithin72Bytes, 'Mật khẩu không được dài quá 72 ký tự'),
 })
+
+export const updateMeSchema = registerSchema.pick({
+  fullName: true,
+})
