@@ -23,6 +23,7 @@ import StatsPage from '../pages/StatsPage'
 import AiReviewSetPage from '../pages/AiReviewSetPage'
 import ManualExamPage from '../pages/ManualExamPage'
 import HomePage from '../pages/HomePage'
+import DashboardPage from '../pages/DashboardPage'
 
 export default function AppRouter() {
   return (
@@ -39,6 +40,9 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
           <Route path="/dashboard" element={<HomePage />} />
+
+          {/* Lịch tuần và todo list, lưu ở localStorage của trình duyệt */}
+          <Route path="/schedule" element={<DashboardPage />} />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 
