@@ -89,6 +89,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                           |
 | GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                |
 | PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập      |
+| POST          | `/api/auth/change-password`               | Đăng nhập            | Đổi mật khẩu                                        |
 | **Môn học**   |                                           |                      |                                                     |
 | GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                              |
 | POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                             |
@@ -353,6 +354,58 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 
 **Lỗi:** `400 VALIDATION_ERROR` (`details[].field` là `fullName`),
 `401 UNAUTHENTICATED`
+
+---
+
+### Đổi mật khẩu
+
+`POST /api/auth/change-password` · Quyền: **Đăng nhập**
+
+Đổi mật khẩu của tài khoản đang đăng nhập.
+
+**Body**
+
+```json
+{
+  "currentPassword": "Password123",
+  "newPassword": "Password456"
+}
+```
+
+| Trường            | Kiểu   | Bắt buộc | Ghi chú                                      |
+| ----------------- | ------ | -------- | -------------------------------------------- |
+| `currentPassword` | string | Có       | Mật khẩu hiện tại, không vượt quá 72 byte    |
+| `newPassword`     | string | Có       | Tối thiểu 8 ký tự, tối đa 72 byte UTF-8, khác mật khẩu hiện tại |
+
+**204 No Content**: đổi mật khẩu thành công, không có body.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: dữ liệu không hợp lệ.
+  - `field: "currentPassword"` khi mật khẩu hiện tại không đúng.
+  - `field: "newPassword"` khi mật khẩu mới không đạt yêu cầu hoặc trùng mật khẩu hiện tại.
+- `401 UNAUTHENTICATED`: chưa đăng nhập, phiên đăng nhập không hợp lệ hoặc tài khoản không còn tồn tại.
+
+**Ví dụ lỗi 400**
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Dữ liệu không hợp lệ",
+    "details": [
+      {
+        "field": "currentPassword",
+        "message": "Mật khẩu hiện tại không đúng"
+      }
+    ]
+  }
+}
+```
+
+**Lưu ý:** Sau khi đổi mật khẩu, người dùng có thể đăng nhập bằng mật khẩu mới.
+Các phiên đăng nhập hiện tại, bao gồm phiên trên thiết bị khác, vẫn có hiệu lực
+cho đến khi JWT hết hạn.
 
 ---
 
