@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, FormEvent, SetStateAction } from 'react'
 
 export type TodoTask = {
   id: string
@@ -17,6 +17,13 @@ type DashboardTodoProps = {
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
+// Ô type="time" trả về chuỗi rỗng khi giờ trống hoặc nhập chưa đủ
+function getTaskError(title: string, time: string): string {
+  if (!title.trim()) return 'Vui lòng nhập nội dung công việc.'
+  if (!TIME_PATTERN.test(time)) return 'Vui lòng nhập đủ giờ và phút.'
+  return ''
+}
+
 export default function DashboardTodo({
   selectedDateKey,
   tasks,
@@ -31,12 +38,19 @@ export default function DashboardTodo({
   const [editTitle, setEditTitle] = useState('')
   const [editTime, setEditTime] = useState('')
 
+  // Lỗi của form đang mở (thêm và sửa không mở cùng lúc)
+  const [error, setError] = useState('')
+
   const dayTasks = tasks
     .filter((task) => task.date === selectedDateKey)
     .sort((a, b) => a.time.localeCompare(b.time))
 
-  function addTask() {
-    if (!newTitle.trim() || !TIME_PATTERN.test(newTime)) return
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const taskError = getTaskError(newTitle, newTime)
+    setError(taskError)
+    if (taskError) return
 
     setTasks((current) => [
       ...current,
@@ -64,13 +78,18 @@ export default function DashboardTodo({
 
   function startEditing(task: TodoTask) {
     setAdding(false)
+    setError('')
     setEditingId(task.id)
     setEditTitle(task.title)
     setEditTime(task.time)
   }
 
-  function saveEdit(id: string) {
-    if (!editTitle.trim() || !TIME_PATTERN.test(editTime)) return
+  function saveEdit(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault()
+
+    const taskError = getTaskError(editTitle, editTime)
+    setError(taskError)
+    if (taskError) return
 
     setTasks((current) =>
       current.map((task) =>
@@ -130,11 +149,18 @@ export default function DashboardTodo({
 
             <div className="dashboard-todo-content">
               {editingId === task.id ? (
-                <div className="dashboard-todo-editor">
+                <form
+                  className="dashboard-todo-editor"
+                  onSubmit={(event) => saveEdit(event, task.id)}
+                  noValidate
+                >
                   <input
                     type="text"
                     value={editTitle}
-                    onChange={(event) => setEditTitle(event.target.value)}
+                    onChange={(event) => {
+                      setEditTitle(event.target.value)
+                      setError('')
+                    }}
                     aria-label="Sửa nội dung công việc"
                     maxLength={300}
                     autoFocus
@@ -144,12 +170,12 @@ export default function DashboardTodo({
                     <span>◷</span>
                     <input
                       className="dashboard-todo-time-input"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="00:00"
+                      type="time"
                       value={editTime}
-                      onChange={(event) => setEditTime(event.target.value)}
-                      maxLength={5}
+                      onChange={(event) => {
+                        setEditTime(event.target.value)
+                        setError('')
+                      }}
                       aria-label="Sửa thời gian"
                     />
 
@@ -157,17 +183,15 @@ export default function DashboardTodo({
                       Hủy
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={
-                        !editTitle.trim() || !TIME_PATTERN.test(editTime)
-                      }
-                      onClick={() => saveEdit(task.id)}
-                    >
-                      Lưu
-                    </button>
+                    <button type="submit">Lưu</button>
                   </div>
-                </div>
+
+                  {error && (
+                    <p className="dashboard-todo-error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                </form>
               ) : (
                 <button
                   type="button"
@@ -205,12 +229,15 @@ export default function DashboardTodo({
       </div>
 
       {adding ? (
-        <div className="dashboard-todo-add-form">
+        <form className="dashboard-todo-add-form" onSubmit={addTask} noValidate>
           <input
             type="text"
             placeholder="Nhập nội dung công việc..."
             value={newTitle}
-            onChange={(event) => setNewTitle(event.target.value)}
+            onChange={(event) => {
+              setNewTitle(event.target.value)
+              setError('')
+            }}
             maxLength={300}
             aria-label="Tên công việc mới"
             autoFocus
@@ -221,12 +248,12 @@ export default function DashboardTodo({
 
             <input
               className="dashboard-todo-time-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="00:00"
+              type="time"
               value={newTime}
-              onChange={(event) => setNewTime(event.target.value)}
-              maxLength={5}
+              onChange={(event) => {
+                setNewTime(event.target.value)
+                setError('')
+              }}
               aria-label="Thời gian công việc mới"
             />
 
@@ -234,27 +261,22 @@ export default function DashboardTodo({
               Hủy
             </button>
 
-            <button
-              type="button"
-              disabled={!newTitle.trim() || !TIME_PATTERN.test(newTime)}
-              onClick={addTask}
-            >
-              Lưu
-            </button>
+            <button type="submit">Lưu</button>
           </div>
 
-          {newTime && !TIME_PATTERN.test(newTime) && (
-            <p className="dashboard-todo-error">
-              Thời gian phải theo định dạng HH:mm (00:00–23:59).
+          {error && (
+            <p className="dashboard-todo-error" role="alert">
+              {error}
             </p>
           )}
-        </div>
+        </form>
       ) : (
         <button
           type="button"
           className="dashboard-todo-add-button"
           onClick={() => {
             setEditingId(null)
+            setError('')
             setAdding(true)
           }}
         >
