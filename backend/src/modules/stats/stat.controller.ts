@@ -9,6 +9,14 @@ const getUserId = (req: Request): number => {
   return req.user.userId
 }
 
+export const getToday = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const today = await statService.getToday(userId)
+
+  return res.status(200).json({ data: today })
+}
+
 export const getOverview = async (req: Request, res: Response) => {
   const userId = getUserId(req)
 

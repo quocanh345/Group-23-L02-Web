@@ -88,6 +88,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                           |
 | POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                           |
 | GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                |
+| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập      |
 | **Môn học**   |                                           |                      |                                                     |
 | GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                              |
 | POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                             |
@@ -116,6 +117,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                             |
 | **Thống kê**  |                                           |                      |                                                     |
 | GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                      |
+| GET | `/api/stats/today` | Đăng nhập | Số đề tạo, số câu đã làm và lượt nộp hôm nay |
 | GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                               |
 | **AI**        |                                           |                      |                                                     |
 | GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
@@ -326,9 +328,31 @@ Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông đi�
 
 `GET /api/auth/me` · Quyền: **Đăng nhập**
 
+
 **200 OK**: trả `User`.
 
 **Lỗi:** `401 UNAUTHENTICATED`
+
+---
+
+### Cập nhật tên hiển thị
+
+`PATCH /api/auth/me` · Quyền: **Đăng nhập**
+
+Chỉ cập nhật tên hiển thị của người đang đăng nhập.
+
+**Body**
+
+| Trường   | Kiểu   | Bắt buộc | Quy tắc                                      |
+| -------- | ------ | -------- | -------------------------------------------- |
+| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu  |
+
+Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi kèm.
+
+**200 OK**: trả `User` sau khi cập nhật, cùng dạng với `GET /api/auth/me`.
+
+**Lỗi:** `400 VALIDATION_ERROR` (`details[].field` là `fullName`),
+`401 UNAUTHENTICATED`
 
 ---
 
@@ -507,6 +531,7 @@ D. Mã hóa
 
 - Mỗi câu bắt đầu bằng `Câu <số>:` hoặc `<số>.` ở đầu dòng.
 - Đáp án là các dòng bắt đầu bằng `A.` đến `F.` (hoặc `A)` đến `F)`).
+- Nhãn viết thường `a.` đến `f.` (hoặc `a)` đến `f)`) chỉ là lựa chọn khi câu đó không có lựa chọn viết hoa. Câu có lựa chọn viết hoa thì các dòng `a.`, `b.` phía trên là ý nhỏ, thuộc nội dung câu hỏi.
 - Đáp án đúng là dòng `Đáp án: <chữ cái>`. Không có dòng này thì mọi lựa chọn đều `isCorrect: false` và có cảnh báo; người dùng phải tự chọn đáp án đúng trước khi lưu.
 
 **Body**
@@ -819,7 +844,40 @@ Cả ba bước trong **cùng một giao dịch**. Vẫn cho nộp khi đã quá
 
 ## 8. Thống kê
 
-Chỉ tính các lượt **đã nộp** của người đang đăng nhập.
+Chỉ thống kê dữ liệu của người đang đăng nhập. Đối với kết quả làm bài,
+chỉ tính các lượt **đã nộp**.
+
+### Số liệu hôm nay
+
+`GET /api/stats/today` · Quyền: **Đăng nhập**
+
+Không có query hoặc body.
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "questionSetCount": 3,
+    "answeredCount": 45,
+    "attemptCount": 2
+  }
+}
+```
+
+- `questionSetCount`: số đề thuộc môn học của người dùng được tạo trong ngày.
+- `answeredCount`: tổng số câu trong các lượt nộp trong ngày, bao gồm cả câu bỏ trống, giống `/api/stats/overview`.
+- `attemptCount`: số lượt làm bài đã nộp trong ngày, gồm cả luyện tập và thi thử.
+- Ngày được tính theo giờ Việt Nam (UTC+7), từ 00:00 hôm nay đến trước 00:00 ngày tiếp theo.
+- Lượt bắt đầu từ hôm trước nhưng nộp hôm nay vẫn được tính cho hôm nay.
+- Lượt chưa nộp không được tính.
+- Chưa có hoạt động thì cả ba số đếm đều bằng 0.
+
+**Lỗi:** `401 UNAUTHENTICATED`
+
+---
+
+### Tổng quan
 
 ### Tổng quan
 
@@ -1044,6 +1102,8 @@ Server:
 
 1. Lấy tối đa `wrongQuestionCount` câu sai nhiều nhất của môn (cách tính như `/api/stats/wrong-questions`).
 2. Nếu `newQuestionCount > 0`: gửi các câu đó cho AI để sinh thêm câu **mới** cùng chủ đề; lưu vào ngân hàng câu hỏi với `source: "ai"`.
+   - Server kiểm tra từng câu AI trả về. Câu sai định dạng, trùng một câu sai ở bước 1, trùng câu mới khác hoặc có hai lựa chọn trùng nội dung thì chỉ bỏ câu đó. AI trả thừa thì lấy `newQuestionCount` câu đầu.
+   - Vì vậy số câu mới **có thể ít hơn** `newQuestionCount`. Chỉ khi không còn câu mới hợp lệ nào thì mới trả `502`.
 3. Tạo đề `type: "review"` gồm câu sai trước, câu mới sau.
 
 Các bước lưu trong **cùng một giao dịch**.
@@ -1061,7 +1121,7 @@ Các bước lưu trong **cùng một giao dịch**.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `409 NO_WRONG_QUESTIONS`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
-AI lỗi thì **không** tạo đề, để người dùng thử lại hoặc đặt `newQuestionCount: 0`.
+AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** tạo đề và **không** tính lượt AI, để người dùng thử lại hoặc đặt `newQuestionCount: 0`.
 
 ---
 

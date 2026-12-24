@@ -109,7 +109,7 @@ Ghi mỗi quyết định thành một issue, chốt xong thì đóng issue và 
 | Framework frontend | |
 | Framework backend | |
 | Hệ quản trị cơ sở dữ liệu | |
-| Nhà cung cấp API AI và model | |
+| Nhà cung cấp API AI và model | Gemini `gemini-3.8-flash` (chính), Groq `openai/gpt-oss-120b` (dự phòng, hỗ trợ JSON mode). Cấu hình theo README mục 2, bước 5 |
 | Cách đăng nhập (session hay JWT) | |
 | Nơi deploy bản demo | |
 | Ngôn ngữ viết commit (Việt hay Anh) | |
