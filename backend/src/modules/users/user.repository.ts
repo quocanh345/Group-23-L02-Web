@@ -28,6 +28,33 @@ export class UserRepository {
     })
   }
 
+  async findPasswordById(id: number): Promise<{ passwordHash: string } | null> {
+    return await prisma.user.findUnique({
+      where: { id },
+      select: {
+        passwordHash: true,
+      },
+    })
+  }
+
+  async updatePasswordIfUnchanged(
+    id: number,
+    currentHash: string,
+    newHash: string,
+  ): Promise<boolean> {
+    const result = await prisma.user.updateMany({
+      where: {
+        id,
+        passwordHash: currentHash,
+      },
+      data: {
+        passwordHash: newHash,
+      },
+    })
+
+    return result.count === 1
+  }
+
   async create(
     data: Omit<User, 'id' | 'createdAt' | 'role'>,
   ): Promise<SafeUser> {

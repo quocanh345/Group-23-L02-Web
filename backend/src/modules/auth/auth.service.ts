@@ -6,6 +6,7 @@ import {
   InvalidCredentialsError,
   UserNotFoundError,
 } from '../users/user.errors.js'
+import type { ChangePasswordInput } from './auth.schema.js'
 
 type RegisterData = {
   email: string
@@ -76,6 +77,52 @@ export class AuthService {
     }
 
     return user
+  }
+
+  async changePassword(
+    userId: number,
+    data: ChangePasswordInput,
+  ): Promise<void> {
+    const user = await this.userRepository.findPasswordById(userId)
+
+    if (!user) {
+      throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+    }
+
+    const invalidPassword = () =>
+      new AppError('VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [
+        {
+          field: 'currentPassword',
+          message: 'Mật khẩu hiện tại không đúng',
+        },
+      ])
+
+    const valid = await bcrypt.compare(data.currentPassword, user.passwordHash)
+
+    if (!valid) {
+      throw invalidPassword()
+    }
+
+    if (data.newPassword === data.currentPassword) {
+      throw new AppError('VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [
+        {
+          field: 'newPassword',
+          message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+        },
+      ])
+    }
+
+    const newHash = await bcrypt.hash(data.newPassword, 12)
+
+    const updated = await this.userRepository.updatePasswordIfUnchanged(
+      userId,
+      user.passwordHash,
+      newHash,
+    )
+
+    if (!updated) {
+      throw invalidPassword()
+    }
   }
 
   async updateFullName(userId: number, fullName: string): Promise<SafeUser> {

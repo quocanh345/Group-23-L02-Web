@@ -36,3 +36,10 @@ export const loginSchema = z.object({
 export const updateMeSchema = registerSchema.pick({
   fullName: true,
 })
+
+export const changePasswordSchema = z.object({
+  currentPassword: loginSchema.shape.password,
+  newPassword: registerSchema.shape.password,
+})
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
