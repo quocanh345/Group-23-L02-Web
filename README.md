@@ -186,6 +186,53 @@ Nhận về `questions` là chạy được. Nếu trả `502`, xem log backend:
 
 Xóa `cookie.txt` sau khi thử.
 
+### Bước 6: Cấu hình đăng nhập Google
+
+Chỉ cần khi muốn dùng nút "Đăng nhập bằng Google". Chưa cấu hình thì bấm nút sẽ thấy thông báo "chưa được bật", còn đăng nhập bằng mật khẩu vẫn chạy bình thường.
+
+Nếu database đã có từ trước khi có tính năng này, chạy lại migration để thêm cột `google_id`:
+
+```bash
+npm --prefix backend run prisma:migrate
+npm --prefix backend run prisma:generate
+```
+
+**Tạo OAuth client trên Google Cloud** (làm một lần, một người làm rồi chia sẻ cho nhóm qua kênh riêng):
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), chọn hoặc tạo một project. Dùng chung project đang lấy key Gemini cũng được.
+2. Mở **Google Auth Platform** (bản cũ gọi là **OAuth consent screen**):
+   - **Branding:** tên ứng dụng `EduQuiz`, email hỗ trợ là email của mình.
+   - **Audience:** chọn **External**, giữ trạng thái **Testing**, rồi thêm email của cả nhóm vào **Test users**. Khi ở chế độ Testing, chỉ các email này đăng nhập được.
+3. Vào **Clients** → **Create client** → loại **Web application**. Ở **Authorized redirect URIs** thêm đúng địa chỉ:
+
+   ```text
+   http://localhost:3000/api/auth/google/callback
+   ```
+
+4. Tạo xong, chép **Client ID** và **Client secret** vào `backend/.env`, rồi khởi động lại backend:
+
+   ```dotenv
+   GOOGLE_CLIENT_ID=<Client ID>
+   GOOGLE_CLIENT_SECRET=<Client secret>
+   GOOGLE_REDIRECT_URI=http://localhost:3000/api/auth/google/callback
+   ```
+
+Lưu ý:
+
+- `GOOGLE_REDIRECT_URI` phải trùng từng ký tự với địa chỉ khai báo ở bước 3. Đổi cổng backend thì sửa cả hai nơi.
+- Đăng nhập xong, backend chuyển về địa chỉ trong `CORS_ORIGIN` (mặc định `http://localhost:5173`).
+- Client secret là bí mật như key AI: không commit, không dán lên issue hay PR.
+
+**Chạy thử:** mở `http://localhost:5173/login`, bấm **Đăng nhập bằng Google**, chọn tài khoản. Vào được trang Danh sách môn là chạy được. Nếu không được:
+
+| Hiện tượng                                                               | Nguyên nhân                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Trang đăng nhập báo "chưa được bật", log `[Google login] not_configured` | Thiếu một trong 3 biến `GOOGLE_*`, hoặc chưa khởi động lại backend |
+| Trang Google báo `redirect_uri_mismatch`                                 | `GOOGLE_REDIRECT_URI` khác địa chỉ đã khai báo ở bước 3            |
+| Trang Google báo "Access blocked" hoặc ứng dụng chưa được xác minh       | Email đang dùng chưa có trong **Test users**                       |
+| Log `[Google login] failed Google trả HTTP 401`                          | Client secret sai                                                  |
+| Log `[Google login] invalid_state`                                       | Mở lại link callback cũ hoặc để quá 10 phút; bấm lại nút Google    |
+
 ## 3. Địa chỉ khi chạy
 
 | Dịch vụ       | Địa chỉ                                                                     |

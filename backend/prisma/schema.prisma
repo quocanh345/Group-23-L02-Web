@@ -64,7 +64,10 @@ enum AiAction {
 model User {
   id           Int      @id @default(autoincrement())
   email        String   @unique @db.VarChar(255)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
+  // Trống với tài khoản chỉ đăng nhập bằng Google
+  passwordHash String?  @map("password_hash") @db.VarChar(255)
+  // Mã tài khoản Google (trường "sub" trong id_token), trống nếu chưa liên kết
+  googleId     String?  @unique @map("google_id") @db.VarChar(255)
   fullName     String   @map("full_name") @db.VarChar(100)
   role         UserRole @default(learner)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

@@ -40,3 +40,51 @@ export const verifyAccessToken = (token: string): AuthPayload => {
   }
   return decoded as AuthPayload
 }
+
+// Dữ liệu giữ giữa lúc chuyển sang Google và lúc Google gọi lại callback
+export interface GoogleStatePayload {
+  state: string
+  codeVerifier: string
+  redirect: string
+}
+
+// audience riêng để không dùng lẫn với JWT đăng nhập
+const GOOGLE_STATE_AUDIENCE = 'google-oauth-state'
+
+export const signGoogleState = (payload: GoogleStatePayload): string => {
+  return jwt.sign(
+    {
+      state: payload.state,
+      codeVerifier: payload.codeVerifier,
+      redirect: payload.redirect,
+    },
+    JWT_SECRET,
+    { audience: GOOGLE_STATE_AUDIENCE, expiresIn: '10m' },
+  )
+}
+
+// Sai chữ ký, hết hạn hoặc thiếu trường thì trả null
+export const verifyGoogleState = (token: string): GoogleStatePayload | null => {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      audience: GOOGLE_STATE_AUDIENCE,
+    })
+
+    if (
+      typeof decoded === 'string' ||
+      typeof decoded.state !== 'string' ||
+      typeof decoded.codeVerifier !== 'string' ||
+      typeof decoded.redirect !== 'string'
+    ) {
+      return null
+    }
+
+    return {
+      state: decoded.state,
+      codeVerifier: decoded.codeVerifier,
+      redirect: decoded.redirect,
+    }
+  } catch {
+    return null
+  }
+}

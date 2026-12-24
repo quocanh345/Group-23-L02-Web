@@ -1,6 +1,17 @@
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../context/auth-context'
 import PasswordField from '../components/PasswordField'
+import GoogleLoginButton from '../components/GoogleLoginButton'
+
+// Backend chuyển về /login?oauthError=<mã> khi đăng nhập Google thất bại
+const OAUTH_ERRORS: Record<string, string> = {
+  not_configured: 'Đăng nhập bằng Google chưa được bật trên máy chủ này.',
+  cancelled: 'Bạn đã hủy đăng nhập bằng Google.',
+  invalid_state: 'Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.',
+  email_unverified: 'Email Google của bạn chưa được xác minh.',
+  account_conflict: 'Email này đã liên kết với một tài khoản Google khác.',
+  failed: 'Không đăng nhập được bằng Google. Vui lòng thử lại.',
+}
 
 export default function SigninPage() {
   const {
@@ -11,8 +22,18 @@ export default function SigninPage() {
     setLoginPassword,
     loading,
     fieldErrors,
+    alert,
     clearErrors,
   } = useAuth()
+
+  const [searchParams] = useSearchParams()
+  const oauthError = searchParams.get('oauthError')
+
+  // Đã có thông báo khác (ví dụ sai mật khẩu) thì không hiện thêm lỗi Google
+  const oauthMessage =
+    oauthError && !alert
+      ? (OAUTH_ERRORS[oauthError] ?? OAUTH_ERRORS.failed)
+      : null
 
   return (
     <section className="screen" id="signin">
@@ -21,6 +42,12 @@ export default function SigninPage() {
       <h2>Đăng nhập tài khoản</h2>
 
       <p className="sub">Tiếp tục hành trình học tập cùng EduQuiz.</p>
+
+      {oauthMessage && (
+        <div className="alert show" role="alert">
+          {oauthMessage}
+        </div>
+      )}
 
       <form onSubmit={signin} noValidate>
         <div className="field">
@@ -59,6 +86,8 @@ export default function SigninPage() {
       </form>
 
       <div className="separator">hoặc</div>
+
+      <GoogleLoginButton label="Đăng nhập bằng Google" disabled={loading} />
 
       <p className="muted-center">
         Chưa có tài khoản?{' '}

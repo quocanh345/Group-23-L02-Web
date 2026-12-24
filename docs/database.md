@@ -26,7 +26,8 @@ erDiagram
     users {
         int id PK
         varchar email UK "tối đa 255"
-        varchar password_hash "đã mã hóa, không lưu mật khẩu gốc"
+        varchar password_hash "đã mã hóa, NULL nếu chỉ đăng nhập bằng Google"
+        varchar google_id UK "mã tài khoản Google, NULL nếu chưa liên kết"
         varchar full_name "tối đa 100"
         user_role role "learner | admin, mặc định learner"
         timestamptz created_at
@@ -127,6 +128,7 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 | --------------------- | -------------- |
 | `users.email`         | `varchar(255)` |
 | `users.password_hash` | `varchar(255)` |
+| `users.google_id`     | `varchar(255)` |
 | `users.full_name`     | `varchar(100)` |
 | `subjects.name`       | `varchar(150)` |
 | `question_sets.title` | `varchar(200)` |
@@ -156,6 +158,7 @@ Thêm giá trị mới vào enum cần một migration mới.
 5. **Đề ôn từ câu sai** là một `question_sets` có `type = review`, trỏ lại các câu cũ qua `set_questions`.
 6. **Giới hạn lượt AI** bằng cách đếm số dòng `ai_usage` của người dùng trong ngày.
 7. **`attempt_answers.is_correct` được lưu lại lúc làm bài**, không tính lại từ đáp án hiện tại. Nhờ vậy sửa đáp án của câu hỏi sau này không làm thay đổi kết quả các bài đã làm.
+8. **Đăng nhập bằng Google lưu ngay trên `users`**, không tách bảng riêng, vì dự án chỉ dùng một nhà cung cấp. `google_id` là trường `sub` trong `id_token` của Google: không đổi kể cả khi người dùng đổi email Google. Tài khoản tạo bằng Google có `password_hash = NULL`; tài khoản có sẵn được gộp thì giữ nguyên mật khẩu.
 
 ## Quy tắc khi xóa
 
@@ -197,6 +200,7 @@ Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo c
 ### Database tự đảm bảo
 
 - `users.email` là duy nhất.
+- `users.google_id` là duy nhất khi có giá trị: một tài khoản Google chỉ gắn với một tài khoản (nhiều dòng `NULL` vẫn được).
 - Một câu không xuất hiện hai lần trong cùng một đề: khóa chính kép `(set_id, question_id)` của `set_questions`.
 - Mỗi câu chỉ có một câu trả lời trong một lượt làm bài: `UNIQUE(attempt_id, question_id)` của `attempt_answers`. Người dùng đổi đáp án thì cập nhật dòng cũ, không thêm dòng mới.
 - Mọi khóa ngoại phải trỏ tới dòng có thật, theo quy tắc xóa ở trên.

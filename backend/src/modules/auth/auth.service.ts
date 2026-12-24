@@ -7,6 +7,18 @@ import {
   UserNotFoundError,
 } from '../users/user.errors.js'
 import type { ChangePasswordInput } from './auth.schema.js'
+import { GoogleLoginError, type GoogleProfile } from './auth.google.js'
+
+const FULL_NAME_MAX = 100
+
+// Tên lấy từ Google; không có thì dùng phần trước @ của email.
+// Cắt theo ký tự (không theo đơn vị UTF-16) để không làm vỡ chữ.
+const toFullName = (profile: GoogleProfile): string => {
+  const name =
+    profile.name?.trim() || profile.email.split('@')[0] || 'Người dùng'
+
+  return Array.from(name).slice(0, FULL_NAME_MAX).join('')
+}
 
 type RegisterData = {
   email: string
@@ -50,7 +62,8 @@ export class AuthService {
   async login(data: LoginData): Promise<SafeUser> {
     const user = await this.userRepository.findByEmailWithPassword(data.email)
 
-    if (!user) {
+    // Tài khoản chỉ đăng nhập bằng Google không có mật khẩu: báo như sai mật khẩu
+    if (!user || !user.passwordHash) {
       throw new InvalidCredentialsError()
     }
 
@@ -67,6 +80,58 @@ export class AuthService {
     const { passwordHash, ...safeUser } = user
 
     return safeUser
+  }
+
+  // Đăng nhập bằng Google: đã liên kết thì vào luôn; email trùng tài khoản có
+  // sẵn (Google đã xác minh) thì gộp vào; chưa có thì tạo tài khoản mới.
+  async loginWithGoogle(profile: GoogleProfile): Promise<SafeUser> {
+    const linkedUser = await this.userRepository.findByGoogleId(
+      profile.googleId,
+    )
+
+    if (linkedUser) {
+      return linkedUser
+    }
+
+    if (!profile.emailVerified) {
+      throw new GoogleLoginError('email_unverified', 'Email chưa xác minh')
+    }
+
+    const existingUser = await this.userRepository.findByEmailWithGoogleId(
+      profile.email,
+    )
+
+    if (existingUser) {
+      // Email này đã gắn với một tài khoản Google khác
+      if (existingUser.googleId) {
+        throw new GoogleLoginError('account_conflict', 'Email đã liên kết')
+      }
+
+      const linked = await this.userRepository.linkGoogleId(
+        existingUser.id,
+        profile.googleId,
+      )
+
+      if (!linked) {
+        throw new GoogleLoginError('account_conflict', 'Liên kết thất bại')
+      }
+
+      return linked
+    }
+
+    try {
+      return await this.userRepository.create({
+        email: profile.email,
+        fullName: toFullName(profile),
+        googleId: profile.googleId,
+      })
+    } catch (error) {
+      // 2 request cùng tạo một tài khoản
+      if (error instanceof EmailTakenError) {
+        throw new GoogleLoginError('account_conflict', 'Tạo tài khoản trùng')
+      }
+      throw error
+    }
   }
 
   async getCurrentUser(userId: number): Promise<SafeUser> {
@@ -87,6 +152,15 @@ export class AuthService {
 
     if (!user) {
       throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+    }
+
+    if (!user.passwordHash) {
+      throw new AppError('VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [
+        {
+          field: 'currentPassword',
+          message: 'Tài khoản này đăng nhập bằng Google, chưa có mật khẩu',
+        },
+      ])
     }
 
     const invalidPassword = () =>
