@@ -508,6 +508,7 @@ D. Mã hóa
 
 - Mỗi câu bắt đầu bằng `Câu <số>:` hoặc `<số>.` ở đầu dòng.
 - Đáp án là các dòng bắt đầu bằng `A.` đến `F.` (hoặc `A)` đến `F)`).
+- Nhãn viết thường `a.` đến `f.` (hoặc `a)` đến `f)`) chỉ là lựa chọn khi câu đó không có lựa chọn viết hoa. Câu có lựa chọn viết hoa thì các dòng `a.`, `b.` phía trên là ý nhỏ, thuộc nội dung câu hỏi.
 - Đáp án đúng là dòng `Đáp án: <chữ cái>`. Không có dòng này thì mọi lựa chọn đều `isCorrect: false` và có cảnh báo; người dùng phải tự chọn đáp án đúng trước khi lưu.
 
 **Body**
