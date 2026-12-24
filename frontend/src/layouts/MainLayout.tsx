@@ -25,14 +25,16 @@ export default function MainLayout() {
         </div>
 
         {/* Bấm một mục thì đóng menu (trên điện thoại).
-            Đang ẩn vì vẫn là trang giữ chỗ: Trang chủ (/dashboard),
-            Tạo đề tự động (/exams/ai, #55), Cài đặt (/settings, trên header).
+            Đang ẩn vì vẫn là trang giữ chỗ: Tạo đề tự động (/exams/ai, #55),
+            Cài đặt (/settings, trên header).
             PR làm xong trang nào thì thêm lại link của trang đó. */}
         <nav
           id="main-nav"
           className={menuOpen ? 'open' : undefined}
           onClick={() => setMenuOpen(false)}
         >
+          <NavLink to="/dashboard">Trang chủ</NavLink>
+
           <NavLink to="/subjects">Danh sách môn</NavLink>
 
           <NavLink to="/exams/manual">Tạo đề thủ công</NavLink>

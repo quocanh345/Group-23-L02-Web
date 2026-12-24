@@ -4,6 +4,7 @@ import type {
   AttemptMode,
   PaginatedRespone,
   StatsOverview,
+  StatsToday,
   WrongQuestionStat,
 } from './types'
 
@@ -30,6 +31,11 @@ export interface WrongQuestionsParams {
 }
 
 export const statsApi = {
+  // GET /api/stats/today
+  getToday() {
+    return apiRequest<ApiRespone<StatsToday>>('/api/stats/today')
+  },
+
   // GET /api/stats/overview
   getOverview(params: OverviewParams = {}) {
     const query = new URLSearchParams()
