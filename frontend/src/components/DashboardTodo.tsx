@@ -11,6 +11,7 @@ export type TodoTask = {
 
 type DashboardTodoProps = {
   selectedDateKey: string
+  selectedDateLabel: string
   tasks: TodoTask[]
   setTasks: Dispatch<SetStateAction<TodoTask[]>>
 }
@@ -26,6 +27,7 @@ function getTaskError(title: string, time: string): string {
 
 export default function DashboardTodo({
   selectedDateKey,
+  selectedDateLabel,
   tasks,
   setTasks,
 }: DashboardTodoProps) {
@@ -117,6 +119,26 @@ export default function DashboardTodo({
 
   return (
     <div className="dashboard-todo">
+      <div className="dashboard-todo-heading">
+        <div>
+          <h3>{selectedDateLabel}</h3>
+          <p>Danh sách công việc của ngày đã chọn</p>
+        </div>
+
+        {!adding && (
+          <button
+            type="button"
+            className="dashboard-todo-add-button"
+            onClick={() => {
+              setEditingId(null)
+              setError('')
+              setAdding(true)
+            }}
+          >
+            + Thêm công việc
+          </button>
+        )}
+      </div>
       {dayTasks.length === 0 && !adding && (
         <div className="dashboard-empty">
           <span className="dashboard-empty-icon">✓</span>
@@ -228,7 +250,7 @@ export default function DashboardTodo({
         ))}
       </div>
 
-      {adding ? (
+      {adding && (
         <form className="dashboard-todo-add-form" onSubmit={addTask} noValidate>
           <input
             type="text"
@@ -270,18 +292,6 @@ export default function DashboardTodo({
             </p>
           )}
         </form>
-      ) : (
-        <button
-          type="button"
-          className="dashboard-todo-add-button"
-          onClick={() => {
-            setEditingId(null)
-            setError('')
-            setAdding(true)
-          }}
-        >
-          + Thêm công việc
-        </button>
       )}
     </div>
   )

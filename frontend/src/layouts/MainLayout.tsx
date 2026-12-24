@@ -45,8 +45,6 @@ export default function MainLayout() {
 
           <NavLink to="/stats">Thống kê</NavLink>
 
-          <NavLink to="/schedule">Thời gian biểu</NavLink>
-
           {user?.role === 'admin' && (
             <>
               <NavLink to="/admin">Quản trị hệ thống</NavLink>

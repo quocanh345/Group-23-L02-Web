@@ -3445,19 +3445,22 @@
 .dashboard-clock {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   text-align: right;
-  position: relative;
-  top: -16px;
+  position: static;
+  min-width: 230px;
 }
 
 .dashboard-clock span {
   color: #656b85;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .dashboard-clock strong {
-  font-size: 20px;
+  color: #20243a;
+  font-size: 30px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3532,6 +3535,7 @@
   font-size: 13px;
   color: #656b85;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-week {
@@ -3630,10 +3634,6 @@
 @media (max-width: 760px) {
   .dashboard-stats {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard-clock {
-    text-align: left;
   }
 
   .dashboard-schedule {
@@ -3985,4 +3985,59 @@
 .stats-review-button:hover {
   background: #5b35c9;
   color: #fff;
+}
+
+/* Dashboard Todo - header */
+
+.dashboard-todo {
+  margin-top: 0;
+}
+
+.dashboard-todo-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.dashboard-todo-heading h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dashboard-todo-heading p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+.dashboard-todo-heading .dashboard-todo-add-button {
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .dashboard-todo-heading {
+    align-items: flex-start;
+  }
+}
+
+.dashboard-stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+
+.dashboard-stat-header span {
+  color: #656b85;
+  font-size: 14px;
+}
+
+.dashboard-stat-header svg {
+  flex-shrink: 0;
+  color: #8b5cf6;
 }

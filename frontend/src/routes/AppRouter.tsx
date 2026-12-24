@@ -22,7 +22,6 @@ import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
 import AiReviewSetPage from '../pages/AiReviewSetPage'
 import ManualExamPage from '../pages/ManualExamPage'
-import HomePage from '../pages/HomePage'
 import DashboardPage from '../pages/DashboardPage'
 
 export default function AppRouter() {
@@ -39,10 +38,13 @@ export default function AppRouter() {
       {/* Trang yêu cầu đăng nhập */}
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
-          <Route path="/dashboard" element={<HomePage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
 
           {/* Lịch tuần và todo list, lưu ở localStorage của trình duyệt */}
-          <Route path="/schedule" element={<DashboardPage />} />
+          <Route
+            path="/schedule"
+            element={<Navigate to="/dashboard" replace />}
+          />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 
