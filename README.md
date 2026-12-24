@@ -139,16 +139,22 @@ Chỉ cần khi làm hoặc demo các chức năng AI (sinh câu hỏi từ tài
 | Biến             | Bắt buộc                   | Ý nghĩa                                                                                |
 | ---------------- | -------------------------- | -------------------------------------------------------------------------------------- |
 | `AI_API_KEY`     | có                         | Key của **Gemini**, tạo ở [Google AI Studio](https://aistudio.google.com/apikey)       |
-| `GEMINI_MODEL`   | có                         | Tên model Gemini                                                                       |
+| `GEMINI_MODEL`   | có                         | Tên model Gemini, nhóm dùng `gemini-3.8-flash`                                         |
 | `GROQ_API_KEY`   | không                      | Key của **Groq**, phương án dự phòng, tạo ở [GroqCloud](https://console.groq.com/keys) |
-| `GROQ_MODEL`     | có nếu điền `GROQ_API_KEY` | Tên model Groq, phải hỗ trợ JSON mode                                                  |
+| `GROQ_MODEL`     | có nếu điền `GROQ_API_KEY` | Tên model Groq, phải hỗ trợ JSON mode; nhóm dùng `openai/gpt-oss-120b`                 |
 | `AI_DAILY_LIMIT` | không                      | Số lượt AI mỗi người mỗi ngày, mặc định 20                                             |
 
 Lưu ý:
 
 - Mỗi nhà cung cấp cần **cả key lẫn tên model**. Thiếu một trong hai thì backend coi như không có nhà cung cấp đó; thiếu cả Gemini lẫn Groq thì mọi chức năng AI trả `502 AI_PROVIDER_ERROR`.
 - Backend gọi Gemini trước. Có cấu hình Groq thì khi Gemini báo lỗi, quá tải hoặc chậm quá 40 giây, backend chuyển sang Groq. Mỗi yêu cầu chờ tối đa 60 giây.
-- Dùng đúng model cả nhóm đã thống nhất (ghi ở `ROADMAP.md` mục 4), để kết quả trên các máy giống nhau.
+- Dùng đúng model cả nhóm đã thống nhất (cũng ghi ở `ROADMAP.md` mục 4), để kết quả trên các máy giống nhau:
+
+  ```dotenv
+  GEMINI_MODEL=gemini-3.8-flash
+  GROQ_MODEL=openai/gpt-oss-120b
+  ```
+
 - Mỗi người tự tạo key cho máy mình. Không gửi key qua tin nhắn, không commit.
 
 Xem tên model mà key của mình dùng được (Git Bash; trên PowerShell gõ `curl.exe`):
