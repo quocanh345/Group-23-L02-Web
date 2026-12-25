@@ -10,6 +10,7 @@ import type {
   CreateQuestionSet,
   UpdateQuestionSet,
   ListQuestionSetsQuery,
+  ImportQuestionSet,
 } from './question-set.schema.js'
 
 class QuestionSetService {
@@ -80,6 +81,22 @@ class QuestionSetService {
 
     return this.toDetail(questionSet)
   }
+
+  async importQuestions(
+  userId: number,
+  subjectId: number,
+  data: ImportQuestionSet,
+) {
+  await subjectService.checkSubject(userId, subjectId)
+
+  const questionSet =
+    await this.questionSetRepository.importQuestions(
+      subjectId,
+      data,
+    )
+
+  return this.toDetail(questionSet)
+}
 
   async findById(userId: number, id: number) {
     const questionSet = await this.questionSetRepository.findOneById(userId, id)

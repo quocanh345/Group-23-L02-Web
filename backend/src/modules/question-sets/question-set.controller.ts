@@ -7,6 +7,7 @@ import {
   createQuestionSetSchema,
   updateQuestionSetSchema,
   listQuestionSetsQuerySchema,
+  importQuestionSetSchema,
 } from './question-set.schema.js'
 import { questionSetService } from './question-set.service.js'
 
@@ -35,6 +36,34 @@ export const listQuestionSets = async (req: Request, res: Response) => {
       pageSize: query.pageSize,
       total,
     },
+  })
+}
+
+export const importQuestionSet = async (
+  req: Request,
+  res: Response,
+) => {
+  const userId = getUserId(req)
+
+  const { subjectId } = validate(
+    subjectIdParamSchema,
+    req.params,
+  )
+
+  const data = validate(
+    importQuestionSetSchema,
+    req.body,
+  )
+
+  const questionSet =
+    await questionSetService.importQuestions(
+      userId,
+      subjectId,
+      data,
+    )
+
+  return res.status(201).json({
+    data: questionSet,
   })
 }
 

@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { idSchema, paginationQuerySchema } from '../../lib/common.schema.js'
+import { createQuestionSchema } from '../questions/question.schema.js'
 
 export const subjectIdParamSchema = z.object({
   subjectId: idSchema,
@@ -34,3 +35,16 @@ export const listQuestionSetsQuerySchema = paginationQuerySchema.extend({
 })
 
 export type ListQuestionSetsQuery = z.infer<typeof listQuestionSetsQuerySchema>
+
+export const importQuestionSetSchema = z.object({
+  title: createQuestionSetSchema.shape.title,
+
+  questions: z
+    .array(createQuestionSchema)
+    .min(1, 'Đề phải có ít nhất 1 câu hỏi')
+    .max(100, 'Mỗi lần nhập tối đa 100 câu hỏi'),
+})
+
+export type ImportQuestionSet = z.infer<
+  typeof importQuestionSetSchema
+>

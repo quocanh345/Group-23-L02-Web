@@ -19,7 +19,25 @@ app.use(
   }),
 )
 
-//Cho phép Express đọc dữ liệu JSON
+const largeJsonParser = express.json({
+  limit: '1mb',
+})
+
+app.post(
+  '/api/questions/parse',
+  largeJsonParser,
+)
+
+app.post(
+  '/api/subjects/:subjectId/question-sets/import',
+  largeJsonParser,
+)
+
+app.post(
+  '/api/subjects/:subjectId/questions/bulk',
+  largeJsonParser,
+)
+
 app.use(express.json())
 
 //Đọc Cookie

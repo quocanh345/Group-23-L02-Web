@@ -5,6 +5,7 @@ import type {
   CreateQuestionSet,
   UpdateQuestionSet,
   ListQuestionSetsQuery,
+  ImportQuestionSet,
 } from './question-set.schema.js'
 
 const summaryInclude = {
@@ -111,6 +112,48 @@ export class QuestionSetRepository {
       include: detailInclude,
     })
   }
+
+  async importQuestions(
+  subjectId: number,
+  data: ImportQuestionSet,
+) {
+  return prisma.questionSet.create({
+    data: {
+      subjectId,
+      title: data.title,
+      type: 'manual',
+
+      setQuestions: {
+        create: data.questions.map((question, index) => ({
+          position: index + 1,
+
+          question: {
+            create: {
+              subjectId,
+              content: question.content,
+              explanation: question.explanation ?? null,
+              topic: question.topic ?? null,
+              difficulty: question.difficulty ?? 'medium',
+              source: 'manual',
+
+              answerOptions: {
+                create: question.options.map(
+                  (option, optionIndex) => ({
+                    content: option.content,
+                    isCorrect: option.isCorrect,
+                    position: optionIndex + 1,
+                  }),
+                ),
+              },
+            },
+          },
+        })),
+      },
+    },
+
+    include: detailInclude,
+  })
+}
 
   async createReviewSet(
     tx: Prisma.TransactionClient,
