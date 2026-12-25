@@ -4,7 +4,6 @@ import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute from './ProtectedRoute'
 import AdminRoute from './AdminRoute'
 
-import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import SigninPage from '../pages/SigninPage'
@@ -23,6 +22,7 @@ import StatsPage from '../pages/StatsPage'
 import AiReviewSetPage from '../pages/AiReviewSetPage'
 import ManualExamPage from '../pages/ManualExamPage'
 import HomePage from '../pages/HomePage'
+import SettingsPage from '../pages/SettingsPage'
 
 export default function AppRouter() {
   return (
@@ -73,10 +73,7 @@ export default function AppRouter() {
 
           <Route path="/stats" element={<StatsPage />} />
 
-          <Route
-            path="/settings"
-            element={<PlaceholderPage title="Cài đặt" />}
-          />
+          <Route path="/settings" element={<SettingsPage />} />
 
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>

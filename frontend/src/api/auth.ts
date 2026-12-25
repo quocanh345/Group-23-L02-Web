@@ -10,6 +10,15 @@ export interface RegisterInput extends LoginInput {
   fullName: string
 }
 
+export interface UpdateProfileInput {
+  fullName: string
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 export const authApi = {
   register(data: RegisterInput) {
     return apiRequest<ApiRespone<User>>('/api/auth/register', {
@@ -27,6 +36,20 @@ export const authApi = {
 
   getMe() {
     return apiRequest<ApiRespone<User>>('/api/auth/me')
+  },
+
+  updateMe(data: UpdateProfileInput) {
+    return apiRequest<ApiRespone<User>>('/api/auth/me', {
+      method: 'PATCH',
+      body: data,
+    })
+  },
+
+  changePassword(data: ChangePasswordInput) {
+    return apiRequest<void>('/api/auth/change-password', {
+      method: 'POST',
+      body: data,
+    })
   },
 
   logout() {

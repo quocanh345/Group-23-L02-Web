@@ -1,8 +1,16 @@
 .app-layout {
   display: flex;
   min-height: 100vh;
-  background: #f6f7ff;
+  /* --app-bg và --app-zoom do trang Cài đặt đặt trên <html> (#170) */
+  background: var(--app-bg, #f6f7ff);
   color: #20243a;
+}
+
+/* Cỡ chữ ở trang Cài đặt: phóng to cả menu, header và nội dung trang.
+   Không đặt trên .sidebar vì .sidebar cao 100vh, phóng to sẽ dài hơn màn hình */
+.sidebar > *,
+.main-area {
+  zoom: var(--app-zoom, 1);
 }
 
 .sidebar {
@@ -2689,6 +2697,276 @@
   }
 }
 
+/* Issue #170 - Trang cài đặt */
+
+.settings-page {
+  max-width: 1100px;
+}
+
+.settings-heading p {
+  margin: 0;
+  color: #656b85;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.settings-card {
+  padding: 24px;
+  border: 1px solid #e6e1f2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.settings-card-wide {
+  grid-column: 1 / -1;
+}
+
+.settings-card h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.settings-hint {
+  margin: 0 0 20px;
+  color: #656b85;
+  font-size: 14px;
+}
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+
+.settings-page .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.settings-page .field label,
+.settings-choice legend {
+  color: #30354f;
+  font-weight: 600;
+}
+
+.settings-page .field input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #20243a;
+}
+
+.settings-page .field input:focus {
+  outline: 2px solid #b3a0ff;
+  outline-offset: 1px;
+}
+
+.settings-page .field input[aria-invalid='true'] {
+  border-color: #f87171;
+}
+
+.settings-page .field input[readonly] {
+  background: #f6f5fb;
+  color: #656b85;
+}
+
+.settings-page .input-wrap {
+  position: relative;
+}
+
+.settings-page .input-wrap input {
+  padding-right: 64px;
+}
+
+.settings-page .eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #6d28d9;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-page .eye:hover:not(:disabled) {
+  background: #f5f3ff;
+}
+
+.settings-page .field-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.settings-page .field-hint {
+  margin: 0;
+  color: #8a8fa6;
+  font-size: 13px;
+}
+
+.settings-page .status-error {
+  margin: 0 0 12px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.settings-primary,
+.settings-secondary {
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.settings-primary {
+  border: none;
+  background: #7146e8;
+  color: #fff;
+}
+
+.settings-primary:hover:not(:disabled) {
+  background: #5b32cb;
+}
+
+.settings-secondary {
+  border: 1px solid #ddd8eb;
+  background: #fff;
+  color: #454b68;
+}
+
+.settings-secondary:hover:not(:disabled) {
+  background: #f5f3ff;
+}
+
+.settings-primary:disabled,
+.settings-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.settings-success {
+  margin: 0;
+  color: #15803d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Cỡ chữ và màu nền: nút radio thật bị ẩn đi nhưng vẫn chọn được bằng bàn phím */
+.settings-choice {
+  margin: 0 0 20px;
+  padding: 0;
+  border: none;
+}
+
+.settings-choice legend {
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.settings-scale label,
+.settings-swatches label {
+  position: relative;
+  cursor: pointer;
+}
+
+.settings-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-scale label {
+  min-width: 58px;
+  padding: 8px 10px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #454b68;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.settings-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.settings-swatches label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #454b68;
+  font-size: 13px;
+}
+
+.settings-swatch {
+  width: 64px;
+  height: 44px;
+  border: 1px solid #ddd8eb;
+  border-radius: 10px;
+}
+
+.settings-scale label:hover,
+.settings-swatches label:hover .settings-swatch {
+  border-color: #b3a0ff;
+}
+
+.settings-scale label.selected {
+  border-color: #7146e8;
+  background: #ede7ff;
+  color: #6d28d9;
+}
+
+.settings-swatches label.selected {
+  color: #6d28d9;
+  font-weight: 600;
+}
+
+.settings-swatches label.selected .settings-swatch {
+  border-color: #7146e8;
+  box-shadow: 0 0 0 2px #7146e8;
+}
+
+.settings-scale label:has(input:focus-visible),
+.settings-swatches label:has(input:focus-visible) .settings-swatch {
+  outline: 2px solid #b3a0ff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .settings-grid,
+  .settings-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Issue #58 - Trang thống kê */
 
 .stats-heading {
@@ -3212,7 +3490,8 @@
   margin-top: 0;
   padding: 18px;
 
-  max-height: calc(100vh - 48px);
+  /* Chia cho --app-zoom (#170): trong vùng phóng to, 100vh cũng bị nhân lên */
+  max-height: calc(100vh / var(--app-zoom, 1) - 48px);
   overflow-y: auto;
 }
 
