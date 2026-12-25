@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from 'react'
 
 import { authApi } from '../api/auth'
 import { ApiError, setUnauthorizedHandler } from '../api/client'
@@ -77,16 +83,23 @@ export function useEduQuizAuth() {
 
   // API trả 401 giữa chừng (cookie hết hạn hoặc bị xóa): xóa user để
   // ProtectedRoute chuyển về /login
+  const expireSession = useCallback(() => {
+    setUser(null)
+    setLoggedOut(false)
+    setFieldErrors({})
+    setAlert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  }, [])
+
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setUser(null)
-      setLoggedOut(false)
-      setFieldErrors({})
-      setAlert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
-    })
+    setUnauthorizedHandler(expireSession)
 
     return () => setUnauthorizedHandler(null)
-  }, [])
+  }, [expireSession])
+
+  // Trang Cài đặt gọi sau khi đổi tên để header hiện tên mới ngay
+  function updateUser(next: User) {
+    setUser(next)
+  }
 
   function retrySession() {
     setSessionError(null)
@@ -285,5 +298,9 @@ export function useEduQuizAuth() {
     signin,
     signup,
     logout,
+    updateUser,
+    // client.ts không tự xử lý 401 của nhóm /api/auth/*, nên trang nào gọi
+    // PATCH /api/auth/me hay đổi mật khẩu mà nhận 401 thì gọi hàm này
+    expireSession,
   }
 }
