@@ -15,7 +15,7 @@ import {
 import {
   listQuestionSets,
   createQuestionSet,
-  importQuestionSet
+  importQuestionSet,
 } from '../question-sets/question-set.controller.js'
 
 const subjectRouter = Router()
@@ -34,9 +34,6 @@ subjectRouter.post('/:subjectId/questions/bulk', bulkCreateQuestions)
 
 subjectRouter.get('/:subjectId/question-sets', listQuestionSets)
 subjectRouter.post('/:subjectId/question-sets', createQuestionSet)
-subjectRouter.post(
-  '/:subjectId/question-sets/import',
-  importQuestionSet,
-)
+subjectRouter.post('/:subjectId/question-sets/import', importQuestionSet)
 
 export default subjectRouter

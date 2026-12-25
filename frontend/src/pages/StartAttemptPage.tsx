@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  useNavigate,
-  useSearchParams,
-} from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import { questionSetsApi } from '../api/questionSets'
 import { subjectsApi } from '../api/subjects'
@@ -15,28 +12,20 @@ export default function StartAttemptPage() {
 
   const [searchParams] = useSearchParams()
 
-const initialSubjectId =
-  searchParams.get('subjectId') ?? ''
+  const initialSubjectId = searchParams.get('subjectId') ?? ''
 
-const initialSetId =
-  searchParams.get('setId') ?? ''
+  const initialSetId = searchParams.get('setId') ?? ''
 
   const [subjects, setSubjects] = useState<Subject[]>([])
-  const [subjectId, setSubjectId] = useState(
-  initialSubjectId,
-)
+  const [subjectId, setSubjectId] = useState(initialSubjectId)
   const [sets, setSets] = useState<QuestionSetSummary[]>([])
-  const [setId, setSetId] = useState(
-  initialSetId,
-)
+  const [setId, setSetId] = useState(initialSetId)
 
   const [mode, setMode] = useState<AttemptMode>('practice')
   const [minutes, setMinutes] = useState('30')
 
   const [loadingSubjects, setLoadingSubjects] = useState(true)
-  const [loadingSets, setLoadingSets] = useState(
-  Boolean(initialSubjectId),
-)
+  const [loadingSets, setLoadingSets] = useState(Boolean(initialSubjectId))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 

@@ -63,18 +63,15 @@ export const questionSetsApi = {
     )
   },
 
-  importQuestions(
-  subjectId: number,
-  data: ImportQuestionSetInput,
-) {
-  return apiRequest<ApiRespone<QuestionSet>>(
-    `/api/subjects/${subjectId}/question-sets/import`,
-    {
-      method: 'POST',
-      body: data,
-    },
-  )
-},
+  importQuestions(subjectId: number, data: ImportQuestionSetInput) {
+    return apiRequest<ApiRespone<QuestionSet>>(
+      `/api/subjects/${subjectId}/question-sets/import`,
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
+  },
 
   // PATCH /api/question-sets/:id
   update(id: number, data: UpdateQuestionSetInput) {

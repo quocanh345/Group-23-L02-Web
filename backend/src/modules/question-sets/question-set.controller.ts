@@ -39,28 +39,18 @@ export const listQuestionSets = async (req: Request, res: Response) => {
   })
 }
 
-export const importQuestionSet = async (
-  req: Request,
-  res: Response,
-) => {
+export const importQuestionSet = async (req: Request, res: Response) => {
   const userId = getUserId(req)
 
-  const { subjectId } = validate(
-    subjectIdParamSchema,
-    req.params,
-  )
+  const { subjectId } = validate(subjectIdParamSchema, req.params)
 
-  const data = validate(
-    importQuestionSetSchema,
-    req.body,
-  )
+  const data = validate(importQuestionSetSchema, req.body)
 
-  const questionSet =
-    await questionSetService.importQuestions(
-      userId,
-      subjectId,
-      data,
-    )
+  const questionSet = await questionSetService.importQuestions(
+    userId,
+    subjectId,
+    data,
+  )
 
   return res.status(201).json({
     data: questionSet,

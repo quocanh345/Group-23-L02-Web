@@ -17,10 +17,7 @@ export async function normalizeQuestionImage(
   dataUrl: string,
 ): Promise<QuestionImageData> {
   if (!dataUrl.startsWith(IMAGE_PREFIX)) {
-    throw new AppError(
-      'VALIDATION_ERROR',
-      'Hình ảnh phải có định dạng WebP',
-    )
+    throw new AppError('VALIDATION_ERROR', 'Hình ảnh phải có định dạng WebP')
   }
 
   const encoded = dataUrl.slice(IMAGE_PREFIX.length)
