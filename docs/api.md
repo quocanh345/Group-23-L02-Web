@@ -86,6 +86,8 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | **Tài khoản** |                                           |                      |                                                     |
 | POST          | `/api/auth/register`                      | Công khai            | Đăng ký                                             |
 | POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                           |
+| GET           | `/api/auth/google`                        | Công khai            | Bắt đầu đăng nhập bằng Google (chuyển trang)        |
+| GET           | `/api/auth/google/callback`               | Công khai            | Google chuyển về sau khi chọn tài khoản             |
 | POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                           |
 | GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                |
 | PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập      |
@@ -118,7 +120,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                             |
 | **Thống kê**  |                                           |                      |                                                     |
 | GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                      |
-| GET | `/api/stats/today` | Đăng nhập | Số đề tạo, số câu đã làm và lượt nộp hôm nay |
+| GET           | `/api/stats/today`                        | Đăng nhập            | Số đề tạo, số câu đã làm và lượt nộp hôm nay        |
 | GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                               |
 | **AI**        |                                           |                      |                                                     |
 | GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
@@ -143,7 +145,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | role      | `"learner"` \| `"admin"` |         |
 | createdAt | string (ISO)             |         |
 
-Không bao giờ có `passwordHash`.
+Không bao giờ có `passwordHash` hay `googleId`.
 
 ### Subject
 
@@ -311,7 +313,45 @@ Database không kết nối được thì trả `503` với `{ "data": { "status
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`
 
-Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng".
+Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng". Tài khoản chỉ đăng nhập bằng Google (chưa có mật khẩu) cũng trả lỗi này.
+
+---
+
+### Đăng nhập bằng Google
+
+Hai endpoint dưới đây do **trình duyệt mở trực tiếp**, không gọi bằng `fetch`, và luôn trả `302` (chuyển trang) thay vì JSON. Luồng là OAuth 2.0 Authorization Code kèm PKCE; cách cấu hình xem README mục 2, bước 6.
+
+**Bước 1:** `GET /api/auth/google?redirect=<đường dẫn>` · Quyền: **Công khai**
+
+| Tham số    | Bắt buộc | Ghi chú                                                                                                   |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `redirect` | không    | Trang mở sau khi đăng nhập xong. Chỉ nhận đường dẫn nội bộ dạng `/...`; giá trị khác thì dùng `/subjects` |
+
+- Đặt cookie tạm `oauth_google` (HttpOnly, đường dẫn `/api/auth/google`, 10 phút) chứa `state` và mã PKCE.
+- `302` tới trang chọn tài khoản của Google.
+
+**Bước 2:** `GET /api/auth/google/callback` · Quyền: **Công khai**
+
+Google tự chuyển về đây kèm `code` và `state`. Server kiểm tra `state` với cookie tạm, đổi `code` lấy thông tin tài khoản Google, rồi xử lý tài khoản như sau:
+
+| Trường hợp                                             | Kết quả                                                                          |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Tài khoản Google đã liên kết                           | Đăng nhập vào tài khoản đó                                                       |
+| Email trùng tài khoản có sẵn, Google đã xác minh email | Gộp: gắn Google vào tài khoản đó; mật khẩu cũ (nếu có) vẫn dùng được             |
+| Email chưa có trong hệ thống                           | Tạo tài khoản mới: `role = learner`, không có mật khẩu, `fullName` lấy từ Google |
+
+Thành công: đặt cookie `access_token` như đăng nhập thường, rồi `302` về `{CORS_ORIGIN}{redirect}`.
+
+Thất bại: `302` về `{CORS_ORIGIN}/login?oauthError=<mã>`:
+
+| Mã                 | Khi nào                                             |
+| ------------------ | --------------------------------------------------- |
+| `not_configured`   | Server chưa cấu hình đủ 3 biến `GOOGLE_*`           |
+| `cancelled`        | Người dùng bấm Hủy ở trang Google                   |
+| `invalid_state`    | Cookie tạm hết hạn, bị mất, hoặc `state` không khớp |
+| `email_unverified` | Google chưa xác minh email, mà email chưa liên kết  |
+| `account_conflict` | Email đã gắn với một tài khoản Google khác          |
+| `failed`           | Gọi Google lỗi, quá 10 giây, hoặc lỗi khác          |
 
 ---
 
@@ -329,7 +369,6 @@ Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông đi�
 
 `GET /api/auth/me` · Quyền: **Đăng nhập**
 
-
 **200 OK**: trả `User`.
 
 **Lỗi:** `401 UNAUTHENTICATED`
@@ -344,9 +383,9 @@ Chỉ cập nhật tên hiển thị của người đang đăng nhập.
 
 **Body**
 
-| Trường   | Kiểu   | Bắt buộc | Quy tắc                                      |
-| -------- | ------ | -------- | -------------------------------------------- |
-| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu  |
+| Trường   | Kiểu   | Bắt buộc | Quy tắc                                     |
+| -------- | ------ | -------- | ------------------------------------------- |
+| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu |
 
 Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi kèm.
 
@@ -372,9 +411,9 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 }
 ```
 
-| Trường            | Kiểu   | Bắt buộc | Ghi chú                                      |
-| ----------------- | ------ | -------- | -------------------------------------------- |
-| `currentPassword` | string | Có       | Mật khẩu hiện tại, không vượt quá 72 byte    |
+| Trường            | Kiểu   | Bắt buộc | Ghi chú                                                         |
+| ----------------- | ------ | -------- | --------------------------------------------------------------- |
+| `currentPassword` | string | Có       | Mật khẩu hiện tại, không vượt quá 72 byte                       |
 | `newPassword`     | string | Có       | Tối thiểu 8 ký tự, tối đa 72 byte UTF-8, khác mật khẩu hiện tại |
 
 **204 No Content**: đổi mật khẩu thành công, không có body.
@@ -382,7 +421,7 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 **Lỗi:**
 
 - `400 VALIDATION_ERROR`: dữ liệu không hợp lệ.
-  - `field: "currentPassword"` khi mật khẩu hiện tại không đúng.
+  - `field: "currentPassword"` khi mật khẩu hiện tại không đúng, hoặc tài khoản chỉ đăng nhập bằng Google nên chưa có mật khẩu ("Tài khoản này đăng nhập bằng Google, chưa có mật khẩu").
   - `field: "newPassword"` khi mật khẩu mới không đạt yêu cầu hoặc trùng mật khẩu hiện tại.
 - `401 UNAUTHENTICATED`: chưa đăng nhập, phiên đăng nhập không hợp lệ hoặc tài khoản không còn tồn tại.
 

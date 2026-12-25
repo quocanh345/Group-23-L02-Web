@@ -6,6 +6,8 @@ import {
   updateMe,
   logout,
   changePassword,
+  startGoogleLogin,
+  googleCallback,
 } from './auth.controller.js'
 import { authenticate } from '../../middlewares/auth.middleware.js'
 
@@ -16,6 +18,10 @@ authRouter.post('/register', register)
 
 //API đăng nhập
 authRouter.post('/login', login)
+
+//Đăng nhập bằng Google: trình duyệt mở trực tiếp, trả chuyển trang (302)
+authRouter.get('/google', startGoogleLogin)
+authRouter.get('/google/callback', googleCallback)
 
 //API lấy người đang đăng nhập
 authRouter.get('/me', authenticate, getMe)

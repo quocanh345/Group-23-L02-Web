@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../context/auth-context'
 import PasswordField from '../components/PasswordField'
 import Rule from '../components/Rule'
+import GoogleLoginButton from '../components/GoogleLoginButton'
 
 export default function SignupPage() {
   const {
@@ -99,6 +100,8 @@ export default function SignupPage() {
           {loading ? 'Đang đăng ký ...' : 'Đăng ký →'}
         </button>
       </form>
+      <div className="separator">hoặc</div>
+      <GoogleLoginButton label="Đăng ký bằng Google" disabled={loading} />
       <p className="muted-center">
         Đã có tài khoản?{' '}
         {!loading && (

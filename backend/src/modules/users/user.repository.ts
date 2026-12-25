@@ -10,7 +10,14 @@ const safeUserSelect = {
   createdAt: true,
 } satisfies Prisma.UserSelect
 
-export type SafeUser = Omit<User, 'passwordHash'>
+export type SafeUser = Omit<User, 'passwordHash' | 'googleId'>
+
+type CreateUserData = {
+  email: string
+  fullName: string
+  passwordHash?: string
+  googleId?: string
+}
 
 type FindUsersOptions = {
   page: number
@@ -28,7 +35,9 @@ export class UserRepository {
     })
   }
 
-  async findPasswordById(id: number): Promise<{ passwordHash: string } | null> {
+  async findPasswordById(
+    id: number,
+  ): Promise<{ passwordHash: string | null } | null> {
     return await prisma.user.findUnique({
       where: { id },
       select: {
@@ -55,9 +64,7 @@ export class UserRepository {
     return result.count === 1
   }
 
-  async create(
-    data: Omit<User, 'id' | 'createdAt' | 'role'>,
-  ): Promise<SafeUser> {
+  async create(data: CreateUserData): Promise<SafeUser> {
     try {
       return await prisma.user.create({
         data,
@@ -120,11 +127,57 @@ export class UserRepository {
     })
   }
 
-  async findByEmailWithPassword(email: string): Promise<User | null> {
+  async findByEmailWithPassword(
+    email: string,
+  ): Promise<(SafeUser & { passwordHash: string | null }) | null> {
     // dùng cho đăng nhập để kiểm tra mật khẩu
     return await prisma.user.findUnique({
       where: { email },
+      select: { ...safeUserSelect, passwordHash: true },
     })
+  }
+
+  async findByGoogleId(googleId: string): Promise<SafeUser | null> {
+    // dùng cho đăng nhập bằng Google
+    return await prisma.user.findUnique({
+      where: { googleId },
+      select: safeUserSelect,
+    })
+  }
+
+  async findByEmailWithGoogleId(
+    email: string,
+  ): Promise<(SafeUser & { googleId: string | null }) | null> {
+    // dùng để gộp đăng nhập Google vào tài khoản có sẵn cùng email
+    return await prisma.user.findUnique({
+      where: { email },
+      select: { ...safeUserSelect, googleId: true },
+    })
+  }
+
+  // Gắn tài khoản Google vào tài khoản chưa liên kết. Trả null nếu tài khoản
+  // vừa được liên kết ở request khác, hoặc tài khoản Google đã gắn với người khác.
+  async linkGoogleId(id: number, googleId: string): Promise<SafeUser | null> {
+    try {
+      const result = await prisma.user.updateMany({
+        where: { id, googleId: null },
+        data: { googleId },
+      })
+
+      if (result.count !== 1) {
+        return null
+      }
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return null
+      }
+      throw error
+    }
+
+    return await this.findById(id)
   }
 
   async findAll(
