@@ -23,6 +23,12 @@ type QuestionInSet = Pick<
   'id' | 'content' | 'topic' | 'difficulty' | 'explanation'
 > & {
   position: number
+
+  images: {
+    id: number
+    position: number
+  }[]
+
   options: Pick<AnswerOption, 'id' | 'content' | 'position' | 'isCorrect'>[]
 }
 
@@ -50,6 +56,7 @@ class AttemptService {
       id: question.id,
       position: question.position,
       content: question.content,
+      images: question.images,
       topic: question.topic,
       difficulty: question.difficulty,
       options: question.options.map((option) => ({

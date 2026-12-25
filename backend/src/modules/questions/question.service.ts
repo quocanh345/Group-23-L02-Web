@@ -26,6 +26,16 @@ class QuestionService {
     return { questions: rows.map((row) => this.toQuestion(row)), total }
   }
 
+  async getImage(userId: number, imageId: number) {
+    const image = await this.questionRepository.findImageById(userId, imageId)
+
+    if (!image) {
+      throw new NotFoundError('Không tìm thấy hình minh họa')
+    }
+
+    return image.data
+  }
+
   async create(userId: number, subjectId: number, data: CreateQuestion) {
     await subjectService.checkSubject(userId, subjectId)
     const question = await this.questionRepository.create(subjectId, data)

@@ -36,15 +36,20 @@ export const listQuestionSetsQuerySchema = paginationQuerySchema.extend({
 
 export type ListQuestionSetsQuery = z.infer<typeof listQuestionSetsQuerySchema>
 
+const importQuestionSchema = createQuestionSchema.extend({
+  images: z
+    .array(z.string().min(1))
+    .max(3, 'Mỗi câu hỏi chỉ được có tối đa 3 hình ảnh')
+    .optional(),
+})
+
 export const importQuestionSetSchema = z.object({
   title: createQuestionSetSchema.shape.title,
 
   questions: z
-    .array(createQuestionSchema)
+    .array(importQuestionSchema)
     .min(1, 'Đề phải có ít nhất 1 câu hỏi')
     .max(100, 'Mỗi lần nhập tối đa 100 câu hỏi'),
 })
 
-export type ImportQuestionSet = z.infer<
-  typeof importQuestionSetSchema
->
+export type ImportQuestionSet = z.infer<typeof importQuestionSetSchema>
