@@ -78,6 +78,13 @@ const prepareText = (text: string): string =>
       String.fromCharCode(char.charCodeAt(0) - 0xfee0),
     )
 
+    // Chuẩn hóa định dạng câu hỏi có mã HA trong đề thi.
+    // Ví dụ: Câu 67< HA(67) > : -> Câu 67:
+    .replace(
+      /^(Câu[ \t]*\d+)[ \t]*<[ \t]*HA[ \t]*\([ \t]*\d+[ \t]*\)[ \t]*>[ \t]*:/gim,
+      '$1:',
+    )
+
 const appendContent = (current: string, addition: string): string => {
   return current ? `${current}\n${addition}`.trim() : addition.trim()
 }
