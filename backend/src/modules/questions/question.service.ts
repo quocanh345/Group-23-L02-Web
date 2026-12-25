@@ -58,6 +58,30 @@ class QuestionService {
     return this.toQuestion(question)
   }
 
+  async findByIds(userId: number, questionIds: number[]) {
+    const uniqueIds = [...new Set(questionIds)]
+    const questions = await this.questionRepository.findManyByIds(
+      userId,
+      uniqueIds,
+    )
+
+    if (questions.length !== uniqueIds.length) {
+      throw new NotFoundError('Có câu hỏi không tồn tại')
+    }
+
+    const questionById = new Map(
+      questions.map((question) => [question.id, this.toQuestion(question)]),
+    )
+
+    return questionIds.map((questionId) => {
+      const question = questionById.get(questionId)
+      if (!question) {
+        throw new NotFoundError('Có câu hỏi không tồn tại')
+      }
+      return question
+    })
+  }
+
   async update(userId: number, questionId: number, data: UpdateQuestion) {
     await this.findById(userId, questionId)
     const updatedQuestion = await this.questionRepository.update(
