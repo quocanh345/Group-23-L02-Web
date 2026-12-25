@@ -29,6 +29,11 @@ export interface ParseQuestionWarning {
   message: string
 }
 
+export interface ParseSourceRange {
+  startLine: number
+  endLine: number
+}
+
 export interface ParseQuestionsResult {
   questions: QuestionInput[]
   warnings: ParseQuestionWarning[]
@@ -36,6 +41,7 @@ export interface ParseQuestionsResult {
     line: number
     text: string
   }[]
+  sourceRanges?: ParseSourceRange[]
 }
 
 export interface BulkQuestionInput extends QuestionInput {
