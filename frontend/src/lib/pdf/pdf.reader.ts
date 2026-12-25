@@ -2,14 +2,20 @@ import { PDF_CONFIG } from './pdf.config'
 import { openPdfDocument } from './pdf.document'
 import { extractPageText } from './pdf.text'
 
-import type { PdfReadOptions, PdfTextResult } from './pdf.types'
+import type {
+  PdfPageResult,
+  PdfReadOptions,
+  PdfSourceLine,
+  PdfTextResult,
+} from './pdf.types'
 
 export async function readPdf(
   file: File,
   options: PdfReadOptions = {},
 ): Promise<PdfTextResult> {
   const {
-    columns = PDF_CONFIG.defaultColumns,
+    columns = 'auto',
+    pageColumns = {},
     maxCharacters = PDF_CONFIG.maxCharacters,
     onProgress,
     signal,
@@ -17,8 +23,9 @@ export async function readPdf(
 
   const { document, loadingTask } = await openPdfDocument(file, signal)
 
-  const pages: string[] = []
+  const pages: PdfPageResult[] = []
   const emptyPages: number[] = []
+  const sourceLines: PdfSourceLine[] = []
 
   let totalLength = 0
 
@@ -37,16 +44,23 @@ export async function readPdf(
       try {
         signal?.throwIfAborted()
 
-        const pageText = await extractPageText(page, columns)
+        const forcedColumns =
+          pageColumns[pageNumber] ?? (columns === 'auto' ? undefined : columns)
+
+        const result = await extractPageText(page, forcedColumns)
 
         signal?.throwIfAborted()
 
-        if (!pageText) {
-          emptyPages.push(pageNumber)
-        } else {
-          const separatorLength = pages.length > 0 ? 2 : 0
+        pages.push(result)
 
-          totalLength += pageText.length + separatorLength
+        if (result.lines.length === 0) {
+          emptyPages.push(pageNumber)
+        }
+
+        for (const line of result.lines) {
+          const separatorLength = sourceLines.length > 0 ? 1 : 0
+
+          totalLength += line.text.length + separatorLength
 
           if (totalLength > maxCharacters) {
             throw new Error(
@@ -56,14 +70,12 @@ export async function readPdf(
             )
           }
 
-          pages.push(pageText)
+          sourceLines.push(line)
         }
 
         onProgress?.({
           currentPage: pageNumber,
-
           totalPages: document.numPages,
-
           percentage: Math.round((pageNumber / document.numPages) * 100),
         })
       } finally {
@@ -73,11 +85,12 @@ export async function readPdf(
 
     signal?.throwIfAborted()
 
-    const text = pages.join('\n\n').trim()
+    const text = sourceLines.map((line) => line.text).join('\n')
 
     if (!text) {
       throw new Error(
-        'Không tìm thấy văn bản. File có thể là PDF scan hoặc chứa toàn hình ảnh.',
+        `Không tìm thấy văn bản trong ${document.numPages} trang. ` +
+          'File có thể là PDF scan hoặc chỉ chứa hình ảnh.',
       )
     }
 
@@ -85,6 +98,8 @@ export async function readPdf(
       text,
       pageCount: document.numPages,
       emptyPages,
+      pages,
+      sourceLines,
     }
   } finally {
     await loadingTask.destroy()

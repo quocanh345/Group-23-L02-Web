@@ -6,6 +6,7 @@ import QuestionForm from './QuestionForm'
 import { useNavigate } from 'react-router'
 import PdfTextInput from './PdfTextInput'
 import { questionSetsApi } from '../api/questionSets'
+import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
 
 interface QuestionImportFormProps {
   subjectId: number
@@ -33,60 +34,56 @@ export default function QuestionImportForm({
   const [title, setTitle] = useState('')
 
   const [readingPdf, setReadingPdf] = useState(false)
+  const [sourceLines, setSourceLines] = useState<PdfSourceLine[]>([])
   const [skippedLines, setSkippedLines] = useState<
     { line: number; text: string }[]
   >([])
 
-  function handlePdfExtract(extractedText: string, fileName: string) {
-    setText(extractedText)
-
-    setTitle(
-      fileName
-        .replace(/\.pdf$/i, '')
-        .trim()
-        .slice(0, 200),
-    )
-
-    setParsedText(null)
-    setDrafts([])
-    setWarnings([])
-    setSkippedLines([])
-    setEditingIndex(null)
-    setFoundNothing(false)
-    setError('')
-    setSaveError('')
-  }
-
-  async function handleParse() {
-    if (parsing || saving || readingPdf) return
-
-    if (!text.trim()) {
-      setError('Vui lòng nhập nội dung câu hỏi.')
-      return
+  async function parseSource(
+    input: string,
+    pdf?: {
+      result: PdfTextResult
+      fileName: string
+      signal: AbortSignal
+    },
+  ): Promise<boolean> {
+    if (parsing || saving || editingIndex !== null) {
+      return false
     }
 
-    if (text.length > 50000) {
+    if (!input.trim()) {
+      setError('Vui lòng nhập nội dung câu hỏi.')
+      return false
+    }
+
+    if (input.length > 50000) {
       setError('Văn bản không được vượt quá 50.000 ký tự.')
-      return
+      return false
+    }
+
+    if (!pdf && input === parsedText && drafts.length > 0) {
+      return true
     }
 
     if (
-      drafts.length > 0 &&
+      (drafts.length > 0 || (pdf && text.trim())) &&
       !window.confirm(
-        'Phân tích lại sẽ thay thế bản nháp hiện tại. Bạn có muốn tiếp tục?',
+        'Phân tích thành công sẽ thay thế nội dung và bản nháp hiện tại. Bạn có muốn tiếp tục?',
       )
     ) {
-      return
+      return false
     }
-
-    const textToParse = text
 
     setParsing(true)
     setError('')
     setSaveError('')
 
     try {
-      const response = await questionsApi.parse(textToParse)
+      pdf?.signal.throwIfAborted()
+
+      const response = await questionsApi.parse(input)
+
+      pdf?.signal.throwIfAborted()
 
       const {
         questions,
@@ -95,30 +92,80 @@ export default function QuestionImportForm({
       } = response.data
 
       if (questions.length === 0) {
-        setError('Không tìm thấy câu hỏi. Vui lòng kiểm tra định dạng văn bản.')
+        setError(
+          'Không tìm thấy câu hỏi. Vui lòng kiểm tra định dạng hoặc chỉnh bố cục trong phần nâng cao.',
+        )
 
-        if (drafts.length === 0) {
+        if (drafts.length === 0 && (!pdf || !text.trim())) {
           setFoundNothing(true)
           setWarnings(parseWarnings)
           setSkippedLines(ignoredLines ?? [])
+
+          if (pdf) {
+            setText(input)
+            setSourceLines(pdf.result.sourceLines)
+          } else {
+            setSourceLines([])
+          }
         }
 
-        return
+        return false
       }
 
+      // Chỉ thay thế bản nháp sau khi phân tích thành công.
+      setText(input)
+      setParsedText(input)
       setDrafts(questions)
       setWarnings(parseWarnings)
       setSkippedLines(ignoredLines ?? [])
       setFoundNothing(false)
-      setParsedText(textToParse)
       setEditingIndex(null)
+
+      if (pdf) {
+        setSourceLines(pdf.result.sourceLines)
+
+        setTitle(
+          pdf.fileName
+            .replace(/\.pdf$/i, '')
+            .trim()
+            .slice(0, 200),
+        )
+      } else {
+        setSourceLines([])
+      }
+
+      return true
     } catch (err) {
+      if (pdf?.signal.aborted) {
+        return false
+      }
+
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
       )
+
+      return false
     } finally {
       setParsing(false)
     }
+  }
+
+  async function handlePdfExtract(
+    result: PdfTextResult,
+    fileName: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return parseSource(result.text, {
+      result,
+      fileName,
+      signal,
+    })
+  }
+
+  async function handleParse() {
+    if (readingPdf) return
+
+    await parseSource(text)
   }
 
   function handleSaveDraft(index: number, updated: QuestionInput) {
@@ -179,7 +226,9 @@ export default function QuestionImportForm({
     })
 
   async function handleBulkSave() {
-    if (!canSave || saving || editingIndex !== null) return
+    if (!canSave || saving || readingPdf || parsing || editingIndex !== null) {
+      return
+    }
 
     setSaving(true)
     setSaveError('')
@@ -312,7 +361,8 @@ D. Mã hóa
             parsing ||
             saving ||
             editingIndex !== null ||
-            !text.trim()
+            !text.trim() ||
+            (text === parsedText && drafts.length > 0)
           }
           onClick={() => void handleParse()}
         >
@@ -329,12 +379,22 @@ D. Mã hóa
             <summary>Xem các dòng bị bỏ qua</summary>
 
             <ul>
-              {skippedLines.map((item, index) => (
-                <li key={`${item.line}-${index}`}>
-                  <strong>Dòng {item.line}: </strong>
-                  {item.text}
-                </li>
-              ))}
+              {skippedLines.map((item, index) => {
+                const source = sourceLines[item.line - 1]
+
+                return (
+                  <li key={`${item.line}-${index}`}>
+                    <strong>
+                      Dòng {item.line}
+                      {source &&
+                        ` · Trang ${source.page} · Cột ${source.column}`}
+                      {': '}
+                    </strong>
+
+                    {item.text}
+                  </li>
+                )
+              })}
             </ul>
           </details>
         </div>
@@ -402,6 +462,7 @@ D. Mã hóa
                 <div className="question-import-item-actions">
                   <button
                     type="button"
+                    disabled={readingPdf || parsing || saving}
                     onClick={() =>
                       setEditingIndex(editingIndex === index ? null : index)
                     }
@@ -411,6 +472,7 @@ D. Mã hóa
 
                   <button
                     type="button"
+                    disabled={readingPdf || parsing || saving}
                     className="question-import-delete-button"
                     onClick={() => handleDeleteDraft(index)}
                   >

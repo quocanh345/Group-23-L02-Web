@@ -4,17 +4,24 @@ import type { ChangeEvent, DragEvent } from 'react'
 
 import { extractPdfText } from '../lib/extractPdfText'
 
-import type { PdfColumnCount, PdfReadProgress } from '../lib/pdf/pdf.types'
+import type {
+  PdfColumnCount,
+  PdfLayoutMode,
+  PdfReadProgress,
+  PdfTextResult,
+} from '../lib/pdf/pdf.types'
 
 import './PdfTextInput.css'
 
 interface PdfTextInputProps {
-  onExtract: (text: string, fileName: string) => void
+  onExtract: (
+    result: PdfTextResult,
+    fileName: string,
+    signal: AbortSignal,
+  ) => Promise<boolean>
 
   maxCharacters?: number
-
   disabled?: boolean
-
   onReadingChange?: (reading: boolean) => void
 }
 
@@ -34,7 +41,15 @@ export default function PdfTextInput({
 
   const [dragging, setDragging] = useState(false)
 
-  const [columns, setColumns] = useState<PdfColumnCount>(1)
+  const [columns, setColumns] = useState<PdfLayoutMode>('auto')
+
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+  const [pdfResult, setPdfResult] = useState<PdfTextResult | null>(null)
+
+  const [pageColumns, setPageColumns] = useState<
+    Record<number, PdfColumnCount>
+  >({})
 
   const [progress, setProgress] = useState<PdfReadProgress | null>(null)
 
@@ -48,7 +63,7 @@ export default function PdfTextInput({
     }
   }, [])
 
-  async function handleFile(file: File) {
+  async function handleFile(file: File, retry = false) {
     if (disabled || reading || abortRef.current) {
       return
     }
@@ -64,43 +79,57 @@ export default function PdfTextInput({
     setMessage('')
     setProgress(null)
 
+    if (!retry) {
+      setSelectedFile(file)
+      setPageColumns({})
+      setPdfResult(null)
+      setFileName('')
+    }
+
     try {
       const result = await extractPdfText(file, maxCharacters, {
         columns,
-
+        pageColumns: retry ? pageColumns : {},
         signal: controller.signal,
-
-        onProgress: (value) => {
-          setProgress(value)
-        },
+        onProgress: setProgress,
       })
 
       controller.signal.throwIfAborted()
 
-      onExtract(result.text, file.name)
-
+      setPdfResult(result)
       setFileName(file.name)
 
-      const warning = result.emptyPages.length
-        ? ` Không có văn bản ở trang ${result.emptyPages.join(', ')}.`
-        : ''
+      const accepted = await onExtract(result, file.name, controller.signal)
 
-      setMessage(
-        `Đã đọc ${result.pageCount} trang, ` +
-          `${result.text.length.toLocaleString('vi-VN')} ký tự.` +
-          warning,
-      )
+      controller.signal.throwIfAborted()
+
+      if (!accepted) {
+        return
+      }
+
+      const reviewPages = result.pages
+        .filter((page) => page.review && page.lines.length > 0)
+        .map((page) => page.page)
+
+      const messages = [
+        `Đã đọc ${result.pageCount} trang.`,
+        `${result.text.length.toLocaleString('vi-VN')} ký tự.`,
+      ]
+
+      if (reviewPages.length > 0) {
+        messages.push(`Nên kiểm tra bố cục trang ${reviewPages.join(', ')}.`)
+      }
+
+      setMessage(messages.join(' '))
     } catch (err) {
       if (controller.signal.aborted) {
-        setMessage('Đã hủy quá trình đọc PDF.')
+        setMessage('Đã hủy xử lý PDF.')
       } else {
         setError(err instanceof Error ? err.message : 'Không thể đọc file PDF.')
       }
     } finally {
       abortRef.current = null
-
       setReading(false)
-
       onReadingChange?.(false)
     }
   }
@@ -144,32 +173,94 @@ export default function PdfTextInput({
         <div>
           <h3>Nhập tài liệu PDF</h3>
 
-          <p>Chọn bố cục phù hợp với đề thi của bạn.</p>
+          <p>Chọn file PDF để tự động nhận dạng bố cục và phân tích câu hỏi.</p>
         </div>
       </div>
 
       <div className="pdf-layout-options">
-        {([1, 2, 3] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className={
-              columns === value
-                ? 'pdf-layout-option is-selected'
-                : 'pdf-layout-option'
-            }
-            aria-pressed={columns === value}
-            disabled={disabled || reading}
-            onClick={() => setColumns(value)}
-          >
-            <span className="pdf-layout-icon" aria-hidden="true">
-              {Array.from({ length: value }, (_, index) => (
-                <span key={index} />
-              ))}
-            </span>
-            {value} cột
-          </button>
-        ))}
+        <details>
+          <summary>Tùy chọn nâng cao</summary>
+
+          <label>
+            Bố cục mặc định
+            <select
+              value={columns}
+              disabled={disabled || reading}
+              onChange={(event) => {
+                const value = event.target.value
+
+                setColumns(
+                  value === 'auto' ? 'auto' : (Number(value) as PdfColumnCount),
+                )
+
+                setPageColumns({})
+              }}
+            >
+              <option value="auto">Tự động nhận dạng</option>
+              <option value="1">1 cột</option>
+              <option value="2">2 cột</option>
+              <option value="3">3 cột</option>
+            </select>
+          </label>
+
+          {pdfResult?.pages.map((page) => (
+            <div key={page.page}>
+              <label>
+                Trang {page.page}
+                {page.lines.length === 0
+                  ? ' — Không có chữ'
+                  : ` — ${page.count} cột`}
+                {page.review && page.lines.length > 0 ? ' — Nên kiểm tra' : ''}
+                <select
+                  value={pageColumns[page.page] ?? 'default'}
+                  disabled={disabled || reading || page.lines.length === 0}
+                  onChange={(event) => {
+                    const value = event.target.value
+
+                    setPageColumns((current) => {
+                      const updated = { ...current }
+
+                      if (value === 'default') {
+                        delete updated[page.page]
+                      } else {
+                        updated[page.page] = Number(value) as PdfColumnCount
+                      }
+
+                      return updated
+                    })
+                  }}
+                >
+                  <option value="default">Theo mặc định</option>
+                  <option value="1">1 cột</option>
+                  <option value="2">2 cột</option>
+                  <option value="3">3 cột</option>
+                </select>
+              </label>
+
+              {page.lines.length > 0 && (
+                <details>
+                  <summary>Xem thứ tự đọc</summary>
+
+                  <pre style={{ whiteSpace: 'pre-wrap' }}>
+                    {page.lines
+                      .map((line) => `[Cột ${line.column}] ${line.text}`)
+                      .join('\n')}
+                  </pre>
+                </details>
+              )}
+            </div>
+          ))}
+
+          {selectedFile && (
+            <button
+              type="button"
+              disabled={disabled || reading}
+              onClick={() => void handleFile(selectedFile, true)}
+            >
+              Đọc và phân tích lại
+            </button>
+          )}
+        </details>
       </div>
 
       <input
@@ -238,9 +329,11 @@ export default function PdfTextInput({
         <div className="pdf-progress">
           <div className="pdf-progress-heading">
             <span role="status">
-              {progress
-                ? `Đang đọc trang ${progress.currentPage}/${progress.totalPages}`
-                : 'Đang mở tài liệu...'}
+              {progress?.percentage === 100
+                ? 'Đang phân tích câu hỏi...'
+                : progress
+                  ? `Đang đọc trang ${progress.currentPage}/${progress.totalPages}`
+                  : 'Đang mở tài liệu...'}
             </span>
 
             <strong>{progress?.percentage ?? 0}%</strong>
@@ -256,6 +349,13 @@ export default function PdfTextInput({
             Hủy xử lý
           </button>
         </div>
+      )}
+
+      {pdfResult && pdfResult.emptyPages.length > 0 && (
+        <p className="pdf-input-message" role="status">
+          Không có văn bản ở trang {pdfResult.emptyPages.join(', ')}. Vui lòng
+          kiểm tra tài liệu gốc.
+        </p>
       )}
 
       {message && (

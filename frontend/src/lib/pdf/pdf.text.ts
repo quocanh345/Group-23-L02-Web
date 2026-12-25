@@ -1,24 +1,13 @@
 import type { PDFPageProxy } from 'pdfjs-dist'
 
-import { buildPageText } from './pdf.layout'
+import { layoutPage } from './pdf.layout'
 
-import type { PdfColumnCount, PdfTextItem } from './pdf.types'
-
-export function normalizePdfText(text: string): string {
-  return text
-    .normalize('NFC')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u00A0/g, ' ')
-    .replace(/[\u200B\uFEFF]/g, '')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
+import type { PdfColumnCount, PdfPageResult, PdfTextItem } from './pdf.types'
 
 export async function extractPageText(
   page: PDFPageProxy,
-  columns: PdfColumnCount,
-): Promise<string> {
+  columns?: PdfColumnCount,
+): Promise<PdfPageResult> {
   const viewport = page.getViewport({
     scale: 1,
   })
@@ -50,7 +39,5 @@ export async function extractPageText(
     })
   }
 
-  const text = buildPageText(items, viewport.width, columns)
-
-  return normalizePdfText(text)
+  return layoutPage(items, viewport.width, page.pageNumber, columns)
 }
