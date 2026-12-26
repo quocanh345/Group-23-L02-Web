@@ -63,6 +63,10 @@ export default function AiGenerateQuestionsPage() {
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [topic, setTopic] = useState('')
   const [drafts, setDrafts] = useState<AiGeneratedQuestion[]>([])
+  const [generationResult, setGenerationResult] = useState<{
+    requested: number
+    received: number
+  } | null>(null)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
 
   const [quota, setQuota] = useState<AiQuota | null>(null)
@@ -151,6 +155,10 @@ export default function AiGenerateQuestionsPage() {
       })
 
       setDrafts(response.data.questions)
+      setGenerationResult({
+        requested: count,
+        received: response.data.questions.length,
+      })
       setQuota(response.data.quota)
       setEditingIndex(null)
     } catch (err) {
@@ -300,6 +308,13 @@ export default function AiGenerateQuestionsPage() {
             </div>
           </div>
 
+          {/* Hướng dẫn nằm ngoài ai-review-grid */}
+          <p className="ai-generate-hint">
+            Lưu ý: AI có thể tạo ít câu hơn yêu cầu nếu tài liệu chưa đủ thông
+            tin hoặc câu hỏi không hợp lệ.
+          </p>
+
+          {/* Giữ nguyên phần Chủ đề */}
           <div className="ai-review-field">
             <label htmlFor="ai-document-topic">Chủ đề (không bắt buộc)</label>
             <input
@@ -351,6 +366,16 @@ export default function AiGenerateQuestionsPage() {
         <div className="ai-review-card ai-generate-preview">
           <h2>Câu hỏi đã tạo ({drafts.length})</h2>
           <p>Xem và chỉnh sửa các câu hỏi trước khi lưu.</p>
+
+          {generationResult && (
+            <p className="ai-generate-result-note" role="status">
+              {generationResult.received === generationResult.requested
+                ? `AI đã tạo đủ ${generationResult.received}/${generationResult.requested} câu hỏi hợp lệ.`
+                : `AI đã tạo ${generationResult.received}/${generationResult.requested} câu hỏi hợp lệ. Một số câu có thể không đáp ứng yêu cầu hoặc nội dung tài liệu chưa đủ.`}
+              {drafts.length !== generationResult.received &&
+                ` Hiện còn ${drafts.length} câu trong bản nháp.`}
+            </p>
+          )}
 
           {drafts.map((question, index) => (
             <article key={index} className="question-import-item">

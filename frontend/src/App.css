@@ -3255,3 +3255,21 @@
     width: 100%;
   }
 }
+
+.ai-generate-hint {
+  margin: 4px 0 16px;
+  color: #7b8095;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-generate-result-note {
+  margin: 12px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #e6defc;
+  border-radius: 10px;
+  background: #f8f5ff;
+  color: #6242a5;
+  font-size: 14px;
+  line-height: 1.6;
+}
