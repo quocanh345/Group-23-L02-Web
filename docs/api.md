@@ -126,6 +126,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
 | POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)   |
 | POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                     |
+| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi |
 | POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh |
 | **Quản trị**  |                                           |                      |                                                     |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                |
@@ -157,6 +158,14 @@ Không bao giờ có `passwordHash` hay `googleId`.
 | questionCount    | number         | Server tự đếm |
 | questionSetCount | number         | Server tự đếm |
 | createdAt        | string (ISO)   |               |
+
+| **AI**        |                                           |                      |                                                        |
+| GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                             |
+| POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)      |
+| POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                        |
+| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi    |
+| POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu  |
+| POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh    |
 
 ### Option
 
@@ -1185,7 +1194,150 @@ Dùng để kiểm tra đáp án đã lưu có đúng không. **Không tự sử
 **Lỗi:** `400`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
 ---
+### AI giải nhiều câu theo nhóm
 
+`POST /api/ai/solve-batch` · Quyền: **Chủ sở hữu** (của mọi câu trong nhóm) · Tốn **1 lượt** cho cả nhóm
+
+Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng để kiểm tra hoặc tham khảo đáp án nhanh. **Không tự sửa** câu hỏi trong database; người dùng tự xác nhận rồi gọi `PATCH /api/questions/:id`.
+
+**Body**
+
+| Trường      | Kiểu     | Bắt buộc | Ràng buộc                                                                                                     |
+| ----------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| questionIds | number[] | có       | 1–10 số nguyên dương, không trùng lặp. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự |
+
+**Ví dụ request**
+
+```json
+{
+  "questionIds": [5, 8]
+}
+```
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "questionId": 5,
+        "status": "solved",
+        "suggestedOptionId": 18,
+        "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu.",
+        "matchesSavedAnswer": true
+      },
+      {
+        "questionId": 8,
+        "status": "insufficient_context",
+        "suggestedOptionId": null,
+        "explanation": "Câu hỏi yêu cầu quan sát hình minh họa nhưng không có hình ảnh hoặc mô tả kèm theo.",
+        "matchesSavedAnswer": null
+      }
+    ],
+    "quota": {
+      "limit": 20,
+      "used": 6,
+      "remaining": 14,
+      "resetsAt": "2026-12-25T17:00:00.000Z"
+    }
+  }
+}
+```
+
+- `results` luôn giữ đúng thứ tự `questionIds` người dùng gửi lên, kể cả khi AI trả về đảo thứ tự.
+- `status: "solved"`: AI chọn được phương án (`suggestedOptionId` là ID lựa chọn thuộc câu hỏi, `matchesSavedAnswer` cho biết có khớp đáp án đang lưu hay không).
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện (ví dụ nhắc tới hình ảnh, bảng biểu hoặc đoạn văn không đi kèm); khi đó `suggestedOptionId` và `matchesSavedAnswer` là `null`, `explanation` nêu rõ dữ kiện còn thiếu.
+- Server kiểm tra quyền sở hữu với **mọi ID** và giới hạn nội dung **trước** khi kiểm tra lượt hay gọi AI. Nếu có ít nhất 1 ID không tồn tại hoặc của người khác thì trả `404 NOT_FOUND` và không trừ lượt.
+- Nếu AI trả JSON lỗi, thiếu/trùng/lạ `questionId` hoặc nhãn đáp án không thuộc câu hỏi tương ứng, server thử lại 1 lần; vẫn lỗi thì trả `502 AI_PROVIDER_ERROR` và không trừ lượt.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
+---
+### AI đề xuất đáp án cho câu hỏi nháp
+
+`POST /api/ai/solve-drafts` · Quyền: **Đăng nhập** · Tốn **1 lượt** cho cả nhóm (nếu có gọi AI)
+
+Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chưa có đáp án và chưa lưu vào database (chưa có `questionId`). Người dùng chỉ gửi riêng các câu cần đề xuất (1–10 câu mỗi nhóm), xem và duyệt đáp án trên giao diện trước khi lưu đề. Endpoint này **không tạo và không lưu** câu hỏi vào database.
+
+**Body**
+
+| Trường                 | Kiểu       | Bắt buộc | Ràng buộc                                                                                                     |
+| ---------------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| drafts                 | object[]   | có       | 1–10 phần tử. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự                      |
+| drafts[].draftId       | string     | có       | 1–100 ký tự sau khi cắt khoảng trắng hai đầu, **không trùng lặp** trong mảng `drafts`                         |
+| drafts[].content       | string     | có       | 1–5000 ký tự sau khi cắt khoảng trắng hai đầu                                                                 |
+| drafts[].options       | object[]   | có       | 2–6 phần tử; mỗi phần tử có `content` 1–1000 ký tự sau khi cắt khoảng trắng hai đầu                           |
+| drafts[].hasImage      | boolean    | không    | Mặc định `false`. Đặt `true` nếu câu nháp có ảnh đính kèm để hệ thống báo riêng, tránh AI đoán đáp án khi thiếu ảnh |
+
+**Ví dụ request**
+
+```json
+{
+  "drafts": [
+    {
+      "draftId": "draft-1",
+      "content": "TCP là giao thức thuộc loại nào?",
+      "options": [
+        { "content": "Không kết nối" },
+        { "content": "Hướng kết nối" },
+        { "content": "Quảng bá" },
+        { "content": "Mã hóa" }
+      ]
+    },
+    {
+      "draftId": "draft-2",
+      "content": "Quan sát sơ đồ mạng ở hình bên và cho biết thiết bị trung tâm là gì?",
+      "options": [
+        { "content": "Hub" },
+        { "content": "Switch" },
+        { "content": "Router" },
+        { "content": "Repeater" }
+      ]
+    }
+  ]
+}
+```
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "draftId": "draft-1",
+        "status": "solved",
+        "suggestedOptionIndex": 1,
+        "suggestedLabel": "B",
+        "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu."
+      },
+      {
+        "draftId": "draft-2",
+        "status": "insufficient_context",
+        "suggestedOptionIndex": null,
+        "suggestedLabel": null,
+        "explanation": "Câu hỏi yêu cầu quan sát sơ đồ mạng ở hình bên nhưng không có hình ảnh hoặc mô tả kèm theo."
+      }
+    ],
+    "quota": {
+      "limit": 20,
+      "used": 7,
+      "remaining": 13,
+      "resetsAt": "2026-12-26T17:00:00.000Z"
+    }
+  }
+}
+```
+
+- `results` luôn giữ đúng thứ tự `drafts` người dùng gửi lên.
+- `status: "solved"`: `suggestedOptionIndex` là chỉ số của lựa chọn trong mảng `options` (bắt đầu từ `0`), `suggestedLabel` là nhãn tương ứng (`"A"`–`"F"`).
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện hoặc thiếu hình ảnh (hoặc có `hasImage: true` khi AI chỉ xử lý văn bản); `suggestedOptionIndex` và `suggestedLabel` đều là `null`, `explanation` nêu rõ lý do để người dùng tự kiểm tra.
+- Request bị từ chối do chưa đăng nhập (`401`), dữ liệu không hợp lệ (`400`), hết lượt (`429`), lỗi phía AI (`502`), hoặc nhóm chỉ gồm các câu `hasImage: true` (không phát sinh cuộc gọi AI) đều **không bị trừ lượt**.
+- Khi lưu câu hỏi vào ngân hàng hoặc bộ đề, các API lưu câu hỏi vẫn bắt buộc mỗi câu phải có **đúng 1 đáp án đúng**.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
+
+---
 ### Tạo đề ôn từ câu sai
 
 `POST /api/ai/review-sets` · Quyền: **Chủ sở hữu** (của môn) · Tốn **1 lượt nếu `newQuestionCount > 0`**, ngược lại không tốn
