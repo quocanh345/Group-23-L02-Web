@@ -2,7 +2,11 @@ import type { Request, Response } from 'express'
 import { UnauthenticatedError } from '../../lib/errors.js'
 import { idParamSchema } from '../../lib/common.schema.js'
 import { validate } from '../../lib/validate.js'
-import { listUserQuerySchema, updateUserRoleSchema } from './admin.schema.js'
+import {
+  aiUsageStatsQuerySchema,
+  listUserQuerySchema,
+  updateUserRoleSchema,
+} from './admin.schema.js'
 import { adminService } from './admin.service.js'
 
 export const listUsers = async (req: Request, res: Response) => {
@@ -33,5 +37,15 @@ export const updateUserRole = async (req: Request, res: Response) => {
 
   return res.status(200).json({
     data: user,
+  })
+}
+
+export const getAiUsageStats = async (req: Request, res: Response) => {
+  const query = validate(aiUsageStatsQuerySchema, req.query)
+
+  const stats = await adminService.getAiUsageStats(query)
+
+  return res.status(200).json({
+    data: stats,
   })
 }
