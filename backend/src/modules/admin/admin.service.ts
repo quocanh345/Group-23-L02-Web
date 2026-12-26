@@ -1,9 +1,18 @@
 import { AppError } from '../../lib/errors.js'
+import { getVietnamDateWindow, VIETNAM_TIMEZONE } from '../ai/ai-quota.utils.js'
 import { UserRepository } from '../users/user.repository.js'
-import type { ListUsersQuery, UpdateUserRole } from './admin.schema.js'
+import { AdminStatsRepository } from './admin-stats.repository.js'
+import type {
+  AiUsageStatsQuery,
+  ListUsersQuery,
+  UpdateUserRole,
+} from './admin.schema.js'
 
 export class AdminService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly adminStatsRepository: AdminStatsRepository,
+  ) {}
 
   async listUsers(query: ListUsersQuery) {
     return await this.userRepository.findAll(query)
@@ -23,6 +32,64 @@ export class AdminService {
 
     return await this.userRepository.updateRole(targetUserId, data.role)
   }
+
+  async getAiUsageStats(query: AiUsageStatsQuery) {
+    const { startAt, endAt, from, to, dates } = getVietnamDateWindow(query.days)
+
+    const { uniqueUserCount, dailyRows } =
+      await this.adminStatsRepository.getAiUsageStats(startAt, endAt)
+
+    const rowByDate = new Map(dailyRows.map((row) => [row.date, row]))
+
+    let usageCount = 0
+    let generateCount = 0
+    let solveCount = 0
+    let reviewCount = 0
+
+    // Điền đủ chuỗi từng ngày theo giờ Việt Nam; ngày trống có mọi số đếm bằng 0
+    const daily = dates.map((date) => {
+      const row = rowByDate.get(date)
+      const dayUsage = row?.usageCount ?? 0
+      const dayUniqueUsers = row?.uniqueUserCount ?? 0
+      const dayGenerate = row?.generateCount ?? 0
+      const daySolve = row?.solveCount ?? 0
+      const dayReview = row?.reviewCount ?? 0
+
+      usageCount += dayUsage
+      generateCount += dayGenerate
+      solveCount += daySolve
+      reviewCount += dayReview
+
+      return {
+        date,
+        usageCount: dayUsage,
+        uniqueUserCount: dayUniqueUsers,
+        byAction: {
+          generate: dayGenerate,
+          solve: daySolve,
+          review: dayReview,
+        },
+      }
+    })
+
+    return {
+      days: query.days,
+      timezone: VIETNAM_TIMEZONE,
+      from,
+      to,
+      usageCount,
+      uniqueUserCount,
+      byAction: {
+        generate: generateCount,
+        solve: solveCount,
+        review: reviewCount,
+      },
+      daily,
+    }
+  }
 }
 
-export const adminService = new AdminService(new UserRepository())
+export const adminService = new AdminService(
+  new UserRepository(),
+  new AdminStatsRepository(),
+)
