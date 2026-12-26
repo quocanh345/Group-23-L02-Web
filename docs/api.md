@@ -131,6 +131,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
 | POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)   |
 | POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                     |
+| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi |
 | POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh |
 | **Quản trị**  |                                           |                      |                                                     |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                |
@@ -1195,6 +1196,65 @@ Dùng để kiểm tra đáp án đã lưu có đúng không. **Không tự sử
 
 **Lỗi:** `400`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
+---
+### AI giải nhiều câu theo nhóm
+
+`POST /api/ai/solve-batch` · Quyền: **Chủ sở hữu** (của mọi câu trong nhóm) · Tốn **1 lượt** cho cả nhóm
+
+Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng để kiểm tra hoặc tham khảo đáp án nhanh. **Không tự sửa** câu hỏi trong database; người dùng tự xác nhận rồi gọi `PATCH /api/questions/:id`.
+
+**Body**
+
+| Trường      | Kiểu     | Bắt buộc | Ràng buộc                                                                                                     |
+| ----------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| questionIds | number[] | có       | 1–10 số nguyên dương, không trùng lặp. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự |
+
+**Ví dụ request**
+
+```json
+{
+  "questionIds": [5, 8]
+}
+```
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "questionId": 5,
+        "status": "solved",
+        "suggestedOptionId": 18,
+        "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu.",
+        "matchesSavedAnswer": true
+      },
+      {
+        "questionId": 8,
+        "status": "insufficient_context",
+        "suggestedOptionId": null,
+        "explanation": "Câu hỏi yêu cầu quan sát hình minh họa nhưng không có hình ảnh hoặc mô tả kèm theo.",
+        "matchesSavedAnswer": null
+      }
+    ],
+    "quota": {
+      "limit": 20,
+      "used": 6,
+      "remaining": 14,
+      "resetsAt": "2026-12-25T17:00:00.000Z"
+    }
+  }
+}
+```
+
+- `results` luôn giữ đúng thứ tự `questionIds` người dùng gửi lên, kể cả khi AI trả về đảo thứ tự.
+- `status: "solved"`: AI chọn được phương án (`suggestedOptionId` là ID lựa chọn thuộc câu hỏi, `matchesSavedAnswer` cho biết có khớp đáp án đang lưu hay không).
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện (ví dụ nhắc tới hình ảnh, bảng biểu hoặc đoạn văn không đi kèm); khi đó `suggestedOptionId` và `matchesSavedAnswer` là `null`, `explanation` nêu rõ dữ kiện còn thiếu.
+- Server kiểm tra quyền sở hữu với **mọi ID** và giới hạn nội dung **trước** khi kiểm tra lượt hay gọi AI. Nếu có ít nhất 1 ID không tồn tại hoặc của người khác thì trả `404 NOT_FOUND` và không trừ lượt.
+- Nếu AI trả JSON lỗi, thiếu/trùng/lạ `questionId` hoặc nhãn đáp án không thuộc câu hỏi tương ứng, server thử lại 1 lần; vẫn lỗi thì trả `502 AI_PROVIDER_ERROR` và không trừ lượt.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 ---
 
 ### Tạo đề ôn từ câu sai
