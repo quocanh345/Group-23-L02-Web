@@ -37,6 +37,8 @@ export default function MainLayout() {
 
           <NavLink to="/exams/manual">Tạo đề thủ công</NavLink>
 
+          <NavLink to="/exams/ai?mode=document">Tạo đề tự động</NavLink>
+
           <NavLink to="/exams/start">Chế độ làm bài</NavLink>
 
           <NavLink to="/history">Lịch sử làm bài</NavLink>
