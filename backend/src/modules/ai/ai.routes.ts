@@ -4,6 +4,7 @@ import {
   generateQuestions,
   getAiQuota,
   solveBatch,
+  solveDrafts,
   solveQuestion,
   createReviewSet,
 } from './ai.controller.js'
@@ -17,6 +18,8 @@ aiRouter.post('/generate-questions', authenticate, generateQuestions)
 aiRouter.post('/solve', authenticate, solveQuestion)
 
 aiRouter.post('/solve-batch', authenticate, solveBatch)
+
+aiRouter.post('/solve-drafts', authenticate, solveDrafts)
 
 aiRouter.post('/review-sets', authenticate, createReviewSet)
 
