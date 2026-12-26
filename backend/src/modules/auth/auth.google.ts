@@ -16,6 +16,7 @@ export type GoogleLoginErrorReason =
   | 'invalid_state'
   | 'email_unverified'
   | 'account_conflict'
+  | 'account_locked'
   | 'failed'
 
 export class GoogleLoginError extends Error {
