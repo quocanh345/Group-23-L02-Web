@@ -82,3 +82,20 @@ export const parseQuestions = (req: Request, res: Response) => {
     data: result,
   })
 }
+
+export const getQuestionImage = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const { id } = validate(idParamSchema, req.params)
+
+  const image = await questionService.getImage(userId, id)
+
+  return res
+    .status(200)
+    .set({
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    .type('image/webp')
+    .send(Buffer.from(image))
+}

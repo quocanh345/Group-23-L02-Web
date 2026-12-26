@@ -1,10 +1,12 @@
 import prisma from '../../lib/prisma.js'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { CreateQuestion } from '../questions/question.schema.js'
+import type { QuestionImageData } from '../../lib/question-image.js'
 import type {
   CreateQuestionSet,
   UpdateQuestionSet,
   ListQuestionSetsQuery,
+  ImportQuestionSet,
 } from './question-set.schema.js'
 
 const summaryInclude = {
@@ -15,8 +17,10 @@ const summaryInclude = {
 
 const detailInclude = {
   ...summaryInclude,
+
   setQuestions: {
     orderBy: { position: 'asc' },
+
     include: {
       question: {
         include: {
@@ -27,7 +31,19 @@ const detailInclude = {
               isCorrect: true,
               position: true,
             },
+
             orderBy: { position: 'asc' },
+          },
+
+          images: {
+            select: {
+              id: true,
+              position: true,
+            },
+
+            orderBy: {
+              position: 'asc',
+            },
           },
         },
       },
@@ -108,6 +124,54 @@ export class QuestionSetRepository {
           })),
         },
       },
+      include: detailInclude,
+    })
+  }
+
+  async importQuestions(
+    subjectId: number,
+    data: ImportQuestionSet,
+    processedImages: QuestionImageData[][],
+  ) {
+    return prisma.questionSet.create({
+      data: {
+        subjectId,
+        title: data.title,
+        type: 'manual',
+
+        setQuestions: {
+          create: data.questions.map((question, index) => ({
+            position: index + 1,
+
+            question: {
+              create: {
+                subjectId,
+                content: question.content,
+                explanation: question.explanation ?? null,
+                topic: question.topic ?? null,
+                difficulty: question.difficulty ?? 'medium',
+                source: 'manual',
+
+                answerOptions: {
+                  create: question.options.map((option, optionIndex) => ({
+                    content: option.content,
+                    isCorrect: option.isCorrect,
+                    position: optionIndex + 1,
+                  })),
+                },
+
+                images: {
+                  create: processedImages[index].map((image, imageIndex) => ({
+                    data: image,
+                    position: imageIndex + 1,
+                  })),
+                },
+              },
+            },
+          })),
+        },
+      },
+
       include: detailInclude,
     })
   }

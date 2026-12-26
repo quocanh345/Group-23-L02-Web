@@ -3,6 +3,10 @@ import { questionsApi } from '../api/questions'
 import type { ParseQuestionWarning } from '../api/questions'
 import type { QuestionInput } from '../api/types'
 import QuestionForm from './QuestionForm'
+import { useNavigate } from 'react-router'
+import PdfTextInput from './PdfTextInput'
+import { questionSetsApi } from '../api/questionSets'
+import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
 
 interface QuestionImportFormProps {
   subjectId: number
@@ -25,42 +29,143 @@ export default function QuestionImportForm({
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const navigate = useNavigate()
 
-  async function handleParse() {
-    if (!text.trim()) {
-      setError('Vui lòng dán nội dung câu hỏi.')
-      return
+  const [title, setTitle] = useState('')
+
+  const [readingPdf, setReadingPdf] = useState(false)
+  const [sourceLines, setSourceLines] = useState<PdfSourceLine[]>([])
+  const [skippedLines, setSkippedLines] = useState<
+    { line: number; text: string }[]
+  >([])
+
+  async function parseSource(
+    input: string,
+    pdf?: {
+      result: PdfTextResult
+      fileName: string
+      signal: AbortSignal
+    },
+  ): Promise<boolean> {
+    if (parsing || saving || editingIndex !== null) {
+      return false
     }
 
-    if (text.length > 50000) {
+    if (!input.trim()) {
+      setError('Vui lòng nhập nội dung câu hỏi.')
+      return false
+    }
+
+    if (input.length > 50000) {
       setError('Văn bản không được vượt quá 50.000 ký tự.')
-      return
+      return false
     }
 
-    const textToParse = text
+    if (!pdf && input === parsedText && drafts.length > 0) {
+      return true
+    }
+
+    if (
+      (drafts.length > 0 || (pdf && text.trim())) &&
+      !window.confirm(
+        'Phân tích thành công sẽ thay thế nội dung và bản nháp hiện tại. Bạn có muốn tiếp tục?',
+      )
+    ) {
+      return false
+    }
 
     setParsing(true)
     setError('')
-    setFoundNothing(false)
-    setDrafts([])
-    setWarnings([])
+    setSaveError('')
 
     try {
-      const response = await questionsApi.parse(textToParse)
-      const parsedQuestions = response.data.questions
-      const parseWarnings = response.data.warnings
+      pdf?.signal.throwIfAborted()
 
-      setDrafts(parsedQuestions)
+      const response = await questionsApi.parse(input)
+
+      pdf?.signal.throwIfAborted()
+
+      const {
+        questions,
+        warnings: parseWarnings,
+        skippedLines: ignoredLines,
+      } = response.data
+
+      if (questions.length === 0) {
+        setError(
+          'Không tìm thấy câu hỏi. Vui lòng kiểm tra định dạng hoặc chỉnh bố cục trong phần nâng cao.',
+        )
+
+        if (drafts.length === 0 && (!pdf || !text.trim())) {
+          setFoundNothing(true)
+          setWarnings(parseWarnings)
+          setSkippedLines(ignoredLines ?? [])
+
+          if (pdf) {
+            setText(input)
+            setSourceLines(pdf.result.sourceLines)
+          } else {
+            setSourceLines([])
+          }
+        }
+
+        return false
+      }
+
+      // Chỉ thay thế bản nháp sau khi phân tích thành công.
+      setText(input)
+      setParsedText(input)
+      setDrafts(questions)
       setWarnings(parseWarnings)
-      setFoundNothing(parsedQuestions.length === 0)
-      setParsedText(textToParse)
+      setSkippedLines(ignoredLines ?? [])
+      setFoundNothing(false)
+      setEditingIndex(null)
+
+      if (pdf) {
+        setSourceLines(pdf.result.sourceLines)
+
+        setTitle(
+          pdf.fileName
+            .replace(/\.pdf$/i, '')
+            .trim()
+            .slice(0, 200),
+        )
+      } else {
+        setSourceLines([])
+      }
+
+      return true
     } catch (err) {
+      if (pdf?.signal.aborted) {
+        return false
+      }
+
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
       )
+
+      return false
     } finally {
       setParsing(false)
     }
+  }
+
+  async function handlePdfExtract(
+    result: PdfTextResult,
+    fileName: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return parseSource(result.text, {
+      result,
+      fileName,
+      signal,
+    })
+  }
+
+  async function handleParse() {
+    if (readingPdf) return
+
+    await parseSource(text)
   }
 
   function handleSaveDraft(index: number, updated: QuestionInput) {
@@ -121,7 +226,9 @@ export default function QuestionImportForm({
     })
 
   async function handleBulkSave() {
-    if (!canSave || saving || editingIndex !== null) return
+    if (!canSave || saving || readingPdf || parsing || editingIndex !== null) {
+      return
+    }
 
     setSaving(true)
     setSaveError('')
@@ -140,9 +247,60 @@ export default function QuestionImportForm({
     }
   }
 
+  async function handleCreateQuestionSet() {
+    if (!canSave || saving || readingPdf || parsing || editingIndex !== null) {
+      return
+    }
+
+    const normalizedTitle = title.trim()
+
+    if (!normalizedTitle) {
+      setSaveError('Vui lòng nhập tên đề kiểm tra.')
+      return
+    }
+
+    if (normalizedTitle.length > 200) {
+      setSaveError('Tên đề không được vượt quá 200 ký tự.')
+      return
+    }
+
+    setSaving(true)
+    setSaveError('')
+
+    try {
+      const response = await questionSetsApi.importQuestions(subjectId, {
+        title: normalizedTitle,
+        questions: drafts,
+      })
+
+      const createdSet = response.data
+
+      navigate(`/exams/start?subjectId=${subjectId}&setId=${createdSet.id}`, {
+        replace: true,
+      })
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Không thể tạo đề kiểm tra.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <section className="question-import-form">
-      <h2>Nhập nhiều câu hỏi từ văn bản</h2>
+      <h2>Nhập câu hỏi từ PDF hoặc văn bản</h2>
+
+      <PdfTextInput
+        onExtract={handlePdfExtract}
+        maxCharacters={50000}
+        disabled={parsing || saving || editingIndex !== null}
+        onReadingChange={setReadingPdf}
+      />
+
+      <p>
+        Bạn cũng có thể dán trực tiếp nội dung đề thi vào ô văn bản bên dưới.
+      </p>
 
       <p>
         Dán các câu hỏi trắc nghiệm theo định dạng bên dưới. Bạn có thể xem
@@ -165,6 +323,8 @@ D. Mã hóa
       <textarea
         id="question-import-text"
         value={text}
+        disabled={readingPdf || parsing || saving}
+
         onChange={(event) => {
           setText(event.target.value)
           setError('')
@@ -196,13 +356,49 @@ D. Mã hóa
 
         <button
           type="button"
-          disabled={parsing || !text.trim()}
+          disabled={
+            readingPdf ||
+            parsing ||
+            saving ||
+            editingIndex !== null ||
+            !text.trim() ||
+            (text === parsedText && drafts.length > 0)
+          }
           onClick={() => void handleParse()}
         >
-          {parsing ? 'Đang phân tích...' : 'Phân tích văn bản'}
+          {parsing ? 'Đang phân tích...' : 'Phân tích câu hỏi'}
         </button>
       </div>
+      {!sourceChanged && skippedLines.length > 0 && (
+        <div className="question-import-warnings" role="alert">
+          <h3>Có {skippedLines.length} dòng chưa được nhận dạng</h3>
 
+          <p>Vui lòng kiểm tra để tránh bỏ sót nội dung câu hỏi.</p>
+
+          <details>
+            <summary>Xem các dòng bị bỏ qua</summary>
+
+            <ul>
+              {skippedLines.map((item, index) => {
+                const source = sourceLines[item.line - 1]
+
+                return (
+                  <li key={`${item.line}-${index}`}>
+                    <strong>
+                      Dòng {item.line}
+                      {source &&
+                        ` · Trang ${source.page} · Cột ${source.column}`}
+                      {': '}
+                    </strong>
+
+                    {item.text}
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
+        </div>
+      )}
       {(foundNothing || warnings.length > 0) && (
         <div className="question-import-warnings" role="alert">
           <h3>
@@ -266,6 +462,7 @@ D. Mã hóa
                 <div className="question-import-item-actions">
                   <button
                     type="button"
+                    disabled={readingPdf || parsing || saving}
                     onClick={() =>
                       setEditingIndex(editingIndex === index ? null : index)
                     }
@@ -275,6 +472,7 @@ D. Mã hóa
 
                   <button
                     type="button"
+                    disabled={readingPdf || parsing || saving}
                     className="question-import-delete-button"
                     onClick={() => handleDeleteDraft(index)}
                   >
@@ -322,16 +520,56 @@ D. Mã hóa
             )
           )}
 
-          <div className="question-import-save-actions">
-            <button
-              type="button"
-              disabled={!canSave || saving || editingIndex !== null}
-              onClick={() => void handleBulkSave()}
-            >
-              {saving
-                ? 'Đang lưu...'
-                : `Lưu ${drafts.length} câu hỏi vào ngân hàng`}
-            </button>
+          <div className="question-import-create-set">
+            <label htmlFor="import-set-title">Tên đề kiểm tra</label>
+
+            <input
+              id="import-set-title"
+              type="text"
+              value={title}
+              maxLength={200}
+              disabled={saving || readingPdf || parsing}
+              placeholder="Ví dụ: Đề thi thử Mạng máy tính số 1"
+              onChange={(event) => {
+                setTitle(event.target.value)
+                setSaveError('')
+              }}
+            />
+
+            <p>{title.length} / 200 ký tự</p>
+
+            <div className="question-import-save-actions">
+              <button
+                type="button"
+                disabled={
+                  !canSave ||
+                  saving ||
+                  parsing ||
+                  readingPdf ||
+                  editingIndex !== null
+                }
+                onClick={() => void handleBulkSave()}
+              >
+                Chỉ lưu vào ngân hàng
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  !canSave ||
+                  saving ||
+                  parsing ||
+                  readingPdf ||
+                  editingIndex !== null ||
+                  !title.trim()
+                }
+                onClick={() => void handleCreateQuestionSet()}
+              >
+                {saving
+                  ? 'Đang lưu...'
+                  : `Lưu và tạo đề (${drafts.length} câu)`}
+              </button>
+            </div>
           </div>
         </div>
       )}
