@@ -34,7 +34,7 @@ export const register = async (req: Request, res: Response) => {
   const data = validate(registerSchema, req.body)
 
   //Gọi service đăng ký
-  const { user, sessionVersion } = await authService.register({
+  const user = await authService.register({
     email: data.email,
     password: data.password,
     fullName: data.fullName,
@@ -44,7 +44,6 @@ export const register = async (req: Request, res: Response) => {
   const accessToken = generateAccessToken({
     userId: user.id,
     role: user.role,
-    sessionVersion,
   })
   //Lưu JWT trong HTTPOnly Cookie
   res.cookie(COOKIE_NAME, accessToken, cookieOptions)
@@ -57,7 +56,7 @@ export const login = async (req: Request, res: Response) => {
   const data = validate(loginSchema, req.body)
 
   //Gọi service đăng nhập
-  const { user, sessionVersion } = await authService.login({
+  const user = await authService.login({
     email: data.email,
     password: data.password,
   })
@@ -66,7 +65,6 @@ export const login = async (req: Request, res: Response) => {
   const accessToken = generateAccessToken({
     userId: user.id,
     role: user.role,
-    sessionVersion,
   })
 
   res.cookie(COOKIE_NAME, accessToken, cookieOptions)
@@ -201,12 +199,11 @@ export const googleCallback = async (req: Request, res: Response) => {
       saved.codeVerifier,
     )
 
-    const { user, sessionVersion } = await authService.loginWithGoogle(profile)
+    const user = await authService.loginWithGoogle(profile)
 
     const accessToken = generateAccessToken({
       userId: user.id,
       role: user.role,
-      sessionVersion,
     })
 
     res.cookie(COOKIE_NAME, accessToken, cookieOptions)

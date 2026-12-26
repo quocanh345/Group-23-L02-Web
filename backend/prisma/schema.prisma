@@ -21,13 +21,6 @@ enum UserRole {
   @@map("user_role")
 }
 
-enum UserStatus {
-  active
-  locked
-
-  @@map("user_status")
-}
-
 enum QuestionSetType {
   manual
   ai
@@ -69,45 +62,21 @@ enum AiAction {
 // ---------- Tài khoản ----------
 
 model User {
-  id             Int        @id @default(autoincrement())
-  email          String     @unique @db.VarChar(255)
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(255)
   // Trống với tài khoản chỉ đăng nhập bằng Google
-  passwordHash   String?    @map("password_hash") @db.VarChar(255)
+  passwordHash String?  @map("password_hash") @db.VarChar(255)
   // Mã tài khoản Google (trường "sub" trong id_token), trống nếu chưa liên kết
-  googleId       String?    @unique @map("google_id") @db.VarChar(255)
-  fullName       String     @map("full_name") @db.VarChar(100)
-  role           UserRole   @default(learner)
-  // Tài khoản bị khóa không đăng nhập được và mọi phiên đang mở bị từ chối
-  status         UserStatus @default(active)
-  // JWT đăng nhập mang số này. Tăng lên để thu hồi mọi phiên đang mở
-  // (khóa tài khoản, đặt lại mật khẩu): JWT mang số cũ hết hiệu lực.
-  sessionVersion Int        @default(0) @map("session_version")
-  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  googleId     String?  @unique @map("google_id") @db.VarChar(255)
+  fullName     String   @map("full_name") @db.VarChar(100)
+  role         UserRole @default(learner)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  subjects            Subject[]
-  attempts            Attempt[]
-  aiUsages            AiUsage[]
-  passwordResetTokens PasswordResetToken[]
+  subjects Subject[]
+  attempts Attempt[]
+  aiUsages AiUsage[]
 
   @@map("users")
-}
-
-// Yêu cầu đặt lại mật khẩu qua email (#198). Chỉ lưu SHA-256 của mã gửi trong
-// email, không lưu mã gốc. Mã dùng được khi used_at trống và chưa hết hạn.
-model PasswordResetToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
-  tokenHash String    @unique @map("token_hash") @db.Char(64)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
-  // Lúc mã được dùng hoặc bị vô hiệu (gửi mã mới, đặt lại mật khẩu xong)
-  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
-  @@map("password_reset_tokens")
 }
 
 // ---------- Nội dung học ----------

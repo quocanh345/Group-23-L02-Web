@@ -41,8 +41,6 @@ Nhóm chốt cách đăng nhập ở issue #8. Hiện tài liệu giả định:
 - Đăng nhập thành công thì server đặt cookie **`access_token`** chứa JWT, với `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy production. Hết hạn sau 7 ngày.
 - Trình duyệt tự gửi cookie ở mọi request; frontend không tự lưu token.
 - Không cần thêm bảng nào trong database.
-- Ở mỗi request cần đăng nhập, server còn kiểm tra trong database: tài khoản còn tồn tại, chưa bị khóa, và phiên chưa bị thu hồi (`sessionVersion` trong JWT khớp với `users.session_version`). Sai một trong ba điều kiện thì trả `401 UNAUTHENTICATED` và xóa cookie. Khóa tài khoản sẽ thu hồi mọi phiên đang mở (xem [mục 10](#10-quản-trị)).
-- Vai trò cũng được đọc lại từ database ở mỗi request, nên đổi vai trò có hiệu lực ngay, không cần đăng nhập lại.
 
 Nếu nhóm chọn header `Authorization: Bearer <token>` thay cho cookie, chỉ phần này và các endpoint ở mục 3 thay đổi: server trả token trong body, frontend tự lưu và gửi kèm ở mỗi request.
 
@@ -69,17 +67,14 @@ Nhóm chốt con số này ở issue #9. Hiện tài liệu giả định:
 
 Bổ sung cho bảng mã lỗi chung ở [`api_convention.md` mục 5](api_convention.md#5-mã-trạng-thái-và-mã-lỗi). Khi đã có mã riêng thì dùng mã riêng, không dùng mã chung `CONFLICT`.
 
-| HTTP | `code`                      | Khi nào                                       |
-| ---- | --------------------------- | --------------------------------------------- |
-| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                 |
-| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp  |
-| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi            |
-| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm một đề không có câu nào           |
-| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào             |
-| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình           |
-| 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa |
-| 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình         |
-| 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng           |
+| HTTP | `code`                      | Khi nào                                      |
+| ---- | --------------------------- | -------------------------------------------- |
+| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                |
+| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp |
+| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi           |
+| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm một đề không có câu nào          |
+| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào            |
+| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình          |
 
 Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`) nằm trong bảng chung ở `api_convention.md`.
 
@@ -135,7 +130,6 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | **Quản trị**  |                                           |                      |                                                     |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                |
 | PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                              |
-| PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                         |
 
 ---
 
@@ -143,16 +137,15 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 
 ### User
 
-| Trường    | Kiểu                     | Ghi chú                                |
-| --------- | ------------------------ | -------------------------------------- |
-| id        | number                   |                                        |
-| email     | string                   |                                        |
-| fullName  | string                   |                                        |
-| role      | `"learner"` \| `"admin"` |                                        |
-| status    | `"active"` \| `"locked"` | Tài khoản bị khóa không đăng nhập được |
-| createdAt | string (ISO)             |                                        |
+| Trường    | Kiểu                     | Ghi chú |
+| --------- | ------------------------ | ------- |
+| id        | number                   |         |
+| email     | string                   |         |
+| fullName  | string                   |         |
+| role      | `"learner"` \| `"admin"` |         |
+| createdAt | string (ISO)             |         |
 
-Không bao giờ có `passwordHash`, `googleId` hay `sessionVersion`.
+Không bao giờ có `passwordHash` hay `googleId`.
 
 ### Subject
 
@@ -318,11 +311,9 @@ Database không kết nối được thì trả `503` với `{ "data": { "status
 
 **200 OK**: trả `User`, đặt cookie.
 
-**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 ACCOUNT_LOCKED`
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`
 
 Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng". Tài khoản chỉ đăng nhập bằng Google (chưa có mật khẩu) cũng trả lỗi này.
-
-Tài khoản bị khóa: đúng mật khẩu thì trả `403 ACCOUNT_LOCKED` và không đặt cookie; sai mật khẩu vẫn trả `401` như trên, để người không biết mật khẩu không dò được tài khoản nào đang bị khóa.
 
 ---
 
@@ -348,7 +339,6 @@ Google tự chuyển về đây kèm `code` và `state`. Server kiểm tra `stat
 | Tài khoản Google đã liên kết                           | Đăng nhập vào tài khoản đó                                                       |
 | Email trùng tài khoản có sẵn, Google đã xác minh email | Gộp: gắn Google vào tài khoản đó; mật khẩu cũ (nếu có) vẫn dùng được             |
 | Email chưa có trong hệ thống                           | Tạo tài khoản mới: `role = learner`, không có mật khẩu, `fullName` lấy từ Google |
-| Tài khoản (đã liên kết hoặc trùng email) đang bị khóa  | Từ chối với mã `account_locked`, không gắn Google vào tài khoản đó               |
 
 Thành công: đặt cookie `access_token` như đăng nhập thường, rồi `302` về `{CORS_ORIGIN}{redirect}`.
 
@@ -361,7 +351,6 @@ Thất bại: `302` về `{CORS_ORIGIN}/login?oauthError=<mã>`:
 | `invalid_state`    | Cookie tạm hết hạn, bị mất, hoặc `state` không khớp |
 | `email_unverified` | Google chưa xác minh email, mà email chưa liên kết  |
 | `account_conflict` | Email đã gắn với một tài khoản Google khác          |
-| `account_locked`   | Tài khoản bị khóa                                   |
 | `failed`           | Gọi Google lỗi, quá 10 giây, hoặc lỗi khác          |
 
 ---
@@ -1234,9 +1223,9 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 
 `GET /api/admin/users` · Quyền: **Admin**
 
-**Query:** `page`, `pageSize`, `q` (tìm trong `email` và `fullName`), `role`, `status` (`active` \| `locked`), `sort` (mặc định `-createdAt`). Các bộ lọc dùng kết hợp được với nhau.
+**Query:** `page`, `pageSize`, `q` (tìm trong `email` và `fullName`), `role`, `sort` (mặc định `-createdAt`)
 
-**200 OK**: `data` là `User[]` (có `status` của từng người), kèm `meta`.
+**200 OK**: `data` là `User[]`, kèm `meta`.
 
 **Lỗi:** `400`, `401`, `403 FORBIDDEN`
 
@@ -1251,35 +1240,3 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 **200 OK**: trả `User`.
 
 **Lỗi:** `400`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CANNOT_CHANGE_OWN_ROLE`
-
----
-
-### Khóa, mở khóa tài khoản
-
-`PATCH /api/admin/users/:id/status` · Quyền: **Admin**
-
-**Body:** `status` (`"active"` \| `"locked"`, bắt buộc)
-
-```json
-{ "status": "locked" }
-```
-
-**200 OK**: trả `User` sau khi cập nhật.
-
-| Thao tác           | Ảnh hưởng                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Khóa (`locked`)    | Thu hồi ngay mọi phiên đang mở của tài khoản đó: request kế tiếp nhận `401`. Không đăng nhập được bằng mật khẩu (`403 ACCOUNT_LOCKED`) hay bằng Google (`oauthError=account_locked`) |
-| Mở khóa (`active`) | Đăng nhập lại được. Phiên cũ **không** dùng lại được, phải đăng nhập lại                                                                                                             |
-
-- Không xóa môn học, đề hay lịch sử làm bài; không đổi vai trò hay mật khẩu.
-- Gửi đúng trạng thái đang có (ví dụ khóa tài khoản đã khóa) thì vẫn trả `200`, không thu hồi phiên thêm lần nữa.
-- Luôn còn ít nhất một admin đang hoạt động. Hai admin khóa nhau cùng lúc thì chỉ một lệnh thành công; lệnh kia trả `401` vì người gửi vừa bị khóa.
-
-**Lỗi:**
-
-- `400 VALIDATION_ERROR`: `id` hoặc `status` không hợp lệ (`details[].field` là `status`).
-- `401 UNAUTHENTICATED`: chưa đăng nhập, hoặc chính admin gửi yêu cầu vừa bị khóa.
-- `403 FORBIDDEN`: không phải admin.
-- `404 NOT_FOUND`: không có người dùng này.
-- `409 CANNOT_CHANGE_OWN_STATUS`: tự khóa hoặc mở khóa chính mình.
-- `409 LAST_ACTIVE_ADMIN`: khóa admin đang hoạt động cuối cùng.

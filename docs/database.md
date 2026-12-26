@@ -13,7 +13,6 @@ erDiagram
     users ||--o{ subjects : "tạo"
     users ||--o{ attempts : "làm bài"
     users ||--o{ ai_usage : "gọi AI"
-    users ||--o{ password_reset_tokens : "xin đặt lại mật khẩu"
     subjects ||--o{ questions : "chứa"
     subjects ||--o{ question_sets : "chứa"
     question_sets ||--o{ set_questions : "gồm"
@@ -31,16 +30,6 @@ erDiagram
         varchar google_id UK "mã tài khoản Google, NULL nếu chưa liên kết"
         varchar full_name "tối đa 100"
         user_role role "learner | admin, mặc định learner"
-        user_status status "active | locked, mặc định active"
-        int session_version "tăng khi thu hồi phiên, mặc định 0"
-        timestamptz created_at
-    }
-    password_reset_tokens {
-        int id PK
-        int user_id FK "users.id"
-        char token_hash UK "SHA-256 của mã, 64 ký tự hex"
-        timestamptz expires_at
-        timestamptz used_at "NULL khi chưa dùng"
         timestamptz created_at
     }
     subjects {
@@ -112,18 +101,17 @@ Ký hiệu quan hệ: `||` đúng 1, `|o` 0 hoặc 1, `o{` 0 hoặc nhiều, `|{
 
 Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và field `camelCase` (ví dụ cột `password_hash` là field `passwordHash`).
 
-| Bảng                    | Model Prisma         | Mỗi dòng là                                                |
-| ----------------------- | -------------------- | ---------------------------------------------------------- |
-| `users`                 | `User`               | Một tài khoản                                              |
-| `subjects`              | `Subject`            | Một môn học do một người tạo                               |
-| `questions`             | `Question`           | Một câu hỏi trong ngân hàng câu hỏi của môn                |
-| `answer_options`        | `AnswerOption`       | Một lựa chọn (A, B, C...) của một câu hỏi                  |
-| `question_sets`         | `QuestionSet`        | Một đề                                                     |
-| `set_questions`         | `SetQuestion`        | "Câu X nằm trong đề Y ở vị trí Z"                          |
-| `attempts`              | `Attempt`            | Một lần một người làm một đề                               |
-| `attempt_answers`       | `AttemptAnswer`      | Một câu đã trả lời trong một lần làm bài                   |
-| `ai_usage`              | `AiUsage`            | Một lần gọi AI thành công, dùng để giới hạn lượt theo ngày |
-| `password_reset_tokens` | `PasswordResetToken` | Một mã đặt lại mật khẩu đã cấp cho một tài khoản           |
+| Bảng              | Model Prisma    | Mỗi dòng là                                                |
+| ----------------- | --------------- | ---------------------------------------------------------- |
+| `users`           | `User`          | Một tài khoản                                              |
+| `subjects`        | `Subject`       | Một môn học do một người tạo                               |
+| `questions`       | `Question`      | Một câu hỏi trong ngân hàng câu hỏi của môn                |
+| `answer_options`  | `AnswerOption`  | Một lựa chọn (A, B, C...) của một câu hỏi                  |
+| `question_sets`   | `QuestionSet`   | Một đề                                                     |
+| `set_questions`   | `SetQuestion`   | "Câu X nằm trong đề Y ở vị trí Z"                          |
+| `attempts`        | `Attempt`       | Một lần một người làm một đề                               |
+| `attempt_answers` | `AttemptAnswer` | Một câu đã trả lời trong một lần làm bài                   |
+| `ai_usage`        | `AiUsage`       | Một lần gọi AI thành công, dùng để giới hạn lượt theo ngày |
 
 ## Kiểu dữ liệu
 
@@ -136,16 +124,15 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 
 ### Độ dài tối đa của cột chuỗi
 
-| Cột                                | Kiểu           |
-| ---------------------------------- | -------------- |
-| `users.email`                      | `varchar(255)` |
-| `users.password_hash`              | `varchar(255)` |
-| `users.google_id`                  | `varchar(255)` |
-| `users.full_name`                  | `varchar(100)` |
-| `subjects.name`                    | `varchar(150)` |
-| `question_sets.title`              | `varchar(200)` |
-| `questions.topic`                  | `varchar(100)` |
-| `password_reset_tokens.token_hash` | `char(64)`     |
+| Cột                   | Kiểu           |
+| --------------------- | -------------- |
+| `users.email`         | `varchar(255)` |
+| `users.password_hash` | `varchar(255)` |
+| `users.google_id`     | `varchar(255)` |
+| `users.full_name`     | `varchar(100)` |
+| `subjects.name`       | `varchar(150)` |
+| `question_sets.title` | `varchar(200)` |
+| `questions.topic`     | `varchar(100)` |
 
 Các cột chuỗi còn lại dùng `text`. Giới hạn độ dài khi nhận dữ liệu từ người dùng (ví dụ nội dung câu hỏi tối đa 5000 ký tự) do API kiểm tra, ghi ở `docs/api.md`.
 
@@ -154,7 +141,6 @@ Các cột chuỗi còn lại dùng `text`. Giới hạn độ dài khi nhận d
 | Enum trong database | Enum trong Prisma | Giá trị                       | Dùng ở cột             | Mặc định          |
 | ------------------- | ----------------- | ----------------------------- | ---------------------- | ----------------- |
 | `user_role`         | `UserRole`        | `learner`, `admin`            | `users.role`           | `learner`         |
-| `user_status`       | `UserStatus`      | `active`, `locked`            | `users.status`         | `active`          |
 | `question_set_type` | `QuestionSetType` | `manual`, `ai`, `review`      | `question_sets.type`   | `manual`          |
 | `difficulty`        | `Difficulty`      | `easy`, `medium`, `hard`      | `questions.difficulty` | `medium`          |
 | `question_source`   | `QuestionSource`  | `manual`, `ai`                | `questions.source`     | `manual`          |
@@ -173,25 +159,19 @@ Thêm giá trị mới vào enum cần một migration mới.
 6. **Giới hạn lượt AI** bằng cách đếm số dòng `ai_usage` của người dùng trong ngày.
 7. **`attempt_answers.is_correct` được lưu lại lúc làm bài**, không tính lại từ đáp án hiện tại. Nhờ vậy sửa đáp án của câu hỏi sau này không làm thay đổi kết quả các bài đã làm.
 8. **Đăng nhập bằng Google lưu ngay trên `users`**, không tách bảng riêng, vì dự án chỉ dùng một nhà cung cấp. `google_id` là trường `sub` trong `id_token` của Google: không đổi kể cả khi người dùng đổi email Google. Tài khoản tạo bằng Google có `password_hash = NULL`; tài khoản có sẵn được gộp thì giữ nguyên mật khẩu.
-9. **Khóa tài khoản và thu hồi phiên dùng `users.status` và `users.session_version`.** JWT mang theo `session_version` lúc đăng nhập; mỗi request cần đăng nhập đọc lại `status`, `role`, `session_version` của người đó và từ chối nếu tài khoản bị khóa hoặc số không khớp. Muốn thu hồi mọi phiên của một người thì chỉ cần tăng `session_version` lên 1, không cần lưu danh sách token đã cấp. Khóa tài khoản tăng số này trong cùng giao dịch; mở khóa thì không giảm lại, nên phiên cũ không dùng lại được. Khóa không xóa dữ liệu học tập và không đổi vai trò hay mật khẩu.
-10. **Mã đặt lại mật khẩu chỉ lưu dạng băm** (`token_hash`, SHA-256), không lưu mã gốc, để lộ database cũng không dùng được mã. Mã gốc chỉ gửi cho người dùng. Mỗi mã dùng một lần (`used_at`) và có hạn (`expires_at`). Quy ước cho tính năng đặt lại mật khẩu:
-    - Cấp mã mới thì đánh dấu `used_at` cho các mã cũ còn hiệu lực của người đó, để chỉ mã mới nhất dùng được.
-    - Dùng mã: trong **một giao dịch**, đánh dấu `used_at` của mã, cập nhật `password_hash`, tăng `session_version` (đăng xuất mọi nơi) và vô hiệu các mã còn lại của người đó.
-    - Đặt lại mật khẩu **không đổi `status`**: tài khoản đang bị khóa vẫn bị khóa, chỉ admin mở khóa được.
-    - Mã hết hạn hoặc đã dùng có thể xóa định kỳ; chỉ mục `expires_at` phục vụ việc này.
 
 ## Quy tắc khi xóa
 
 Mọi khóa ngoại dùng `ON DELETE CASCADE` (xóa dòng cha thì xóa luôn dòng con), trừ `attempt_answers.selected_option_id` dùng `ON DELETE SET NULL`.
 
-| Khi xóa                       | Bị xóa theo                                                                                                 | Bị đổi                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Một tài khoản (`users`)       | Toàn bộ môn học, câu hỏi, đề, lượt làm bài, câu trả lời, `ai_usage` và `password_reset_tokens` của người đó |                                                                            |
-| Một môn học (`subjects`)      | Câu hỏi, đáp án, đề của môn, các lượt làm đề đó và câu trả lời                                              |                                                                            |
-| Một đề (`question_sets`)      | Dòng `set_questions` của đề, **các lượt làm đề đó và câu trả lời**                                          | Câu hỏi vẫn còn trong ngân hàng của môn                                    |
-| Một câu hỏi (`questions`)     | Đáp án của câu, dòng `set_questions` chứa câu, **mọi câu trả lời cho câu đó trong lịch sử**                 |                                                                            |
-| Một đáp án (`answer_options`) |                                                                                                             | `attempt_answers.selected_option_id` thành `NULL`, `is_correct` giữ nguyên |
-| Một lượt làm bài (`attempts`) | Các câu trả lời của lượt đó                                                                                 |                                                                            |
+| Khi xóa                       | Bị xóa theo                                                                                 | Bị đổi                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Một tài khoản (`users`)       | Toàn bộ môn học, câu hỏi, đề, lượt làm bài, câu trả lời và `ai_usage` của người đó          |                                                                            |
+| Một môn học (`subjects`)      | Câu hỏi, đáp án, đề của môn, các lượt làm đề đó và câu trả lời                              |                                                                            |
+| Một đề (`question_sets`)      | Dòng `set_questions` của đề, **các lượt làm đề đó và câu trả lời**                          | Câu hỏi vẫn còn trong ngân hàng của môn                                    |
+| Một câu hỏi (`questions`)     | Đáp án của câu, dòng `set_questions` chứa câu, **mọi câu trả lời cho câu đó trong lịch sử** |                                                                            |
+| Một đáp án (`answer_options`) |                                                                                             | `attempt_answers.selected_option_id` thành `NULL`, `is_correct` giữ nguyên |
+| Một lượt làm bài (`attempts`) | Các câu trả lời của lượt đó                                                                 |                                                                            |
 
 Hệ quả cần nhớ khi viết code:
 
@@ -200,20 +180,18 @@ Hệ quả cần nhớ khi viết code:
 
 ## Chỉ mục (index)
 
-| Bảng                    | Chỉ mục                 | Phục vụ                             |
-| ----------------------- | ----------------------- | ----------------------------------- |
-| `subjects`              | `owner_id`              | Danh sách môn của một người         |
-| `question_sets`         | `subject_id`            | Danh sách đề của môn                |
-| `questions`             | `subject_id`            | Ngân hàng câu hỏi của môn           |
-| `answer_options`        | `question_id`           | Lấy đáp án của câu                  |
-| `set_questions`         | `question_id`           | Tìm các đề chứa một câu             |
-| `attempts`              | `(user_id, started_at)` | Lịch sử làm bài, sắp theo thời gian |
-| `attempts`              | `set_id`                | Các lượt làm một đề                 |
-| `attempt_answers`       | `question_id`           | Thống kê câu hay sai                |
-| `attempt_answers`       | `selected_option_id`    | Đặt `NULL` nhanh khi xóa đáp án     |
-| `ai_usage`              | `(user_id, created_at)` | Đếm lượt AI trong ngày              |
-| `password_reset_tokens` | `user_id`               | Vô hiệu các mã cũ của một người     |
-| `password_reset_tokens` | `expires_at`            | Dọn các mã hết hạn                  |
+| Bảng              | Chỉ mục                 | Phục vụ                             |
+| ----------------- | ----------------------- | ----------------------------------- |
+| `subjects`        | `owner_id`              | Danh sách môn của một người         |
+| `question_sets`   | `subject_id`            | Danh sách đề của môn                |
+| `questions`       | `subject_id`            | Ngân hàng câu hỏi của môn           |
+| `answer_options`  | `question_id`           | Lấy đáp án của câu                  |
+| `set_questions`   | `question_id`           | Tìm các đề chứa một câu             |
+| `attempts`        | `(user_id, started_at)` | Lịch sử làm bài, sắp theo thời gian |
+| `attempts`        | `set_id`                | Các lượt làm một đề                 |
+| `attempt_answers` | `question_id`           | Thống kê câu hay sai                |
+| `attempt_answers` | `selected_option_id`    | Đặt `NULL` nhanh khi xóa đáp án     |
+| `ai_usage`        | `(user_id, created_at)` | Đếm lượt AI trong ngày              |
 
 Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo chỉ mục.
 
@@ -223,7 +201,6 @@ Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo c
 
 - `users.email` là duy nhất.
 - `users.google_id` là duy nhất khi có giá trị: một tài khoản Google chỉ gắn với một tài khoản (nhiều dòng `NULL` vẫn được).
-- `password_reset_tokens.token_hash` là duy nhất, nên tra mã chỉ ra đúng một dòng.
 - Một câu không xuất hiện hai lần trong cùng một đề: khóa chính kép `(set_id, question_id)` của `set_questions`.
 - Mỗi câu chỉ có một câu trả lời trong một lượt làm bài: `UNIQUE(attempt_id, question_id)` của `attempt_answers`. Người dùng đổi đáp án thì cập nhật dòng cũ, không thêm dòng mới.
 - Mọi khóa ngoại phải trỏ tới dòng có thật, theo quy tắc xóa ở trên.
@@ -236,4 +213,3 @@ Database không kiểm tra được các điều sau, nên backend phải kiểm
 - `attempt_answers.question_id` phải thuộc đề của `attempts.set_id` tương ứng.
 - `attempt_answers.selected_option_id`, nếu có, phải là đáp án của đúng `question_id` đó.
 - `attempts.time_limit_sec` bắt buộc với `exam`, phải là `NULL` với `practice`.
-- Luôn còn ít nhất một tài khoản `role = admin` và `status = active`. Mọi thao tác đổi `status` khóa các dòng admin đang hoạt động (`SELECT ... FOR UPDATE`) trong cùng giao dịch, nên hai admin khóa nhau cùng lúc cũng không làm mất admin cuối cùng.

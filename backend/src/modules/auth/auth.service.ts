@@ -1,11 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { AppError, UnauthenticatedError } from '../../lib/errors.js'
-import {
-  UserRepository,
-  type SafeUser,
-  type SessionState,
-  type UserWithSession,
-} from '../users/user.repository.js'
+import { UserRepository, type SafeUser } from '../users/user.repository.js'
 import {
   EmailTakenError,
   InvalidCredentialsError,
@@ -36,28 +31,11 @@ type LoginData = {
   password: string
 }
 
-// Kết quả đăng nhập: user để trả cho client, sessionVersion để tạo JWT
-export type LoginResult = {
-  user: SafeUser
-  sessionVersion: number
-}
-
-const toLoginResult = ({
-  sessionVersion,
-  ...user
-}: UserWithSession): LoginResult => ({ user, sessionVersion })
-
-const accountLockedError = () =>
-  new AppError(
-    'ACCOUNT_LOCKED',
-    'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
-  )
-
 export class AuthService {
   constructor(private readonly userRepository: UserRepository) {}
 
   //Đăng ký
-  async register(data: RegisterData): Promise<LoginResult> {
+  async register(data: RegisterData): Promise<SafeUser> {
     const existingUser = await this.userRepository.findByEmail(data.email)
 
     if (existingUser) {
@@ -67,13 +45,11 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(data.password, 12)
 
     try {
-      const created = await this.userRepository.create({
+      return await this.userRepository.create({
         email: data.email,
         passwordHash,
         fullName: data.fullName,
       })
-
-      return toLoginResult(created)
     } catch (error) {
       //2 request trùng email 1 lúc
       if (error instanceof EmailTakenError) {
@@ -83,7 +59,7 @@ export class AuthService {
     }
   }
 
-  async login(data: LoginData): Promise<LoginResult> {
+  async login(data: LoginData): Promise<SafeUser> {
     const user = await this.userRepository.findByEmailWithPassword(data.email)
 
     // Tài khoản chỉ đăng nhập bằng Google không có mật khẩu: báo như sai mật khẩu
@@ -100,32 +76,21 @@ export class AuthService {
       throw new InvalidCredentialsError()
     }
 
-    // Kiểm tra sau mật khẩu để người không biết mật khẩu không dò được
-    // tài khoản nào đang bị khóa
-    if (user.status === 'locked') {
-      throw accountLockedError()
-    }
-
     //Không trả passwordHash
-    const { passwordHash, ...rest } = user
+    const { passwordHash, ...safeUser } = user
 
-    return toLoginResult(rest)
+    return safeUser
   }
 
   // Đăng nhập bằng Google: đã liên kết thì vào luôn; email trùng tài khoản có
   // sẵn (Google đã xác minh) thì gộp vào; chưa có thì tạo tài khoản mới.
-  // Tài khoản bị khóa thì từ chối, và không gắn Google vào tài khoản bị khóa.
-  async loginWithGoogle(profile: GoogleProfile): Promise<LoginResult> {
+  async loginWithGoogle(profile: GoogleProfile): Promise<SafeUser> {
     const linkedUser = await this.userRepository.findByGoogleId(
       profile.googleId,
     )
 
     if (linkedUser) {
-      if (linkedUser.status === 'locked') {
-        throw new GoogleLoginError('account_locked', 'Tài khoản bị khóa')
-      }
-
-      return toLoginResult(linkedUser)
+      return linkedUser
     }
 
     if (!profile.emailVerified) {
@@ -137,10 +102,6 @@ export class AuthService {
     )
 
     if (existingUser) {
-      if (existingUser.status === 'locked') {
-        throw new GoogleLoginError('account_locked', 'Tài khoản bị khóa')
-      }
-
       // Email này đã gắn với một tài khoản Google khác
       if (existingUser.googleId) {
         throw new GoogleLoginError('account_conflict', 'Email đã liên kết')
@@ -155,22 +116,15 @@ export class AuthService {
         throw new GoogleLoginError('account_conflict', 'Liên kết thất bại')
       }
 
-      // Bị khóa ngay giữa lúc kiểm tra và lúc liên kết
-      if (linked.status === 'locked') {
-        throw new GoogleLoginError('account_locked', 'Tài khoản bị khóa')
-      }
-
-      return toLoginResult(linked)
+      return linked
     }
 
     try {
-      const created = await this.userRepository.create({
+      return await this.userRepository.create({
         email: profile.email,
         fullName: toFullName(profile),
         googleId: profile.googleId,
       })
-
-      return toLoginResult(created)
     } catch (error) {
       // 2 request cùng tạo một tài khoản
       if (error instanceof EmailTakenError) {
@@ -178,32 +132,6 @@ export class AuthService {
       }
       throw error
     }
-  }
-
-  // authenticate gọi ở mọi request cần đăng nhập. Trả trạng thái tài khoản
-  // hiện tại nếu phiên (JWT mang sessionVersion) còn hiệu lực; không thì báo 401.
-  async verifySession(
-    userId: number,
-    sessionVersion: number,
-  ): Promise<SessionState> {
-    const session = await this.userRepository.findSessionState(userId)
-
-    if (!session) {
-      throw new UnauthenticatedError('Tài khoản không còn tồn tại')
-    }
-
-    // 401 (không phải 403) để frontend xóa phiên và chuyển về trang đăng nhập
-    if (session.status === 'locked') {
-      throw new UnauthenticatedError('Tài khoản đã bị khóa')
-    }
-
-    if (session.sessionVersion !== sessionVersion) {
-      throw new UnauthenticatedError(
-        'Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại',
-      )
-    }
-
-    return session
   }
 
   async getCurrentUser(userId: number): Promise<SafeUser> {

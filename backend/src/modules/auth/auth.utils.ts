@@ -3,9 +3,6 @@ import jwt, { type JwtPayload, type SignOptions } from 'jsonwebtoken'
 export interface AuthPayload extends JwtPayload {
   userId: number
   role: string
-  // Bằng users.session_version lúc đăng nhập. Database tăng số này khi thu hồi
-  // phiên (khóa tài khoản...), nên JWT mang số cũ bị authenticate từ chối.
-  sessionVersion: number
 }
 
 //Đọc cấu hình từ .env
@@ -22,7 +19,6 @@ export const generateAccessToken = (payload: AuthPayload): string => {
     {
       userId: payload.userId,
       role: payload.role,
-      sessionVersion: payload.sessionVersion,
     },
     JWT_SECRET,
     {
@@ -38,19 +34,11 @@ export const verifyAccessToken = (token: string): AuthPayload => {
   if (
     typeof decoded === 'string' ||
     typeof decoded.userId !== 'number' ||
-    typeof decoded.role !== 'string' ||
-    (decoded.sessionVersion !== undefined &&
-      typeof decoded.sessionVersion !== 'number')
+    typeof decoded.role !== 'string'
   ) {
     throw new Error('JWT payload không hợp lệ')
   }
-
-  // JWT tạo trước khi có session_version (#200) không có trường này. Coi là 0
-  // (giá trị mặc định của cột) để người đang đăng nhập không bị đăng xuất.
-  return {
-    ...decoded,
-    sessionVersion: decoded.sessionVersion ?? 0,
-  } as AuthPayload
+  return decoded as AuthPayload
 }
 
 // Dữ liệu giữ giữa lúc chuyển sang Google và lúc Google gọi lại callback
