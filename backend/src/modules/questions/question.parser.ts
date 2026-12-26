@@ -26,6 +26,7 @@ type RawOption = {
 }
 
 type RawQuestion = {
+  startLine: number
   number: number
   content: string
   options: RawOption[]
@@ -76,6 +77,13 @@ const prepareText = (text: string): string =>
     .replace(/[\u2000-\u200A\u202F\u3000]/g, ' ')
     .replace(/[\uFF01-\uFF5E]/g, (char) =>
       String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+    )
+
+    // Chuẩn hóa định dạng câu hỏi có mã HA trong đề thi.
+    // Ví dụ: Câu 67< HA(67) > : -> Câu 67:
+    .replace(
+      /^(Câu[ \t]*\d+)[ \t]*<[ \t]*HA[ \t]*\([ \t]*\d+[ \t]*\)[ \t]*>[ \t]*:/gim,
+      '$1:',
     )
 
 const appendContent = (current: string, addition: string): string => {
@@ -531,8 +539,18 @@ export const parseQuestionsFromText = (text: string) => {
   let readingAnswerKey = false
   let skipUntil = -1
 
-  const finishQuestion = () => {
+  const sourceRanges: {
+    startLine: number
+    endLine: number
+  }[] = []
+
+  const finishQuestion = (endLine = infos.at(-1)?.sourceLine ?? 0) => {
     if (!currentQuestion) return
+
+    sourceRanges.push({
+      startLine: currentQuestion.startLine,
+      endLine,
+    })
 
     rawQuestions.push(currentQuestion)
 
@@ -581,7 +599,7 @@ export const parseQuestionsFromText = (text: string) => {
         continue
       }
 
-      finishQuestion()
+      finishQuestion(info.sourceLine - 1)
       readingAnswerKey = true
       continue
     }
@@ -664,11 +682,12 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     if (questionMatch && startsQuestion) {
-      finishQuestion()
+      finishQuestion(info.sourceLine - 1)
 
       const number = Number(questionMatch[1] ?? questionMatch[2])
 
       currentQuestion = {
+        startLine: info.sourceLine,
         number,
         content:
           inlineOptions.length >= 2
@@ -889,5 +908,6 @@ export const parseQuestionsFromText = (text: string) => {
     questions,
     warnings,
     skippedLines,
+    sourceRanges,
   }
 }
