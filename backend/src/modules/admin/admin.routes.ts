@@ -4,6 +4,7 @@ import {
   requireAdmin,
 } from '../../middlewares/auth.middleware.js'
 import {
+  getAiUsageStats,
   listUsers,
   updateUserRole,
   updateUserStatus,
@@ -18,5 +19,7 @@ adminRouter.get('/users', listUsers)
 adminRouter.patch('/users/:id', updateUserRole)
 
 adminRouter.patch('/users/:id/status', updateUserStatus)
+
+adminRouter.get('/stats/ai-usage', getAiUsageStats)
 
 export default adminRouter

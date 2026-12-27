@@ -135,6 +135,8 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | **Quản trị**  |                                           |                      |                                                     |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                |
 | PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                              |
+| GET           | `/api/admin/stats/ai-usage`               | Admin                | Thống kê lượt sử dụng AI theo ngày và chức năng     |
+
 | PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                         |
 
 ---
@@ -1283,3 +1285,102 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 - `404 NOT_FOUND`: không có người dùng này.
 - `409 CANNOT_CHANGE_OWN_STATUS`: tự khóa hoặc mở khóa chính mình.
 - `409 LAST_ACTIVE_ADMIN`: khóa admin đang hoạt động cuối cùng.
+
+---
+
+### Khóa, mở khóa tài khoản
+
+`PATCH /api/admin/users/:id/status` · Quyền: **Admin**
+
+**Body:** `status` (`"active"` \| `"locked"`, bắt buộc)
+
+```json
+{ "status": "locked" }
+```
+
+**200 OK**: trả `User` sau khi cập nhật.
+
+| Thao tác           | Ảnh hưởng                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Khóa (`locked`)    | Thu hồi ngay mọi phiên đang mở của tài khoản đó: request kế tiếp nhận `401`. Không đăng nhập được bằng mật khẩu (`403 ACCOUNT_LOCKED`) hay bằng Google (`oauthError=account_locked`) |
+| Mở khóa (`active`) | Đăng nhập lại được. Phiên cũ **không** dùng lại được, phải đăng nhập lại                                                                                                             |
+
+- Không xóa môn học, đề hay lịch sử làm bài; không đổi vai trò hay mật khẩu.
+- Gửi đúng trạng thái đang có (ví dụ khóa tài khoản đã khóa) thì vẫn trả `200`, không thu hồi phiên thêm lần nữa.
+- Luôn còn ít nhất một admin đang hoạt động. Hai admin khóa nhau cùng lúc thì chỉ một lệnh thành công; lệnh kia trả `401` vì người gửi vừa bị khóa.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: `id` hoặc `status` không hợp lệ (`details[].field` là `status`).
+- `401 UNAUTHENTICATED`: chưa đăng nhập, hoặc chính admin gửi yêu cầu vừa bị khóa.
+- `403 FORBIDDEN`: không phải admin.
+- `404 NOT_FOUND`: không có người dùng này.
+- `409 CANNOT_CHANGE_OWN_STATUS`: tự khóa hoặc mở khóa chính mình.
+- `409 LAST_ACTIVE_ADMIN`: khóa admin đang hoạt động cuối cùng.
+
+---
+
+### Thống kê lượt sử dụng AI
+
+`GET /api/admin/stats/ai-usage` · Quyền: **Admin**
+
+Tổng hợp số **lượt sử dụng AI đã ghi nhận theo quota** (bảng `ai_usage`) trên toàn hệ thống theo ngày giờ Việt Nam (`Asia/Ho_Chi_Minh`) và theo nhóm chức năng.
+
+**Query**
+
+| Tham số | Mặc định | Ghi chú                                                                                  |
+| ------- | -------- | ---------------------------------------------------------------------------------------- |
+| days    | `7`      | Chỉ cho phép `1` (hôm nay), `7` (7 ngày gần nhất) hoặc `30` (30 ngày gần nhất), gồm hôm nay |
+
+**200 OK** (rút gọn mảng `daily`)
+
+```json
+{
+  "data": {
+    "days": 7,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "usageCount": 12,
+    "uniqueUserCount": 3,
+    "byAction": {
+      "generate": 5,
+      "solve": 4,
+      "review": 3
+    },
+    "daily": [
+      {
+        "date": "2026-12-20",
+        "usageCount": 0,
+        "uniqueUserCount": 0,
+        "byAction": {
+          "generate": 0,
+          "solve": 0,
+          "review": 0
+        }
+      },
+      {
+        "date": "2026-12-26",
+        "usageCount": 4,
+        "uniqueUserCount": 2,
+        "byAction": {
+          "generate": 2,
+          "solve": 1,
+          "review": 1
+        }
+      }
+    ]
+  }
+}
+```
+
+Quy tắc:
+
+- Đơn vị đếm là **lượt sử dụng AI ghi nhận theo quota** (mỗi lần gọi AI thành công có trừ hạn mức ngày tạo 1 bản ghi `ai_usage`), **không phải** số token, chi phí hay số lượng câu hỏi đã sinh/giải.
+- Các thao tác không phát sinh cuộc gọi AI (ví dụ: tạo đề ôn với `newQuestionCount = 0`, sử dụng lại kết quả từ cache, yêu cầu bị từ chối hoặc lỗi phía nhà cung cấp AI) không tạo bản ghi `ai_usage` nên không bị đếm. Việc Admin xem báo cáo chỉ đọc dữ liệu, không ghi thêm lượt.
+- Ranh giới ngày tính từ `00:00` đến trước `00:00` ngày kế tiếp theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), đồng nhất với cách đặt lại hạn mức của `GET /api/ai/quota`.
+- `uniqueUserCount` ở cấp ngoài là số tài khoản riêng biệt có ít nhất 1 lượt sử dụng AI trong toàn khoảng `[from, to]` (một người dùng nhiều ngày chỉ tính là 1, nên có thể nhỏ hơn tổng `daily[].uniqueUserCount`).
+- `daily` luôn có đúng `days` phần tử sắp tăng dần theo `date` từ `from` đến `to`; ngày không có lượt nào vẫn xuất hiện với các số đếm bằng `0`.
+- Không trả thông tin định danh cá nhân người học, prompt, nội dung đề hay khóa API.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`
