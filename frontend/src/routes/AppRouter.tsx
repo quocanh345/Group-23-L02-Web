@@ -23,6 +23,7 @@ import AiExamPage from '../pages/AiExamPage'
 import ManualExamPage from '../pages/ManualExamPage'
 import HomePage from '../pages/HomePage'
 import SettingsPage from '../pages/SettingsPage'
+import DashboardPage from '../pages/DashboardPage'
 
 export default function AppRouter() {
   return (
@@ -39,6 +40,8 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
           <Route path="/dashboard" element={<HomePage />} />
+
+          <Route path="/schedule" element={<DashboardPage />} />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 

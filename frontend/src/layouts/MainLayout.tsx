@@ -34,6 +34,8 @@ export default function MainLayout() {
         >
           <NavLink to="/dashboard">Trang chủ</NavLink>
 
+          <NavLink to="/schedule">Thời gian biểu</NavLink>
+
           <NavLink to="/subjects">Danh sách môn</NavLink>
 
           <NavLink to="/exams/manual">Tạo đề thủ công</NavLink>
