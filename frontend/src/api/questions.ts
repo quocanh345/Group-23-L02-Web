@@ -25,6 +25,7 @@ export type UpdateQuestionInput = Partial<QuestionInput>
 
 export interface ParseQuestionWarning {
   index: number
+  number: number
   message: string
 }
 

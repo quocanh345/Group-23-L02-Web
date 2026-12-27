@@ -1,6 +1,11 @@
 import { PDF_CONFIG } from './pdf.config'
 
-import type { PdfColumn, PdfColumnCount, PdfTextItem } from './pdf.types'
+import type {
+  PdfColumn,
+  PdfColumnCount,
+  PdfPageResult,
+  PdfTextItem,
+} from './pdf.types'
 
 export function detectColumns(
   items: PdfTextItem[],
@@ -117,36 +122,134 @@ function buildLineText(line: PdfTextItem[]): string {
   return result.trim()
 }
 
-export function buildPageText(
+export function normalizePdfText(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u200B\uFEFF]/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim()
+}
+
+export function layoutPage(
   items: PdfTextItem[],
-  pageWidth: number,
-  columnCount: PdfColumnCount,
-): string {
-  const columns = detectColumns(items, pageWidth, columnCount)
+  width: number,
+  page: number,
+  forced?: PdfColumnCount,
+): PdfPageResult {
+  const rows = groupIntoLines(items)
 
-  const columnTexts: string[] = []
+  function split(count: PdfColumnCount) {
+    const columns = detectColumns(items, width, count)
 
-  for (const [index, column] of columns.entries()) {
-    const columnItems = items.filter((item) => {
-      const centerX = item.x + item.width / 2
+    return columns.map(({ startX, endX }, index) =>
+      groupIntoLines(
+        items.filter((item) => {
+          const x = item.x + item.width / 2
 
-      const isLastColumn = index === columns.length - 1
+          return (
+            (index === 0 || x >= startX) && (index === count - 1 || x < endX)
+          )
+        }),
+      ),
+    )
+  }
 
-      const afterStart = index === 0 || centerX >= column.startX
+  let count: PdfColumnCount = forced ?? 1
 
-      const beforeEnd = isLastColumn || centerX < column.endX
+  let review = !forced && rows.length < 4
 
-      return afterStart && beforeEnd
-    })
+  if (!forced) {
+    for (const n of [3, 2] as const) {
+      const cols = split(n)
 
-    const lines = groupIntoLines(columnItems)
+      const cuts = detectColumns(items, width, n).slice(1)
 
-    const text = lines.map(buildLineText).filter(Boolean).join('\n')
+      // Đếm số dòng có khoảng trắng tại vị trí chia cột.
+      const spaces = cuts.map(
+        ({ startX: x }) =>
+          rows.filter((row) =>
+            row.some((item, index) => {
+              if (index === 0) return false
 
-    if (text.trim()) {
-      columnTexts.push(text)
+              const previous = row[index - 1]
+              const previousEnd = previous.x + previous.width
+
+              return (
+                previousEnd <= x &&
+                item.x >= x &&
+                item.x - previousEnd >= width * 0.025
+              )
+            }),
+          ).length,
+      )
+
+      // Kiểm tra đường chia cột có cắt ngang nhiều chữ không.
+      const clear = cuts.every(
+        ({ startX: x }) =>
+          items.filter((item) => item.x < x && item.x + item.width > x)
+            .length <=
+          rows.length * 0.08,
+      )
+
+      if (!clear || cols.some((col) => col.length < 2)) {
+        continue
+      }
+
+      // Mỗi cột có ít nhất một dấu hiệu bắt đầu câu hỏi.
+      const anchored = cols.every((col) =>
+        col.some((row) =>
+          /^(?:(?:Câu|Question)\s*\d+|\d+[.)])/i.test(buildLineText(row)),
+        ),
+      )
+
+      const parallel = spaces.every(
+        (value) => value >= Math.max(2, rows.length * 0.25),
+      )
+
+      if (parallel || anchored) {
+        review = true
+      }
+
+      if (anchored && (parallel || cols.every((col) => col.length >= 3))) {
+        count = n
+        review = !parallel
+        break
+      }
     }
   }
 
-  return columnTexts.join('\n\n').trim()
+  const lines = split(count).flatMap((column, index) =>
+    column.flatMap((row) => {
+      const x = Math.min(...row.map((item) => item.x))
+
+      const y = Math.min(...row.map((item) => item.y - item.height))
+
+      const lineWidth = Math.max(...row.map((item) => item.x + item.width)) - x
+
+      const lineHeight = Math.max(...row.map((item) => item.y)) - y
+
+      return buildLineText(row)
+        .split(/[\r\n\f]+/)
+        .map(normalizePdfText)
+        .filter(Boolean)
+        .map((text) => ({
+          page,
+          column: index + 1,
+          x,
+          y,
+          width: lineWidth,
+          height: lineHeight,
+          text,
+        }))
+    }),
+  )
+
+  return {
+    page,
+    count,
+    review,
+    lines,
+  }
 }
