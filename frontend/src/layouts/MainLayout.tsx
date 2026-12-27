@@ -50,7 +50,10 @@ export default function MainLayout() {
 
           {user?.role === 'admin' && (
             <>
-              <NavLink to="/admin">Quản trị hệ thống</NavLink>
+              <NavLink to="/admin/dashboard">Tổng quan quản trị</NavLink>
+              <NavLink to="/admin" end>
+                Quản trị người dùng
+              </NavLink>
               <NavLink to="/system-status">Trạng thái hệ thống</NavLink>
             </>
           )}

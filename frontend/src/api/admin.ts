@@ -1,5 +1,9 @@
 import { apiRequest } from './client'
 import type {
+  AdminAiUsageDays,
+  AdminAiUsageStats,
+  AdminOverviewStats,
+  AdminStatsDays,
   ApiRespone,
   PaginatedRespone,
   Role,
@@ -64,5 +68,35 @@ export const adminApi = {
       method: 'PATCH',
       body: data,
     })
+  },
+
+  // GET /api/admin/stats/overview
+  getOverviewStats(params: { days?: AdminStatsDays } = {}) {
+    const query = new URLSearchParams()
+
+    if (params.days !== undefined) {
+      query.set('days', String(params.days))
+    }
+
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+
+    return apiRequest<ApiRespone<AdminOverviewStats>>(
+      `/api/admin/stats/overview${suffix}`,
+    )
+  },
+
+  // GET /api/admin/stats/ai-usage
+  getAiUsageStats(params: { days?: AdminAiUsageDays } = {}) {
+    const query = new URLSearchParams()
+
+    if (params.days !== undefined) {
+      query.set('days', String(params.days))
+    }
+
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+
+    return apiRequest<ApiRespone<AdminAiUsageStats>>(
+      `/api/admin/stats/ai-usage${suffix}`,
+    )
   },
 }
