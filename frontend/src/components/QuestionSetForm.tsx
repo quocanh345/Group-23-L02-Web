@@ -199,6 +199,7 @@ export default function QuestionSetForm({
 
             <input
               id="manual-exam-topic"
+              className="manual-exam-polished-input"
               type="search"
               value={topic}
               onChange={(event) => {
@@ -215,6 +216,7 @@ export default function QuestionSetForm({
 
             <select
               id="manual-exam-difficulty"
+              className="manual-exam-polished-select"
               value={difficulty}
               onChange={(event) => {
                 setDifficulty(event.target.value as Difficulty | '')

@@ -1503,6 +1503,159 @@
   cursor: not-allowed;
 }
 
+/* Issue #201 - Khóa, mở khóa tài khoản */
+
+.admin-status-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-status-badge.active-status {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.admin-status-badge.locked-status {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.admin-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-status-button {
+  padding: 9px 14px;
+  border: 1px solid;
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-status-button.lock {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.admin-status-button.lock:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.admin-status-button.unlock {
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.admin-status-button.unlock:hover:not(:disabled) {
+  background: #f0fdf4;
+}
+
+.admin-status-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-status-dialog {
+  width: min(460px, calc(100vw - 40px));
+  padding: 28px;
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  color: #20243a;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.admin-status-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.admin-status-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  color: #1e1b4b;
+}
+
+.admin-status-dialog p,
+.admin-status-dialog li {
+  color: #525873;
+  line-height: 1.6;
+}
+
+.admin-status-dialog p {
+  margin: 0 0 8px;
+}
+
+.admin-status-dialog ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.admin-status-dialog .admin-status-dialog-user {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f5f3ff;
+}
+
+.admin-status-dialog-user strong {
+  display: block;
+  color: #20243a;
+}
+
+.admin-status-dialog-user span {
+  color: #656b85;
+  font-size: 13px;
+}
+
+.admin-status-dialog .admin-status-dialog-note {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.admin-status-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.admin-status-dialog-actions button {
+  padding: 11px 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  background: #fff;
+  color: #6d28d9;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-status-dialog-actions .admin-status-dialog-confirm.lock {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
+.admin-status-dialog-actions .admin-status-dialog-confirm.unlock {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #fff;
+}
+
+.admin-status-dialog-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .admin-users-panel > .subjects-pagination {
   margin-top: 24px;
 }
@@ -1521,7 +1674,7 @@
   }
 
   .admin-users-table {
-    min-width: 660px;
+    min-width: 820px;
   }
 }
 
@@ -3692,6 +3845,461 @@
   }
 }
 
+/* Dashboard - EduQuiz Home */
+
+.dashboard-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  color: #20243a;
+}
+
+.dashboard-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.dashboard-hero h1 {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.dashboard-hero p {
+  margin: 0 0 8px;
+  color: #656b85;
+}
+
+.dashboard-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: right;
+  position: static;
+  min-width: 230px;
+}
+
+.dashboard-clock span {
+  color: #656b85;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dashboard-clock strong {
+  color: #20243a;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dashboard-stat {
+  background: white;
+  border: 1px solid #e8e8f3;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dashboard-stat span {
+  color: #656b85;
+  font-size: 14px;
+}
+
+.dashboard-stat strong {
+  color: #7046e8;
+  font-size: 30px;
+}
+
+.dashboard-schedule {
+  background: white;
+  border: 1px solid #e8e8f3;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.dashboard-section-heading h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.dashboard-section-heading p {
+  margin: 0;
+  color: #656b85;
+}
+
+.dashboard-week-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-week-controls button {
+  border: 1px solid #e8e8f3;
+  border-radius: 9px;
+  background: white;
+  padding: 9px 13px;
+  color: #7046e8;
+  cursor: pointer;
+}
+
+.dashboard-week-controls span {
+  font-size: 13px;
+  color: #656b85;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dashboard-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 85px;
+  padding: 12px 4px;
+  background: #f8f8fc;
+  border: 1px solid #e8e8f3;
+  border-radius: 12px;
+  cursor: pointer;
+  color: #20243a;
+}
+
+.dashboard-day strong {
+  font-size: 15px;
+}
+
+.dashboard-day > span {
+  color: #9295a8;
+  font-size: 12px;
+}
+
+.dashboard-day.selected {
+  background: #eee7ff;
+  border-color: #7046e8;
+  color: #6d28d9;
+}
+
+.dashboard-today-dot {
+  position: absolute;
+  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7046e8;
+}
+
+.dashboard-tasks {
+  margin-top: 26px;
+  border-top: 1px solid #e8e8f3;
+  padding-top: 24px;
+}
+
+.dashboard-tasks-heading h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dashboard-tasks-heading p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+.dashboard-empty {
+  margin-top: 24px;
+  padding: 40px 16px;
+  text-align: center;
+  border: 1px dashed #ddd6fe;
+  border-radius: 14px;
+  background: #faf9ff;
+}
+
+.dashboard-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ede7ff;
+  color: #7046e8;
+  font-size: 24px;
+}
+
+.dashboard-empty h4 {
+  margin: 16px 0 8px;
+}
+
+.dashboard-empty p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-schedule {
+    padding: 16px;
+  }
+
+  .dashboard-week {
+    gap: 5px;
+  }
+
+  .dashboard-day {
+    min-height: 72px;
+    padding: 8px 2px;
+  }
+
+  .dashboard-day strong {
+    font-size: 13px;
+  }
+
+  .dashboard-day > span {
+    font-size: 11px;
+  }
+
+  .dashboard-section-heading {
+    align-items: flex-start;
+  }
+
+  .dashboard-week-controls {
+    flex-wrap: wrap;
+  }
+}
+
+/* Dashboard Todo */
+
+.dashboard-todo {
+  margin-top: 22px;
+}
+
+.dashboard-todo-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 4px;
+  border-bottom: 1px solid #eeeef5;
+}
+
+.dashboard-todo-check {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 8px;
+  padding: 0;
+  border: 1.5px solid #20243a;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+
+.dashboard-todo-check.completed {
+  background: #b9a4f5;
+  border-color: #b9a4f5;
+}
+
+.dashboard-todo-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-todo-text-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: text;
+  color: inherit;
+}
+
+.dashboard-todo-title {
+  font-size: 20px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-todo-title.completed {
+  color: #b2a5cc;
+  text-decoration: line-through;
+}
+
+.dashboard-todo-time {
+  color: #9295a8;
+  font-size: 13px;
+}
+
+.dashboard-todo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dashboard-todo-editor > input,
+.dashboard-todo-add-form > input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #ddd6fe;
+  border-radius: 9px;
+  padding: 11px 12px;
+  font: inherit;
+}
+
+.dashboard-todo-editor-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-todo-editor-bottom span {
+  color: #9295a8;
+}
+
+.dashboard-todo-editor-bottom .dashboard-todo-time-input {
+  width: 130px;
+  box-sizing: border-box;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  padding: 9px;
+  text-align: center;
+  font: inherit;
+  font-size: 13px;
+}
+
+.dashboard-todo-editor-bottom button {
+  padding: 9px 13px;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  background: white;
+  color: #7046e8;
+  cursor: pointer;
+}
+
+.dashboard-todo-editor-bottom button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dashboard-todo-delete {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #ef4444;
+  border-radius: 50%;
+  background: #fff1f2;
+  color: #dc2626;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dashboard-todo-add-button {
+  margin-top: 20px;
+  padding: 12px 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: 10px;
+  background: #f5f1ff;
+  color: #7046e8;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-todo-add-button:hover {
+  background: #ede7ff;
+}
+
+.dashboard-todo-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #e8e8f3;
+  border-radius: 12px;
+  background: #faf9ff;
+}
+
+.dashboard-todo-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+/* Dashboard - Greeting Icons */
+
+.dashboard-greeting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-greeting-icon {
+  flex-shrink: 0;
+}
+
+.dashboard-greeting-icon.morning {
+  color: #f59e0b;
+}
+
+.dashboard-greeting-icon.noon {
+  color: #eab308;
+}
+
+.dashboard-greeting-icon.afternoon {
+  color: #f59e0b;
+}
+
+.dashboard-greeting-icon.night {
+  color: #7c3aed;
+}
+
 /* Khoảng cách giữa hai nút trong trang chi tiết môn học */
 .subject-detail-actions {
   display: flex;
@@ -3811,6 +4419,61 @@
   color: #fff;
 }
 
+/* Dashboard Todo - header */
+
+.dashboard-todo {
+  margin-top: 0;
+}
+
+.dashboard-todo-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.dashboard-todo-heading h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dashboard-todo-heading p {
+  margin: 0;
+  color: #9295a8;
+  font-size: 14px;
+}
+
+.dashboard-todo-heading .dashboard-todo-add-button {
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .dashboard-todo-heading {
+    align-items: flex-start;
+  }
+}
+
+.dashboard-stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+
+.dashboard-stat-header span {
+  color: #656b85;
+  font-size: 14px;
+}
+
+.dashboard-stat-header svg {
+  flex-shrink: 0;
+  color: #8b5cf6;
+}
+
 /* Issue #55 - AI Generate Questions */
 
 .ai-exam-page {
@@ -3924,4 +4587,225 @@
   color: #6242a5;
   font-size: 14px;
   line-height: 1.6;
+}
+
+.question-import-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 24px;
+}
+
+.question-import-mode-tabs button {
+  padding: 11px 20px;
+  border: 1px solid #ddd6f3;
+  border-radius: 9px;
+  background: #fff;
+  color: #625b76;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.question-import-mode-tabs button.active {
+  background: #7546e8;
+  color: #fff;
+  border-color: #7546e8;
+}
+
+.question-import-mode-tabs button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.question-import-counter {
+  text-align: right;
+  font-size: 12px;
+  color: #777;
+}
+
+.question-import-guide summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .question-import-mode-tabs button {
+    flex: 1;
+  }
+}
+
+/* Tùy chọn nâng cao khi nhập PDF */
+.question-import-pdf-panel details {
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid #e6e0f5;
+  border-radius: 12px;
+  background: #faf9ff;
+}
+
+.question-import-pdf-panel details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #40345e;
+}
+
+.question-import-pdf-panel details[open] summary {
+  margin-bottom: 16px;
+}
+
+.question-import-pdf-panel details label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #27223a;
+}
+
+.question-import-pdf-panel details select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin: 8px 0 14px;
+  padding: 9px 12px;
+  border: 1px solid #dcd6eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #27223a;
+  font: inherit;
+}
+
+.question-import-pdf-panel details select:focus {
+  outline: 2px solid #ddd2ff;
+  border-color: #8054eb;
+}
+
+.question-import-pdf-panel details button {
+  min-height: 38px;
+  padding: 9px 14px;
+  border: 1px solid #dcd0fb;
+  border-radius: 9px;
+  background: #f3efff;
+  color: #7044dc;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.question-import-pdf-panel details button:hover:not(:disabled) {
+  background: #e9e0ff;
+}
+
+.question-import-pdf-panel details button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Manual Exam - Subject & Topic fields */
+
+.manual-exam-polished-select,
+.manual-exam-polished-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+
+  border: 1px solid #e0dce9;
+  border-radius: 10px;
+
+  background-color: #fff;
+  color: #24243a;
+
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.manual-exam-polished-select {
+  appearance: none;
+  padding-right: 40px;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23716b85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+
+  cursor: pointer;
+}
+
+.manual-exam-polished-input::placeholder {
+  color: #9694a5;
+}
+
+.manual-exam-polished-select:hover:not(:disabled),
+.manual-exam-polished-input:hover:not(:disabled) {
+  border-color: #b9a6ed;
+}
+
+.manual-exam-polished-select:focus,
+.manual-exam-polished-input:focus {
+  outline: none;
+  border-color: #7146e8;
+  box-shadow: 0 0 0 3px rgba(113, 70, 232, 0.12);
+}
+
+.manual-exam-polished-select:disabled,
+.manual-exam-polished-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Đồng bộ bộ lọc trong trang Tạo đề thủ công */
+.question-set-form .question-sets-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+.question-set-form .question-sets-filter-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+
+.question-set-form .question-sets-filter-field label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.question-set-form .manual-exam-polished-input,
+.question-set-form .manual-exam-polished-select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+
+  padding: 0 14px;
+  border: 1px solid #dedee9;
+  border-radius: 10px;
+
+  background-color: #fff;
+  color: #23233a;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: normal;
+}
+
+.question-set-form .manual-exam-polished-input:focus,
+.question-set-form .manual-exam-polished-select:focus {
+  outline: none;
+  border-color: #7848e8;
+  box-shadow: 0 0 0 3px rgba(120, 72, 232, 0.1);
+}
+
+@media (max-width: 640px) {
+  .question-set-form .question-sets-filters {
+    grid-template-columns: 1fr;
+  }
 }
