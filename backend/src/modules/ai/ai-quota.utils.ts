@@ -46,6 +46,7 @@ export function getVietnamDateWindow(days: number, now = new Date()) {
 
   return {
     startAt,
+    todayStartAt: startOfDay,
     endAt,
     from: dates[0] ?? formatVietnamDate(startAt),
     to: dates[dates.length - 1] ?? formatVietnamDate(startOfDay),

@@ -178,7 +178,7 @@ Thêm giá trị mới vào enum cần một migration mới.
     - Cấp mã mới thì đánh dấu `used_at` cho các mã cũ còn hiệu lực của người đó, để chỉ mã mới nhất dùng được.
     - Dùng mã: trong **một giao dịch**, đánh dấu `used_at` của mã, cập nhật `password_hash`, tăng `session_version` (đăng xuất mọi nơi) và vô hiệu các mã còn lại của người đó.
     - Đặt lại mật khẩu **không đổi `status`**: tài khoản đang bị khóa vẫn bị khóa, chỉ admin mở khóa được.
-    - Mã hết hạn hoặc đã dùng có thể xóa định kỳ; chỉ mục `expires_at` phục vụ việc này.
+    - Mỗi lần cấp mã mới, backend xóa các mã đã hết hạn quá 1 ngày (của mọi tài khoản), nên bảng không phình ra; chỉ mục `expires_at` phục vụ việc này.
 
 ## Quy tắc khi xóa
 

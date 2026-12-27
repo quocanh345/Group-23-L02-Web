@@ -3,6 +3,7 @@ import { UnauthenticatedError } from '../../lib/errors.js'
 import { idParamSchema } from '../../lib/common.schema.js'
 import { validate } from '../../lib/validate.js'
 import {
+  adminOverviewStatsQuerySchema,
   aiUsageStatsQuerySchema,
   listUserQuerySchema,
   updateUserRoleSchema,
@@ -54,6 +55,16 @@ export const updateUserStatus = async (req: Request, res: Response) => {
 
   return res.status(200).json({
     data: user,
+  })
+}
+
+export const getOverviewStats = async (req: Request, res: Response) => {
+  const query = validate(adminOverviewStatsQuerySchema, req.query)
+
+  const stats = await adminService.getOverviewStats(query)
+
+  return res.status(200).json({
+    data: stats,
   })
 }
 
