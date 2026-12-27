@@ -1,6 +1,7 @@
 import { AppError, NotFoundError } from '../../lib/errors.js'
 import { subjectService } from '../subjects/subject.service.js'
 import { questionService } from '../questions/question.service.js'
+import { prepareQuestionImages } from '../../lib/question-image.js'
 import {
   QuestionSetRepository,
   type QuestionSetSummaryRow,
@@ -10,6 +11,7 @@ import type {
   CreateQuestionSet,
   UpdateQuestionSet,
   ListQuestionSetsQuery,
+  ImportQuestionSet,
 } from './question-set.schema.js'
 
 class QuestionSetService {
@@ -77,6 +79,24 @@ class QuestionSetService {
     await this.checkQuestions(subjectId, data.questionIds)
 
     const questionSet = await this.questionSetRepository.create(subjectId, data)
+
+    return this.toDetail(questionSet)
+  }
+
+  async importQuestions(
+    userId: number,
+    subjectId: number,
+    data: ImportQuestionSet,
+  ) {
+    await subjectService.checkSubject(userId, subjectId)
+
+    const processedImages = await prepareQuestionImages(data.questions)
+
+    const questionSet = await this.questionSetRepository.importQuestions(
+      subjectId,
+      data,
+      processedImages,
+    )
 
     return this.toDetail(questionSet)
   }
