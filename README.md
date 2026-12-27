@@ -186,6 +186,95 @@ Nhận về `questions` là chạy được. Nếu trả `502`, xem log backend:
 
 Xóa `cookie.txt` sau khi thử.
 
+### Bước 6: Cấu hình đăng nhập Google
+
+Chỉ cần khi muốn dùng nút "Đăng nhập bằng Google". Chưa cấu hình thì bấm nút sẽ thấy thông báo "chưa được bật", còn đăng nhập bằng mật khẩu vẫn chạy bình thường.
+
+Nếu database đã có từ trước khi có tính năng này, chạy lại migration để thêm cột `google_id`:
+
+```bash
+npm --prefix backend run prisma:migrate
+npm --prefix backend run prisma:generate
+```
+
+**Tạo OAuth client trên Google Cloud** (làm một lần, một người làm rồi chia sẻ cho nhóm qua kênh riêng):
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), chọn hoặc tạo một project. Dùng chung project đang lấy key Gemini cũng được.
+2. Mở **Google Auth Platform** (bản cũ gọi là **OAuth consent screen**):
+   - **Branding:** tên ứng dụng `EduQuiz`, email hỗ trợ là email của mình.
+   - **Audience:** chọn **External**, giữ trạng thái **Testing**, rồi thêm email của cả nhóm vào **Test users**. Khi ở chế độ Testing, chỉ các email này đăng nhập được.
+3. Vào **Clients** → **Create client** → loại **Web application**. Ở **Authorized redirect URIs** thêm đúng địa chỉ:
+
+   ```text
+   http://localhost:3000/api/auth/google/callback
+   ```
+
+4. Tạo xong, chép **Client ID** và **Client secret** vào `backend/.env`, rồi khởi động lại backend:
+
+   ```dotenv
+   GOOGLE_CLIENT_ID=<Client ID>
+   GOOGLE_CLIENT_SECRET=<Client secret>
+   GOOGLE_REDIRECT_URI=http://localhost:3000/api/auth/google/callback
+   ```
+
+Lưu ý:
+
+- `GOOGLE_REDIRECT_URI` phải trùng từng ký tự với địa chỉ khai báo ở bước 3. Đổi cổng backend thì sửa cả hai nơi.
+- Đăng nhập xong, backend chuyển về địa chỉ trong `CORS_ORIGIN` (mặc định `http://localhost:5173`).
+- Client secret là bí mật như key AI: không commit, không dán lên issue hay PR.
+
+**Chạy thử:** mở `http://localhost:5173/login`, bấm **Đăng nhập bằng Google**, chọn tài khoản. Vào được trang Danh sách môn là chạy được. Nếu không được:
+
+| Hiện tượng                                                               | Nguyên nhân                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Trang đăng nhập báo "chưa được bật", log `[Google login] not_configured` | Thiếu một trong 3 biến `GOOGLE_*`, hoặc chưa khởi động lại backend |
+| Trang Google báo `redirect_uri_mismatch`                                 | `GOOGLE_REDIRECT_URI` khác địa chỉ đã khai báo ở bước 3            |
+| Trang Google báo "Access blocked" hoặc ứng dụng chưa được xác minh       | Email đang dùng chưa có trong **Test users**                       |
+| Log `[Google login] failed Google trả HTTP 401`                          | Client secret sai                                                  |
+| Log `[Google login] invalid_state`                                       | Mở lại link callback cũ hoặc để quá 10 phút; bấm lại nút Google    |
+
+### Bước 7: Cấu hình gửi email
+
+Chỉ cần cho tính năng quên mật khẩu (backend gửi email chứa liên kết đặt lại mật khẩu). Chưa cấu hình thì API vẫn trả lời bình thường nhưng không có email nào được gửi, và log backend báo `[Password reset] Gửi email thất bại`.
+
+**Cách 1: Mailpit (nên dùng khi phát triển và demo).** Mailpit là hộp thư thử nghiệm chạy trên máy: mọi email backend gửi đều nằm trong Mailpit, không gửi ra ngoài, không cần tài khoản.
+
+```bash
+# Bật Mailpit (cần Docker đang chạy). Lần đầu sẽ tải image.
+docker run -d --rm --name eduquiz-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+
+# Tắt khi không dùng (email trong Mailpit mất theo)
+docker stop eduquiz-mailpit
+```
+
+Giá trị mặc định trong `backend/.env.example` đã trỏ tới Mailpit (`SMTP_HOST=localhost`, `SMTP_PORT=1025`). Nếu file `backend/.env` tạo trước khi có tính năng này, chép thêm các dòng `SMTP_*` và `MAIL_FROM` từ `.env.example` sang, rồi khởi động lại backend. Xem email đã gửi tại http://localhost:8025.
+
+**Cách 2: Gửi email thật qua Gmail.** Dùng khi muốn email về hộp thư thật.
+
+1. Tài khoản Google phải bật xác minh 2 bước.
+2. Vào [App passwords](https://myaccount.google.com/apppasswords), tạo một mật khẩu ứng dụng tên `EduQuiz`, chép chuỗi 16 ký tự.
+3. Sửa `backend/.env` rồi khởi động lại backend:
+
+   ```dotenv
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=<địa chỉ Gmail>
+   SMTP_PASS=<mật khẩu ứng dụng 16 ký tự>
+   MAIL_FROM="EduQuiz <địa chỉ Gmail>"
+   ```
+
+Mật khẩu ứng dụng là bí mật như key AI: không commit, không dán lên issue hay PR.
+
+**Chạy thử:** gọi `POST /api/auth/forgot-password` với email của một tài khoản có mật khẩu (ví dụ `learner@example.com` trong dữ liệu mẫu), rồi mở Mailpit hoặc hộp thư. Email có liên kết dạng `http://localhost:5173/reset-password?token=...`, hiệu lực 15 phút.
+
+| Hiện tượng                                                    | Nguyên nhân                                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Log `Gửi email thất bại: Chưa cấu hình SMTP_HOST`             | Thiếu `SMTP_HOST` trong `backend/.env`, hoặc chưa khởi động lại backend                       |
+| Log `Gửi email thất bại: connect ECONNREFUSED 127.0.0.1:1025` | Mailpit chưa chạy                                                                             |
+| Log `Gửi email thất bại: Invalid login: 535 ...`              | Sai `SMTP_USER` hoặc `SMTP_PASS` (Gmail cần mật khẩu ứng dụng, không phải mật khẩu đăng nhập) |
+| API trả `429 TOO_MANY_REQUESTS`                               | Gửi quá nhiều yêu cầu trong 15 phút; đợi hoặc khởi động lại backend                           |
+| Không thấy email dù log không báo lỗi                         | Email không có tài khoản thì không gửi gì (cố ý); với Gmail, xem cả thư rác                   |
+
 ## 3. Địa chỉ khi chạy
 
 | Dịch vụ       | Địa chỉ                                                                     |
@@ -193,6 +282,7 @@ Xóa `cookie.txt` sau khi thử.
 | Frontend      | http://localhost:5173                                                       |
 | Backend       | http://localhost:3000 (chưa có route nào, trả về 404 là bình thường)        |
 | Prisma Studio | http://localhost:5555 (chạy bằng `npm --prefix backend run prisma:studio`)  |
+| Mailpit       | http://localhost:8025 (hộp thư thử nghiệm, xem bước 7)                      |
 | PostgreSQL    | `localhost:5432`, user `postgres`, mật khẩu `postgres`, database `quiz_app` |
 
 ## Các script

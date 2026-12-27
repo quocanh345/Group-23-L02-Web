@@ -26,6 +26,16 @@ class QuestionService {
     return { questions: rows.map((row) => this.toQuestion(row)), total }
   }
 
+  async getImage(userId: number, imageId: number) {
+    const image = await this.questionRepository.findImageById(userId, imageId)
+
+    if (!image) {
+      throw new NotFoundError('Không tìm thấy hình minh họa')
+    }
+
+    return image.data
+  }
+
   async create(userId: number, subjectId: number, data: CreateQuestion) {
     await subjectService.checkSubject(userId, subjectId)
     const question = await this.questionRepository.create(subjectId, data)
@@ -56,6 +66,30 @@ class QuestionService {
     )
     if (!question) throw new NotFoundError('Câu hỏi không tồn tại')
     return this.toQuestion(question)
+  }
+
+  async findByIds(userId: number, questionIds: number[]) {
+    const uniqueIds = [...new Set(questionIds)]
+    const questions = await this.questionRepository.findManyByIds(
+      userId,
+      uniqueIds,
+    )
+
+    if (questions.length !== uniqueIds.length) {
+      throw new NotFoundError('Có câu hỏi không tồn tại')
+    }
+
+    const questionById = new Map(
+      questions.map((question) => [question.id, this.toQuestion(question)]),
+    )
+
+    return questionIds.map((questionId) => {
+      const question = questionById.get(questionId)
+      if (!question) {
+        throw new NotFoundError('Có câu hỏi không tồn tại')
+      }
+      return question
+    })
   }
 
   async update(userId: number, questionId: number, data: UpdateQuestion) {

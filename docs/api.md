@@ -41,6 +41,8 @@ Nhóm chốt cách đăng nhập ở issue #8. Hiện tài liệu giả định:
 - Đăng nhập thành công thì server đặt cookie **`access_token`** chứa JWT, với `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy production. Hết hạn sau 7 ngày.
 - Trình duyệt tự gửi cookie ở mọi request; frontend không tự lưu token.
 - Không cần thêm bảng nào trong database.
+- Ở mỗi request cần đăng nhập, server còn kiểm tra trong database: tài khoản còn tồn tại, chưa bị khóa, và phiên chưa bị thu hồi (`sessionVersion` trong JWT khớp với `users.session_version`). Sai một trong ba điều kiện thì trả `401 UNAUTHENTICATED` và xóa cookie. Khóa tài khoản sẽ thu hồi mọi phiên đang mở (xem [mục 10](#10-quản-trị)).
+- Vai trò cũng được đọc lại từ database ở mỗi request, nên đổi vai trò có hiệu lực ngay, không cần đăng nhập lại.
 
 Nếu nhóm chọn header `Authorization: Bearer <token>` thay cho cookie, chỉ phần này và các endpoint ở mục 3 thay đổi: server trả token trong body, frontend tự lưu và gửi kèm ở mỗi request.
 
@@ -67,66 +69,81 @@ Nhóm chốt con số này ở issue #9. Hiện tài liệu giả định:
 
 Bổ sung cho bảng mã lỗi chung ở [`api_convention.md` mục 5](api_convention.md#5-mã-trạng-thái-và-mã-lỗi). Khi đã có mã riêng thì dùng mã riêng, không dùng mã chung `CONFLICT`.
 
-| HTTP | `code`                      | Khi nào                                      |
-| ---- | --------------------------- | -------------------------------------------- |
-| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                |
-| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp |
-| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi           |
-| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm một đề không có câu nào          |
-| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào            |
-| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình          |
+| HTTP | `code`                      | Khi nào                                       |
+| ---- | --------------------------- | --------------------------------------------- |
+| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                 |
+| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp  |
+| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi            |
+| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm một đề không có câu nào           |
+| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào             |
+| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình           |
+| 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa |
+| 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình         |
+| 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng           |
+| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng |
+| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu quên/đặt lại mật khẩu   |
 
 Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`) nằm trong bảng chung ở `api_convention.md`.
 
 ### Danh sách endpoint
 
-| Phương thức   | Đường dẫn                                 | Quyền                | Mô tả                                               |
-| ------------- | ----------------------------------------- | -------------------- | --------------------------------------------------- |
-| GET           | `/api/health`                             | Công khai            | Kiểm tra server và database                         |
-| **Tài khoản** |                                           |                      |                                                     |
-| POST          | `/api/auth/register`                      | Công khai            | Đăng ký                                             |
-| POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                           |
-| POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                           |
-| GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                |
-| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập      |
-| **Môn học**   |                                           |                      |                                                     |
-| GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                              |
-| POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                             |
-| GET           | `/api/subjects/:id`                       | Chủ sở hữu           | Chi tiết môn                                        |
-| PATCH         | `/api/subjects/:id`                       | Chủ sở hữu           | Sửa môn                                             |
-| DELETE        | `/api/subjects/:id`                       | Chủ sở hữu           | Xóa môn                                             |
-| **Câu hỏi**   |                                           |                      |                                                     |
-| GET           | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Ngân hàng câu hỏi của môn                           |
-| POST          | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Thêm một câu                                        |
-| POST          | `/api/subjects/:subjectId/questions/bulk` | Chủ sở hữu           | Thêm nhiều câu một lần                              |
-| POST          | `/api/questions/parse`                    | Đăng nhập            | Tách văn bản thành câu hỏi (không lưu)              |
-| GET           | `/api/questions/:id`                      | Chủ sở hữu           | Chi tiết câu                                        |
-| PATCH         | `/api/questions/:id`                      | Chủ sở hữu           | Sửa câu, kể cả đáp án                               |
-| DELETE        | `/api/questions/:id`                      | Chủ sở hữu           | Xóa câu                                             |
-| **Đề**        |                                           |                      |                                                     |
-| GET           | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Danh sách đề của môn                                |
-| POST          | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Tạo đề từ câu có sẵn                                |
-| GET           | `/api/question-sets/:id`                  | Chủ sở hữu           | Chi tiết đề kèm câu hỏi                             |
-| PATCH         | `/api/question-sets/:id`                  | Chủ sở hữu           | Sửa tên, danh sách câu                              |
-| DELETE        | `/api/question-sets/:id`                  | Chủ sở hữu           | Xóa đề                                              |
-| **Làm bài**   |                                           |                      |                                                     |
-| POST          | `/api/attempts`                           | Chủ sở hữu (của đề)  | Bắt đầu ôn tập hoặc thi thử                         |
-| GET           | `/api/attempts`                           | Đăng nhập            | Lịch sử làm bài                                     |
-| GET           | `/api/attempts/:id`                       | Chủ sở hữu           | Chi tiết lượt làm bài                               |
-| POST          | `/api/attempts/:id/answers`               | Chủ sở hữu           | Lưu câu trả lời cho một câu                         |
-| POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                             |
-| **Thống kê**  |                                           |                      |                                                     |
-| GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                      |
-| GET | `/api/stats/today` | Đăng nhập | Số đề tạo, số câu đã làm và lượt nộp hôm nay |
-| GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                               |
-| **AI**        |                                           |                      |                                                     |
-| GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                          |
-| POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)   |
-| POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                     |
-| POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh |
-| **Quản trị**  |                                           |                      |                                                     |
-| GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                |
-| PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                              |
+| Phương thức   | Đường dẫn                                 | Quyền                | Mô tả                                                 |
+| ------------- | ----------------------------------------- | -------------------- | ----------------------------------------------------- |
+| GET           | `/api/health`                             | Công khai            | Kiểm tra server và database                           |
+| **Tài khoản** |                                           |                      |                                                       |
+| POST          | `/api/auth/register`                      | Công khai            | Đăng ký                                               |
+| POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                             |
+| GET           | `/api/auth/google`                        | Công khai            | Bắt đầu đăng nhập bằng Google (chuyển trang)          |
+| GET           | `/api/auth/google/callback`               | Công khai            | Google chuyển về sau khi chọn tài khoản               |
+| POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                             |
+| GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                  |
+| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập        |
+| POST          | `/api/auth/change-password`               | Đăng nhập            | Đổi mật khẩu                                          |
+| POST          | `/api/auth/forgot-password`               | Công khai            | Gửi email đặt lại mật khẩu                            |
+| POST          | `/api/auth/reset-password`                | Công khai            | Đặt mật khẩu mới bằng mã trong email                  |
+| **Môn học**   |                                           |                      |                                                       |
+| GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                                |
+| POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                               |
+| GET           | `/api/subjects/:id`                       | Chủ sở hữu           | Chi tiết môn                                          |
+| PATCH         | `/api/subjects/:id`                       | Chủ sở hữu           | Sửa môn                                               |
+| DELETE        | `/api/subjects/:id`                       | Chủ sở hữu           | Xóa môn                                               |
+| **Câu hỏi**   |                                           |                      |                                                       |
+| GET           | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Ngân hàng câu hỏi của môn                             |
+| POST          | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Thêm một câu                                          |
+| POST          | `/api/subjects/:subjectId/questions/bulk` | Chủ sở hữu           | Thêm nhiều câu một lần                                |
+| POST          | `/api/questions/parse`                    | Đăng nhập            | Tách văn bản thành câu hỏi (không lưu)                |
+| GET           | `/api/questions/:id`                      | Chủ sở hữu           | Chi tiết câu                                          |
+| PATCH         | `/api/questions/:id`                      | Chủ sở hữu           | Sửa câu, kể cả đáp án                                 |
+| DELETE        | `/api/questions/:id`                      | Chủ sở hữu           | Xóa câu                                               |
+| **Đề**        |                                           |                      |                                                       |
+| GET           | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Danh sách đề của môn                                  |
+| POST          | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Tạo đề từ câu có sẵn                                  |
+| GET           | `/api/question-sets/:id`                  | Chủ sở hữu           | Chi tiết đề kèm câu hỏi                               |
+| PATCH         | `/api/question-sets/:id`                  | Chủ sở hữu           | Sửa tên, danh sách câu                                |
+| DELETE        | `/api/question-sets/:id`                  | Chủ sở hữu           | Xóa đề                                                |
+| **Làm bài**   |                                           |                      |                                                       |
+| POST          | `/api/attempts`                           | Chủ sở hữu (của đề)  | Bắt đầu ôn tập hoặc thi thử                           |
+| GET           | `/api/attempts`                           | Đăng nhập            | Lịch sử làm bài                                       |
+| GET           | `/api/attempts/:id`                       | Chủ sở hữu           | Chi tiết lượt làm bài                                 |
+| POST          | `/api/attempts/:id/answers`               | Chủ sở hữu           | Lưu câu trả lời cho một câu                           |
+| POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                               |
+| **Thống kê**  |                                           |                      |                                                       |
+| GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                        |
+| GET           | `/api/stats/today`                        | Đăng nhập            | Số đề tạo, số câu đã làm và lượt nộp hôm nay          |
+| GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                                 |
+| **AI**        |                                           |                      |                                                       |
+| GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                            |
+| POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)     |
+| POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                       |
+| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi   |
+| POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu |
+| POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh   |
+| **Quản trị**  |                                           |                      |                                                       |
+| GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                  |
+| PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                |
+| PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                           |
+| GET           | `/api/admin/stats/overview`               | Admin                | Tổng quan số liệu toàn hệ thống cho Dashboard Admin   |
+| GET           | `/api/admin/stats/ai-usage`               | Admin                | Thống kê lượt sử dụng AI theo ngày và chức năng       |
 
 ---
 
@@ -134,15 +151,16 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 
 ### User
 
-| Trường    | Kiểu                     | Ghi chú |
-| --------- | ------------------------ | ------- |
-| id        | number                   |         |
-| email     | string                   |         |
-| fullName  | string                   |         |
-| role      | `"learner"` \| `"admin"` |         |
-| createdAt | string (ISO)             |         |
+| Trường    | Kiểu                     | Ghi chú                                |
+| --------- | ------------------------ | -------------------------------------- |
+| id        | number                   |                                        |
+| email     | string                   |                                        |
+| fullName  | string                   |                                        |
+| role      | `"learner"` \| `"admin"` |                                        |
+| status    | `"active"` \| `"locked"` | Tài khoản bị khóa không đăng nhập được |
+| createdAt | string (ISO)             |                                        |
 
-Không bao giờ có `passwordHash`.
+Không bao giờ có `passwordHash`, `googleId` hay `sessionVersion`.
 
 ### Subject
 
@@ -308,9 +326,51 @@ Database không kết nối được thì trả `503` với `{ "data": { "status
 
 **200 OK**: trả `User`, đặt cookie.
 
-**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 ACCOUNT_LOCKED`
 
-Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng".
+Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng". Tài khoản chỉ đăng nhập bằng Google (chưa có mật khẩu) cũng trả lỗi này.
+
+Tài khoản bị khóa: đúng mật khẩu thì trả `403 ACCOUNT_LOCKED` và không đặt cookie; sai mật khẩu vẫn trả `401` như trên, để người không biết mật khẩu không dò được tài khoản nào đang bị khóa.
+
+---
+
+### Đăng nhập bằng Google
+
+Hai endpoint dưới đây do **trình duyệt mở trực tiếp**, không gọi bằng `fetch`, và luôn trả `302` (chuyển trang) thay vì JSON. Luồng là OAuth 2.0 Authorization Code kèm PKCE; cách cấu hình xem README mục 2, bước 6.
+
+**Bước 1:** `GET /api/auth/google?redirect=<đường dẫn>` · Quyền: **Công khai**
+
+| Tham số    | Bắt buộc | Ghi chú                                                                                                   |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `redirect` | không    | Trang mở sau khi đăng nhập xong. Chỉ nhận đường dẫn nội bộ dạng `/...`; giá trị khác thì dùng `/subjects` |
+
+- Đặt cookie tạm `oauth_google` (HttpOnly, đường dẫn `/api/auth/google`, 10 phút) chứa `state` và mã PKCE.
+- `302` tới trang chọn tài khoản của Google.
+
+**Bước 2:** `GET /api/auth/google/callback` · Quyền: **Công khai**
+
+Google tự chuyển về đây kèm `code` và `state`. Server kiểm tra `state` với cookie tạm, đổi `code` lấy thông tin tài khoản Google, rồi xử lý tài khoản như sau:
+
+| Trường hợp                                             | Kết quả                                                                          |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Tài khoản Google đã liên kết                           | Đăng nhập vào tài khoản đó                                                       |
+| Email trùng tài khoản có sẵn, Google đã xác minh email | Gộp: gắn Google vào tài khoản đó; mật khẩu cũ (nếu có) vẫn dùng được             |
+| Email chưa có trong hệ thống                           | Tạo tài khoản mới: `role = learner`, không có mật khẩu, `fullName` lấy từ Google |
+| Tài khoản (đã liên kết hoặc trùng email) đang bị khóa  | Từ chối với mã `account_locked`, không gắn Google vào tài khoản đó               |
+
+Thành công: đặt cookie `access_token` như đăng nhập thường, rồi `302` về `{CORS_ORIGIN}{redirect}`.
+
+Thất bại: `302` về `{CORS_ORIGIN}/login?oauthError=<mã>`:
+
+| Mã                 | Khi nào                                             |
+| ------------------ | --------------------------------------------------- |
+| `not_configured`   | Server chưa cấu hình đủ 3 biến `GOOGLE_*`           |
+| `cancelled`        | Người dùng bấm Hủy ở trang Google                   |
+| `invalid_state`    | Cookie tạm hết hạn, bị mất, hoặc `state` không khớp |
+| `email_unverified` | Google chưa xác minh email, mà email chưa liên kết  |
+| `account_conflict` | Email đã gắn với một tài khoản Google khác          |
+| `account_locked`   | Tài khoản bị khóa                                   |
+| `failed`           | Gọi Google lỗi, quá 10 giây, hoặc lỗi khác          |
 
 ---
 
@@ -328,7 +388,6 @@ Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông đi�
 
 `GET /api/auth/me` · Quyền: **Đăng nhập**
 
-
 **200 OK**: trả `User`.
 
 **Lỗi:** `401 UNAUTHENTICATED`
@@ -343,9 +402,9 @@ Chỉ cập nhật tên hiển thị của người đang đăng nhập.
 
 **Body**
 
-| Trường   | Kiểu   | Bắt buộc | Quy tắc                                      |
-| -------- | ------ | -------- | -------------------------------------------- |
-| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu  |
+| Trường   | Kiểu   | Bắt buộc | Quy tắc                                     |
+| -------- | ------ | -------- | ------------------------------------------- |
+| fullName | string | có       | 1–100 ký tự sau khi bỏ khoảng trắng hai đầu |
 
 Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi kèm.
 
@@ -353,6 +412,131 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 
 **Lỗi:** `400 VALIDATION_ERROR` (`details[].field` là `fullName`),
 `401 UNAUTHENTICATED`
+
+---
+
+### Đổi mật khẩu
+
+`POST /api/auth/change-password` · Quyền: **Đăng nhập**
+
+Đổi mật khẩu của tài khoản đang đăng nhập.
+
+**Body**
+
+```json
+{
+  "currentPassword": "Password123",
+  "newPassword": "Password456"
+}
+```
+
+| Trường            | Kiểu   | Bắt buộc | Ghi chú                                                         |
+| ----------------- | ------ | -------- | --------------------------------------------------------------- |
+| `currentPassword` | string | Có       | Mật khẩu hiện tại, không vượt quá 72 byte                       |
+| `newPassword`     | string | Có       | Tối thiểu 8 ký tự, tối đa 72 byte UTF-8, khác mật khẩu hiện tại |
+
+**204 No Content**: đổi mật khẩu thành công, không có body.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: dữ liệu không hợp lệ.
+  - `field: "currentPassword"` khi mật khẩu hiện tại không đúng, hoặc tài khoản chỉ đăng nhập bằng Google nên chưa có mật khẩu ("Tài khoản này đăng nhập bằng Google, chưa có mật khẩu").
+  - `field: "newPassword"` khi mật khẩu mới không đạt yêu cầu hoặc trùng mật khẩu hiện tại.
+- `401 UNAUTHENTICATED`: chưa đăng nhập, phiên đăng nhập không hợp lệ hoặc tài khoản không còn tồn tại.
+
+**Ví dụ lỗi 400**
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Dữ liệu không hợp lệ",
+    "details": [
+      {
+        "field": "currentPassword",
+        "message": "Mật khẩu hiện tại không đúng"
+      }
+    ]
+  }
+}
+```
+
+**Lưu ý:** Sau khi đổi mật khẩu, người dùng có thể đăng nhập bằng mật khẩu mới.
+Các phiên đăng nhập hiện tại, bao gồm phiên trên thiết bị khác, vẫn có hiệu lực
+cho đến khi JWT hết hạn.
+
+---
+
+### Quên mật khẩu
+
+`POST /api/auth/forgot-password` · Quyền: **Công khai**
+
+Gửi email hướng dẫn đặt lại mật khẩu. Cần cấu hình gửi email (README bước 7).
+
+**Body:** `email` (string, bắt buộc, cùng quy tắc với đăng nhập)
+
+```json
+{ "email": "an@example.com" }
+```
+
+**200 OK**: luôn trả cùng một câu, dù email có tài khoản hay không:
+
+```json
+{
+  "data": {
+    "message": "Nếu email này đã đăng ký, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư, kể cả thư rác."
+  }
+}
+```
+
+| Email thuộc                         | Email được gửi                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| Tài khoản có mật khẩu               | Liên kết `{CORS_ORIGIN}/reset-password?token=<mã>`, hiệu lực **15 phút**, dùng một lần |
+| Tài khoản chỉ đăng nhập bằng Google | Hướng dẫn bấm "Đăng nhập bằng Google", kèm liên kết tới `/login`; không có mã          |
+| Không có tài khoản                  | Không gửi gì                                                                           |
+
+- Không để lộ email có tài khoản hay không: cùng nội dung, và mọi phản hồi `200` đều mất khoảng 0,6 giây. Email được gửi sau khi trả lời, nên lỗi gửi mail (chưa cấu hình, sai mật khẩu SMTP...) không làm đổi phản hồi; lỗi chỉ ghi vào log backend, không kèm mã hay liên kết.
+- Gửi lại thì mã cũ hết hiệu lực, chỉ liên kết mới nhất dùng được.
+- Tài khoản bị khóa vẫn nhận được liên kết, nhưng đặt lại mật khẩu không mở khóa.
+- Giới hạn trong 15 phút: tối đa **10 yêu cầu mỗi IP** và **3 yêu cầu mỗi email** (tính cả email không có tài khoản). Vượt thì trả `429` kèm header `Retry-After` (số giây cần chờ). Bộ đếm nằm trong bộ nhớ backend, khởi động lại backend thì đếm lại.
+
+**Lỗi:** `400 VALIDATION_ERROR` (`field: "email"`), `429 TOO_MANY_REQUESTS`
+
+---
+
+### Đặt lại mật khẩu
+
+`POST /api/auth/reset-password` · Quyền: **Công khai**
+
+Trang `/reset-password` của frontend lấy `token` trên URL của liên kết trong email rồi gửi lên cùng mật khẩu mới.
+
+**Body**
+
+```json
+{
+  "token": "<mã trong liên kết>",
+  "newPassword": "Password456"
+}
+```
+
+| Trường        | Kiểu   | Bắt buộc | Ghi chú                                       |
+| ------------- | ------ | -------- | --------------------------------------------- |
+| `token`       | string | Có       | Mã trong liên kết, tối đa 200 ký tự           |
+| `newPassword` | string | Có       | Cùng quy tắc với đăng ký: 8 ký tự đến 72 byte |
+
+**204 No Content**: đặt mật khẩu thành công, không có body.
+
+- **Không đăng nhập hộ**: không đặt cookie, người dùng tự đăng nhập bằng mật khẩu mới.
+- Mọi phiên đang mở của tài khoản bị thu hồi (đăng xuất khỏi mọi thiết bị), các mã khác của tài khoản hết hiệu lực.
+- Không đổi trạng thái khóa: tài khoản đang bị khóa vẫn bị khóa.
+- Hai yêu cầu cùng một mã gửi cùng lúc: chỉ một yêu cầu thành công, yêu cầu kia nhận `400 INVALID_RESET_TOKEN`.
+- Giới hạn 20 yêu cầu mỗi IP trong 15 phút.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: thiếu `token` hoặc mật khẩu mới không đạt yêu cầu (`field: "newPassword"`).
+- `400 INVALID_RESET_TOKEN`: mã sai, hết hạn hoặc đã dùng ("Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được dùng"). Frontend nên cho xin liên kết mới.
+- `429 TOO_MANY_REQUESTS`
 
 ---
 
@@ -879,8 +1063,6 @@ Không có query hoặc body.
 
 ### Tổng quan
 
-### Tổng quan
-
 `GET /api/stats/overview` · Quyền: **Đăng nhập**
 
 **Query:** `subjectId` (không bắt buộc; không truyền thì tính mọi môn), `mode` (`practice` \| `exam`, không bắt buộc)
@@ -1094,6 +1276,153 @@ Dùng để kiểm tra đáp án đã lưu có đúng không. **Không tự sử
 
 ---
 
+### AI giải nhiều câu theo nhóm
+
+`POST /api/ai/solve-batch` · Quyền: **Chủ sở hữu** (của mọi câu trong nhóm) · Tốn **1 lượt** cho cả nhóm
+
+Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng để kiểm tra hoặc tham khảo đáp án nhanh. **Không tự sửa** câu hỏi trong database; người dùng tự xác nhận rồi gọi `PATCH /api/questions/:id`.
+
+**Body**
+
+| Trường      | Kiểu     | Bắt buộc | Ràng buộc                                                                                                         |
+| ----------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| questionIds | number[] | có       | 1–10 số nguyên dương, không trùng lặp. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự |
+
+**Ví dụ request**
+
+```json
+{
+  "questionIds": [5, 8]
+}
+```
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "questionId": 5,
+        "status": "solved",
+        "suggestedOptionId": 18,
+        "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu.",
+        "matchesSavedAnswer": true
+      },
+      {
+        "questionId": 8,
+        "status": "insufficient_context",
+        "suggestedOptionId": null,
+        "explanation": "Câu hỏi yêu cầu quan sát hình minh họa nhưng không có hình ảnh hoặc mô tả kèm theo.",
+        "matchesSavedAnswer": null
+      }
+    ],
+    "quota": {
+      "limit": 20,
+      "used": 6,
+      "remaining": 14,
+      "resetsAt": "2026-12-25T17:00:00.000Z"
+    }
+  }
+}
+```
+
+- `results` luôn giữ đúng thứ tự `questionIds` người dùng gửi lên, kể cả khi AI trả về đảo thứ tự.
+- `status: "solved"`: AI chọn được phương án (`suggestedOptionId` là ID lựa chọn thuộc câu hỏi, `matchesSavedAnswer` cho biết có khớp đáp án đang lưu hay không).
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện (ví dụ nhắc tới hình ảnh, bảng biểu hoặc đoạn văn không đi kèm); khi đó `suggestedOptionId` và `matchesSavedAnswer` là `null`, `explanation` nêu rõ dữ kiện còn thiếu.
+- Server kiểm tra quyền sở hữu với **mọi ID** và giới hạn nội dung **trước** khi kiểm tra lượt hay gọi AI. Nếu có ít nhất 1 ID không tồn tại hoặc của người khác thì trả `404 NOT_FOUND` và không trừ lượt.
+- Nếu AI trả JSON lỗi, thiếu/trùng/lạ `questionId` hoặc nhãn đáp án không thuộc câu hỏi tương ứng, server thử lại 1 lần; vẫn lỗi thì trả `502 AI_PROVIDER_ERROR` và không trừ lượt.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
+
+---
+
+### AI đề xuất đáp án cho câu hỏi nháp
+
+`POST /api/ai/solve-drafts` · Quyền: **Đăng nhập** · Tốn **1 lượt** cho cả nhóm (nếu có gọi AI)
+
+Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chưa có đáp án và chưa lưu vào database (chưa có `questionId`). Người dùng chỉ gửi riêng các câu cần đề xuất (1–10 câu mỗi nhóm), xem và duyệt đáp án trên giao diện trước khi lưu đề. Endpoint này **không tạo và không lưu** câu hỏi vào database.
+
+**Body**
+
+| Trường            | Kiểu     | Bắt buộc | Ràng buộc                                                                                                           |
+| ----------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| drafts            | object[] | có       | 1–10 phần tử. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự                            |
+| drafts[].draftId  | string   | có       | 1–100 ký tự sau khi cắt khoảng trắng hai đầu, **không trùng lặp** trong mảng `drafts`                               |
+| drafts[].content  | string   | có       | 1–5000 ký tự sau khi cắt khoảng trắng hai đầu                                                                       |
+| drafts[].options  | object[] | có       | 2–6 phần tử; mỗi phần tử có `content` 1–1000 ký tự sau khi cắt khoảng trắng hai đầu                                 |
+| drafts[].hasImage | boolean  | không    | Mặc định `false`. Đặt `true` nếu câu nháp có ảnh đính kèm để hệ thống báo riêng, tránh AI đoán đáp án khi thiếu ảnh |
+
+**Ví dụ request**
+
+```json
+{
+  "drafts": [
+    {
+      "draftId": "draft-1",
+      "content": "TCP là giao thức thuộc loại nào?",
+      "options": [
+        { "content": "Không kết nối" },
+        { "content": "Hướng kết nối" },
+        { "content": "Quảng bá" },
+        { "content": "Mã hóa" }
+      ]
+    },
+    {
+      "draftId": "draft-2",
+      "content": "Quan sát sơ đồ mạng ở hình bên và cho biết thiết bị trung tâm là gì?",
+      "options": [
+        { "content": "Hub" },
+        { "content": "Switch" },
+        { "content": "Router" },
+        { "content": "Repeater" }
+      ]
+    }
+  ]
+}
+```
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "draftId": "draft-1",
+        "status": "solved",
+        "suggestedOptionIndex": 1,
+        "suggestedLabel": "B",
+        "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu."
+      },
+      {
+        "draftId": "draft-2",
+        "status": "insufficient_context",
+        "suggestedOptionIndex": null,
+        "suggestedLabel": null,
+        "explanation": "Câu hỏi yêu cầu quan sát sơ đồ mạng ở hình bên nhưng không có hình ảnh hoặc mô tả kèm theo."
+      }
+    ],
+    "quota": {
+      "limit": 20,
+      "used": 7,
+      "remaining": 13,
+      "resetsAt": "2026-12-26T17:00:00.000Z"
+    }
+  }
+}
+```
+
+- `results` luôn giữ đúng thứ tự `drafts` người dùng gửi lên.
+- `status: "solved"`: `suggestedOptionIndex` là chỉ số của lựa chọn trong mảng `options` (bắt đầu từ `0`), `suggestedLabel` là nhãn tương ứng (`"A"`–`"F"`).
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện hoặc thiếu hình ảnh (hoặc có `hasImage: true` khi AI chỉ xử lý văn bản); `suggestedOptionIndex` và `suggestedLabel` đều là `null`, `explanation` nêu rõ lý do để người dùng tự kiểm tra.
+- Request bị từ chối do chưa đăng nhập (`401`), dữ liệu không hợp lệ (`400`), hết lượt (`429`), lỗi phía AI (`502`), hoặc nhóm chỉ gồm các câu `hasImage: true` (không phát sinh cuộc gọi AI) đều **không bị trừ lượt**.
+- Khi lưu câu hỏi vào ngân hàng hoặc bộ đề, các API lưu câu hỏi vẫn bắt buộc mỗi câu phải có **đúng 1 đáp án đúng**.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
+
+---
+
 ### Tạo đề ôn từ câu sai
 
 `POST /api/ai/review-sets` · Quyền: **Chủ sở hữu** (của môn) · Tốn **1 lượt nếu `newQuestionCount > 0`**, ngược lại không tốn
@@ -1131,9 +1460,9 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 
 `GET /api/admin/users` · Quyền: **Admin**
 
-**Query:** `page`, `pageSize`, `q` (tìm trong `email` và `fullName`), `role`, `sort` (mặc định `-createdAt`)
+**Query:** `page`, `pageSize`, `q` (tìm trong `email` và `fullName`), `role`, `status` (`active` \| `locked`), `sort` (mặc định `-createdAt`). Các bộ lọc dùng kết hợp được với nhau.
 
-**200 OK**: `data` là `User[]`, kèm `meta`.
+**200 OK**: `data` là `User[]` (có `status` của từng người), kèm `meta`.
 
 **Lỗi:** `400`, `401`, `403 FORBIDDEN`
 
@@ -1148,3 +1477,167 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 **200 OK**: trả `User`.
 
 **Lỗi:** `400`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CANNOT_CHANGE_OWN_ROLE`
+
+---
+
+### Khóa, mở khóa tài khoản
+
+`PATCH /api/admin/users/:id/status` · Quyền: **Admin**
+
+**Body:** `status` (`"active"` \| `"locked"`, bắt buộc)
+
+```json
+{ "status": "locked" }
+```
+
+**200 OK**: trả `User` sau khi cập nhật.
+
+| Thao tác           | Ảnh hưởng                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Khóa (`locked`)    | Thu hồi ngay mọi phiên đang mở của tài khoản đó: request kế tiếp nhận `401`. Không đăng nhập được bằng mật khẩu (`403 ACCOUNT_LOCKED`) hay bằng Google (`oauthError=account_locked`) |
+| Mở khóa (`active`) | Đăng nhập lại được. Phiên cũ **không** dùng lại được, phải đăng nhập lại                                                                                                             |
+
+- Không xóa môn học, đề hay lịch sử làm bài; không đổi vai trò hay mật khẩu.
+- Gửi đúng trạng thái đang có (ví dụ khóa tài khoản đã khóa) thì vẫn trả `200`, không thu hồi phiên thêm lần nữa.
+- Luôn còn ít nhất một admin đang hoạt động. Hai admin khóa nhau cùng lúc thì chỉ một lệnh thành công; lệnh kia trả `401` vì người gửi vừa bị khóa.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: `id` hoặc `status` không hợp lệ (`details[].field` là `status`).
+- `401 UNAUTHENTICATED`: chưa đăng nhập, hoặc chính admin gửi yêu cầu vừa bị khóa.
+- `403 FORBIDDEN`: không phải admin.
+- `404 NOT_FOUND`: không có người dùng này.
+- `409 CANNOT_CHANGE_OWN_STATUS`: tự khóa hoặc mở khóa chính mình.
+- `409 LAST_ACTIVE_ADMIN`: khóa admin đang hoạt động cuối cùng.
+
+---
+
+### Tổng quan hệ thống
+
+`GET /api/admin/stats/overview` · Quyền: **Admin**
+
+Tổng hợp số liệu vận hành toàn hệ thống (tích lũy từ đầu, phát sinh mới trong ngày hôm nay và chuỗi xu hướng theo ngày giờ Việt Nam `Asia/Ho_Chi_Minh`). Tách biệt hoàn toàn với `GET /api/stats/overview` (chỉ thống kê kết quả cá nhân của người đang đăng nhập).
+
+**Query**
+
+| Tham số | Mặc định | Ghi chú                                                                          |
+| ------- | -------- | -------------------------------------------------------------------------------- |
+| days    | `7`      | Chỉ cho phép `7` (7 ngày gần nhất) hoặc `30` (30 ngày gần nhất), bao gồm hôm nay |
+
+**200 OK** (rút gọn mảng `daily`)
+
+```json
+{
+  "data": {
+    "days": 7,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "from": "2026-12-21",
+    "to": "2026-12-27",
+    "totals": {
+      "userCount": 25,
+      "lockedUserCount": 2,
+      "subjectCount": 18,
+      "questionCount": 340,
+      "questionSetCount": 42,
+      "submittedAttemptCount": 96
+    },
+    "today": {
+      "newUserCount": 3,
+      "subjectCount": 2,
+      "questionCount": 15,
+      "questionSetCount": 4,
+      "submittedAttemptCount": 7
+    },
+    "daily": [
+      {
+        "date": "2026-12-21",
+        "newUserCount": 0,
+        "submittedAttemptCount": 0
+      },
+      {
+        "date": "2026-12-27",
+        "newUserCount": 3,
+        "submittedAttemptCount": 7
+      }
+    ]
+  }
+}
+```
+
+Quy tắc:
+
+- Ranh giới ngày tính từ `00:00` đến trước `00:00` ngày kế tiếp theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), dùng chung quy ước ngày với `GET /api/admin/stats/ai-usage` và `GET /api/stats/today`.
+- `totals`: tổng tích lũy toàn hệ thống tính tới thời điểm hiện tại. `userCount` gồm mọi vai trò và trạng thái; `lockedUserCount` là số tài khoản hiện đang có `status = "locked"`.
+- `today`: số lượng bản ghi mới phát sinh trong ngày `to` (hôm nay theo giờ Việt Nam). `lockedUserCount` là trạng thái hiện tại (không lưu thời điểm khóa) nên chỉ có ở `totals`.
+- `submittedAttemptCount` (ở cả `totals`, `today` và `daily`) chỉ đếm các lượt làm bài **đã nộp** (`submittedAt` khác `null`, gồm cả `practice` và `exam`). Lượt chưa nộp không được tính; lượt bắt đầu từ hôm trước nhưng nộp hôm nay được tính cho hôm nay (theo `submittedAt`).
+- `daily` luôn có đúng `days` phần tử sắp tăng dần theo `date` từ `from` đến `to`; ngày không có đăng ký mới hoặc lượt nộp mới vẫn xuất hiện với giá trị `0`.
+- Chỉ trả số liệu tổng hợp toàn hệ thống, không gửi thông tin định danh cá nhân hay dữ liệu học tập riêng của người học.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`
+
+---
+
+### Thống kê lượt sử dụng AI
+
+`GET /api/admin/stats/ai-usage` · Quyền: **Admin**
+
+Tổng hợp số **lượt sử dụng AI đã ghi nhận theo quota** (bảng `ai_usage`) trên toàn hệ thống theo ngày giờ Việt Nam (`Asia/Ho_Chi_Minh`) và theo nhóm chức năng.
+
+**Query**
+
+| Tham số | Mặc định | Ghi chú                                                                                     |
+| ------- | -------- | ------------------------------------------------------------------------------------------- |
+| days    | `7`      | Chỉ cho phép `1` (hôm nay), `7` (7 ngày gần nhất) hoặc `30` (30 ngày gần nhất), gồm hôm nay |
+
+**200 OK** (rút gọn mảng `daily`)
+
+```json
+{
+  "data": {
+    "days": 7,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "usageCount": 12,
+    "uniqueUserCount": 3,
+    "byAction": {
+      "generate": 5,
+      "solve": 4,
+      "review": 3
+    },
+    "daily": [
+      {
+        "date": "2026-12-20",
+        "usageCount": 0,
+        "uniqueUserCount": 0,
+        "byAction": {
+          "generate": 0,
+          "solve": 0,
+          "review": 0
+        }
+      },
+      {
+        "date": "2026-12-26",
+        "usageCount": 4,
+        "uniqueUserCount": 2,
+        "byAction": {
+          "generate": 2,
+          "solve": 1,
+          "review": 1
+        }
+      }
+    ]
+  }
+}
+```
+
+Quy tắc:
+
+- Đơn vị đếm là **lượt sử dụng AI ghi nhận theo quota** (mỗi lần gọi AI thành công có trừ hạn mức ngày tạo 1 bản ghi `ai_usage`), **không phải** số token, chi phí hay số lượng câu hỏi đã sinh/giải.
+- Các thao tác không phát sinh cuộc gọi AI (ví dụ: tạo đề ôn với `newQuestionCount = 0`, sử dụng lại kết quả từ cache, yêu cầu bị từ chối hoặc lỗi phía nhà cung cấp AI) không tạo bản ghi `ai_usage` nên không bị đếm. Việc Admin xem báo cáo chỉ đọc dữ liệu, không ghi thêm lượt.
+- Ranh giới ngày tính từ `00:00` đến trước `00:00` ngày kế tiếp theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), đồng nhất với cách đặt lại hạn mức của `GET /api/ai/quota`.
+- `uniqueUserCount` ở cấp ngoài là số tài khoản riêng biệt có ít nhất 1 lượt sử dụng AI trong toàn khoảng `[from, to]` (một người dùng nhiều ngày chỉ tính là 1, nên có thể nhỏ hơn tổng `daily[].uniqueUserCount`).
+- `daily` luôn có đúng `days` phần tử sắp tăng dần theo `date` từ `from` đến `to`; ngày không có lượt nào vẫn xuất hiện với các số đếm bằng `0`.
+- Không trả thông tin định danh cá nhân người học, prompt, nội dung đề hay khóa API.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`

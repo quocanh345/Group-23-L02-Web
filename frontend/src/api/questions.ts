@@ -25,12 +25,23 @@ export type UpdateQuestionInput = Partial<QuestionInput>
 
 export interface ParseQuestionWarning {
   index: number
+  number: number
   message: string
+}
+
+export interface ParseSourceRange {
+  startLine: number
+  endLine: number
 }
 
 export interface ParseQuestionsResult {
   questions: QuestionInput[]
   warnings: ParseQuestionWarning[]
+  skippedLines: {
+    line: number
+    text: string
+  }[]
+  sourceRanges?: ParseSourceRange[]
 }
 
 export interface BulkQuestionInput extends QuestionInput {

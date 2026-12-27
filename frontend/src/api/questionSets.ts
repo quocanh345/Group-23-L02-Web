@@ -5,6 +5,7 @@ import type {
   QuestionSet,
   QuestionSetSummary,
   QuestionSetType,
+  QuestionInput,
 } from './types'
 
 export type QuestionSetSort = 'title' | '-title' | 'createdAt' | '-createdAt'
@@ -22,6 +23,15 @@ export interface QuestionSetInput {
 }
 
 export type UpdateQuestionSetInput = Partial<QuestionSetInput>
+
+export interface ImportQuestionInput extends QuestionInput {
+  images?: string[]
+}
+
+export interface ImportQuestionSetInput {
+  title: string
+  questions: ImportQuestionInput[]
+}
 
 export const questionSetsApi = {
   // GET /api/subjects/:subjectId/question-sets
@@ -50,6 +60,16 @@ export const questionSetsApi = {
   create(subjectId: number, data: QuestionSetInput) {
     return apiRequest<ApiRespone<QuestionSet>>(
       `/api/subjects/${subjectId}/question-sets`,
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
+  },
+
+  importQuestions(subjectId: number, data: ImportQuestionSetInput) {
+    return apiRequest<ApiRespone<QuestionSet>>(
+      `/api/subjects/${subjectId}/question-sets/import`,
       {
         method: 'POST',
         body: data,

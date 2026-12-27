@@ -1,8 +1,19 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { questionsApi } from '../api/questions'
-import type { ParseQuestionWarning } from '../api/questions'
 import type { QuestionInput } from '../api/types'
-import QuestionForm from './QuestionForm'
+import { questionSetsApi } from '../api/questionSets'
+import PdfTextInput from './PdfTextInput'
+import QuestionDraftReview from './QuestionDraftReview'
+import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
+import type { QuestionDraft } from '../lib/questionDraft'
+import {
+  createQuestionDrafts,
+  getDraftErrors,
+  removeQuestionDraft,
+  toImportQuestion,
+  updateDraftQuestion,
+} from '../lib/questionDraft'
 
 interface QuestionImportFormProps {
   subjectId: number
@@ -17,117 +28,191 @@ export default function QuestionImportForm({
 }: QuestionImportFormProps) {
   const [text, setText] = useState('')
   const [parsedText, setParsedText] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<QuestionInput[]>([])
-  const [warnings, setWarnings] = useState<ParseQuestionWarning[]>([])
+  const [drafts, setDrafts] = useState<QuestionDraft[]>([])
   const [parsing, setParsing] = useState(false)
   const [foundNothing, setFoundNothing] = useState(false)
   const [error, setError] = useState('')
-  const [editingIndex, setEditingIndex] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [title, setTitle] = useState('')
+  const [readingPdf, setReadingPdf] = useState(false)
+  const [sourceLines, setSourceLines] = useState<PdfSourceLine[]>([])
 
-  async function handleParse() {
-    if (!text.trim()) {
-      setError('Vui lòng dán nội dung câu hỏi.')
-      return
+  const [skippedLines, setSkippedLines] = useState<
+    { line: number; text: string }[]
+  >([])
+
+  const savingRef = useRef(false)
+
+  const navigate = useNavigate()
+
+  async function parseSource(
+    input: string,
+    pdf?: {
+      result: PdfTextResult
+      fileName: string
+      signal: AbortSignal
+    },
+  ): Promise<boolean> {
+    if (parsing || savingRef.current || editingId !== null) {
+      return false
     }
 
-    if (text.length > 50000) {
+    if (!input.trim()) {
+      setError('Vui lòng nhập nội dung câu hỏi.')
+      return false
+    }
+
+    if (input.length > 50000) {
       setError('Văn bản không được vượt quá 50.000 ký tự.')
-      return
+      return false
     }
 
-    const textToParse = text
+    if (!pdf && input === parsedText && drafts.length > 0) {
+      return true
+    }
+
+    if (
+      (drafts.length > 0 || (pdf && text.trim())) &&
+      !window.confirm(
+        'Phân tích thành công sẽ thay thế nội dung và bản nháp hiện tại. Bạn có muốn tiếp tục?',
+      )
+    ) {
+      return false
+    }
 
     setParsing(true)
     setError('')
-    setFoundNothing(false)
-    setDrafts([])
-    setWarnings([])
+    setSaveError('')
 
     try {
-      const response = await questionsApi.parse(textToParse)
-      const parsedQuestions = response.data.questions
-      const parseWarnings = response.data.warnings
+      pdf?.signal.throwIfAborted()
 
-      setDrafts(parsedQuestions)
-      setWarnings(parseWarnings)
-      setFoundNothing(parsedQuestions.length === 0)
-      setParsedText(textToParse)
+      const response = await questionsApi.parse(input)
+
+      pdf?.signal.throwIfAborted()
+
+      const result = response.data
+
+      if (result.questions.length === 0) {
+        setError(
+          'Không tìm thấy câu hỏi. Vui lòng kiểm tra định dạng hoặc chỉnh bố cục trong phần nâng cao.',
+        )
+
+        if (drafts.length === 0 && (!pdf || !text.trim())) {
+          setFoundNothing(true)
+          setSkippedLines(result.skippedLines ?? [])
+          setSourceLines(pdf?.result.sourceLines ?? [])
+          setText(input)
+        }
+
+        return false
+      }
+
+      const lines = pdf?.result.sourceLines ?? []
+
+      const nextDrafts = createQuestionDrafts(result, lines)
+
+      setText(input)
+      setParsedText(input)
+      setDrafts(nextDrafts)
+      setSkippedLines(result.skippedLines ?? [])
+      setSourceLines(lines)
+      setFoundNothing(false)
+      setEditingId(null)
+
+      if (pdf) {
+        setTitle(
+          pdf.fileName
+            .replace(/\.pdf$/i, '')
+            .trim()
+            .slice(0, 200),
+        )
+      }
+
+      return true
     } catch (err) {
+      if (pdf?.signal.aborted) {
+        return false
+      }
+
       setError(
         err instanceof Error ? err.message : 'Không thể phân tích văn bản.',
       )
+
+      return false
     } finally {
       setParsing(false)
     }
   }
 
-  function handleSaveDraft(index: number, updated: QuestionInput) {
-    setDrafts((current) =>
-      current.map((question, i) => (i === index ? updated : question)),
-    )
-
-    // Cảnh báo cũ của câu đã được người dùng chỉnh sửa
-    setWarnings((current) =>
-      current.filter((warning) => warning.index !== index),
-    )
-
-    setEditingIndex(null)
+  async function handlePdfExtract(
+    result: PdfTextResult,
+    fileName: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return parseSource(result.text, {
+      result,
+      fileName,
+      signal,
+    })
   }
 
-  function handleDeleteDraft(index: number) {
-    setDrafts((current) => current.filter((_, i) => i !== index))
+  async function handleParse() {
+    if (readingPdf) return
 
-    // Cập nhật lại vị trí cảnh báo của các câu còn lại
-    setWarnings((current) =>
-      current
-        .filter((warning) => warning.index !== index)
-        .map((warning) => ({
-          ...warning,
-          index: warning.index > index ? warning.index - 1 : warning.index,
-        })),
-    )
-
-    setEditingIndex(null)
+    await parseSource(text)
   }
 
-  const hasParseIssue = foundNothing
+  function handleSaveDraft(id: string, updated: QuestionInput) {
+    setDrafts((current) => updateDraftQuestion(current, id, updated))
+
+    setEditingId(null)
+    setSaveError('')
+  }
+
+  function handleDeleteDraft(id: string) {
+    setDrafts((current) => removeQuestionDraft(current, id))
+
+    setEditingId(null)
+    setSaveError('')
+  }
+
   const sourceChanged = parsedText !== null && text !== parsedText
+
+  const hasImages = drafts.some((draft) => draft.images.length > 0)
+
+  const busy = readingPdf || parsing || saving
+
   const canSave =
-    !hasParseIssue &&
+    !foundNothing &&
     !sourceChanged &&
     drafts.length >= 1 &&
     drafts.length <= 100 &&
-    drafts.every((question) => {
-      const correctCount = question.options.filter(
-        (option) => option.isCorrect,
-      ).length
-
-      return (
-        question.content.trim().length >= 1 &&
-        question.content.trim().length <= 5000 &&
-        (question.topic?.length ?? 0) <= 100 &&
-        (question.explanation?.length ?? 0) <= 5000 &&
-        question.options.length >= 2 &&
-        question.options.length <= 6 &&
-        question.options.every(
-          (option) =>
-            option.content.trim().length >= 1 &&
-            option.content.trim().length <= 1000,
-        ) &&
-        correctCount === 1
-      )
-    })
+    drafts.every((draft) => getDraftErrors(draft).length === 0)
 
   async function handleBulkSave() {
-    if (!canSave || saving || editingIndex !== null) return
+    if (!canSave || busy || savingRef.current || editingId !== null) {
+      return
+    }
 
+    if (hasImages) {
+      setSaveError(
+        'Đề có hình minh họa. Vui lòng chọn Lưu và tạo đề để giữ ảnh.',
+      )
+      return
+    }
+
+    savingRef.current = true
     setSaving(true)
     setSaveError('')
 
     try {
-      await questionsApi.bulkCreate(subjectId, drafts)
+      const questions = drafts.map((draft) => draft.question)
+
+      await questionsApi.bulkCreate(subjectId, questions)
+
       onSuccess()
     } catch (err) {
       setSaveError(
@@ -136,17 +221,66 @@ export default function QuestionImportForm({
           : 'Không thể lưu các câu hỏi. Vui lòng thử lại.',
       )
     } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
+  async function handleCreateQuestionSet() {
+    if (!canSave || busy || savingRef.current || editingId !== null) {
+      return
+    }
+
+    const normalizedTitle = title.trim()
+
+    if (!normalizedTitle) {
+      setSaveError('Vui lòng nhập tên đề kiểm tra.')
+      return
+    }
+
+    if (normalizedTitle.length > 200) {
+      setSaveError('Tên đề không được vượt quá 200 ký tự.')
+      return
+    }
+
+    savingRef.current = true
+    setSaving(true)
+    setSaveError('')
+
+    try {
+      const response = await questionSetsApi.importQuestions(subjectId, {
+        title: normalizedTitle,
+        questions: drafts.map(toImportQuestion),
+      })
+
+      const createdSet = response.data
+
+      navigate(`/exams/start?subjectId=${subjectId}&setId=${createdSet.id}`, {
+        replace: true,
+      })
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Không thể tạo đề kiểm tra.',
+      )
+    } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   return (
     <section className="question-import-form">
-      <h2>Nhập nhiều câu hỏi từ văn bản</h2>
+      <h2>Nhập câu hỏi từ PDF hoặc văn bản</h2>
+
+      <PdfTextInput
+        onExtract={handlePdfExtract}
+        maxCharacters={50000}
+        disabled={parsing || saving || editingId !== null}
+        onReadingChange={setReadingPdf}
+      />
 
       <p>
-        Dán các câu hỏi trắc nghiệm theo định dạng bên dưới. Bạn có thể xem
-        trước và chỉnh sửa trước khi lưu.
+        Bạn cũng có thể dán trực tiếp nội dung đề thi vào ô văn bản bên dưới.
       </p>
 
       <div className="question-import-guide">
@@ -165,9 +299,11 @@ D. Mã hóa
       <textarea
         id="question-import-text"
         value={text}
+        disabled={busy || editingId !== null}
         onChange={(event) => {
           setText(event.target.value)
           setError('')
+          setSaveError('')
         }}
         placeholder="Dán các câu hỏi của bạn vào đây..."
         rows={10}
@@ -178,8 +314,7 @@ D. Mã hóa
 
       {sourceChanged && (
         <p role="status">
-          Văn bản đã thay đổi. Hãy bấm "Phân tích văn bản" để cập nhật bản xem
-          trước.
+          Văn bản đã thay đổi. Hãy phân tích lại trước khi lưu.
         </p>
       )}
 
@@ -190,148 +325,144 @@ D. Mã hóa
       )}
 
       <div className="question-form-actions">
-        <button type="button" onClick={onCancel}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (
+              (drafts.length > 0 || text.trim()) &&
+              !window.confirm('Bạn muốn hủy và bỏ nội dung đang nhập?')
+            ) {
+              return
+            }
+
+            onCancel()
+          }}
+        >
           Hủy
         </button>
 
         <button
           type="button"
-          disabled={parsing || !text.trim()}
+          disabled={
+            busy ||
+            editingId !== null ||
+            !text.trim() ||
+            (text === parsedText && drafts.length > 0)
+          }
           onClick={() => void handleParse()}
         >
-          {parsing ? 'Đang phân tích...' : 'Phân tích văn bản'}
+          {parsing ? 'Đang phân tích...' : 'Phân tích câu hỏi'}
         </button>
       </div>
 
-      {(foundNothing || warnings.length > 0) && (
+      {!sourceChanged && skippedLines.length > 0 && (
         <div className="question-import-warnings" role="alert">
-          <h3>
-            {foundNothing
-              ? 'Chưa nhận dạng được câu hỏi'
-              : `Có ${warnings.length} cảnh báo khi phân tích`}
-          </h3>
+          <h3>Có {skippedLines.length} dòng chưa được nhận dạng</h3>
 
-          {foundNothing && warnings.length === 0 && (
-            <p>
-              Không tìm thấy câu hỏi hợp lệ. Vui lòng kiểm tra định dạng văn bản
-              và thử phân tích lại.
-            </p>
-          )}
+          <p>Vui lòng kiểm tra để tránh bỏ sót nội dung câu hỏi.</p>
 
-          {warnings.length > 0 && (
-            <>
-              <p>Vui lòng kiểm tra những câu hỏi sau:</p>
+          <details>
+            <summary>Xem các dòng bị bỏ qua</summary>
 
-              <ul>
-                {warnings.map((warning, index) => (
-                  <li key={`${warning.index}-${index}`}>
-                    <strong>Câu {warning.index + 1}:</strong> {warning.message}
+            <ul>
+              {skippedLines.map((item, index) => {
+                const source = sourceLines[item.line - 1]
+
+                return (
+                  <li key={`${item.line}-${index}`}>
+                    <strong>
+                      Dòng {item.line}
+                      {source &&
+                        ` · Trang ${source.page} · Cột ${source.column}`}
+                      {': '}
+                    </strong>
+
+                    {item.text}
                   </li>
-                ))}
-              </ul>
-            </>
-          )}
+                )
+              })}
+            </ul>
+          </details>
         </div>
       )}
 
       {drafts.length > 0 && (
         <div className="question-import-preview">
-          <h3>Câu hỏi đã phân tích ({drafts.length})</h3>
-          {drafts.map((question, index) => {
-            const correctCount = question.options.filter(
-              (option) => option.isCorrect,
-            ).length
+          <QuestionDraftReview
+            key={drafts[0].id}
+            subjectId={subjectId}
+            drafts={drafts}
+            editingId={editingId}
+            disabled={busy}
+            onEdit={setEditingId}
+            onUpdate={handleSaveDraft}
+            onDelete={handleDeleteDraft}
+          />
 
-            return (
-              <article key={index} className="question-import-item">
-                <h4>
-                  Câu {index + 1}: {question.content}
-                </h4>
+          {sourceChanged && (
+            <p className="status-error" role="alert">
+              Văn bản gốc đã thay đổi. Vui lòng phân tích lại trước khi lưu.
+            </p>
+          )}
 
-                <ul>
-                  {question.options.map((option, optionIndex) => (
-                    <li key={optionIndex}>
-                      {String.fromCharCode(65 + optionIndex)}. {option.content}
-                      {option.isCorrect && ' ✓'}
-                    </li>
-                  ))}
-                </ul>
-
-                {correctCount !== 1 && (
-                  <p className="status-error" role="alert">
-                    Câu hỏi cần có chính xác một đáp án đúng.
-                  </p>
-                )}
-
-                <div className="question-import-item-actions">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditingIndex(editingIndex === index ? null : index)
-                    }
-                  >
-                    {editingIndex === index ? 'Đóng chỉnh sửa' : 'Chỉnh sửa'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="question-import-delete-button"
-                    onClick={() => handleDeleteDraft(index)}
-                  >
-                    Xóa câu
-                  </button>
-                </div>
-
-                {editingIndex === index && (
-                  <QuestionForm
-                    key={index}
-                    subjectId={subjectId}
-                    draftQuestion={question}
-                    onSaveDraft={(updated) => handleSaveDraft(index, updated)}
-                    onSuccess={() => {}}
-                    onCancel={() => setEditingIndex(null)}
-                  />
-                )}
-              </article>
-            )
-          })}
+          {editingId !== null && (
+            <p role="status">
+              Hãy hoàn thành hoặc hủy chỉnh sửa câu hỏi trước khi lưu đề.
+            </p>
+          )}
 
           {saveError && (
             <p className="status-error" role="alert">
               {saveError}
             </p>
           )}
-          {drafts.length > 100 && (
-            <p className="status-error" role="alert">
-              API chỉ hỗ trợ lưu tối đa 100 câu hỏi mỗi lần.
-            </p>
-          )}
 
-          {sourceChanged ? (
-            <p className="status-error" role="alert">
-              Văn bản gốc đã thay đổi. Vui lòng phân tích lại trước khi lưu để
-              đảm bảo dữ liệu được cập nhật.
-            </p>
-          ) : (
-            !canSave &&
-            drafts.length <= 100 && (
-              <p className="status-error" role="alert">
-                Vui lòng kiểm tra nội dung câu hỏi và đảm bảo mỗi câu có chính
-                xác một đáp án đúng trước khi lưu.
+          <div className="question-import-create-set">
+            <label htmlFor="import-set-title">Tên đề kiểm tra</label>
+
+            <input
+              id="import-set-title"
+              type="text"
+              value={title}
+              maxLength={200}
+              disabled={busy}
+              placeholder="Ví dụ: Đề thi thử Mạng máy tính số 1"
+              onChange={(event) => {
+                setTitle(event.target.value)
+                setSaveError('')
+              }}
+            />
+
+            <p>{title.length} / 200 ký tự</p>
+
+            {hasImages && (
+              <p role="status">
+                Đề có hình minh họa. Chọn Lưu và tạo đề để giữ nguyên ảnh.
               </p>
-            )
-          )}
+            )}
 
-          <div className="question-import-save-actions">
-            <button
-              type="button"
-              disabled={!canSave || saving || editingIndex !== null}
-              onClick={() => void handleBulkSave()}
-            >
-              {saving
-                ? 'Đang lưu...'
-                : `Lưu ${drafts.length} câu hỏi vào ngân hàng`}
-            </button>
+            <div className="question-import-save-actions">
+              <button
+                type="button"
+                disabled={!canSave || busy || editingId !== null || hasImages}
+                onClick={() => void handleBulkSave()}
+              >
+                Chỉ lưu vào ngân hàng
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  !canSave || busy || editingId !== null || !title.trim()
+                }
+                onClick={() => void handleCreateQuestionSet()}
+              >
+                {saving
+                  ? 'Đang lưu...'
+                  : `Lưu và tạo đề (${drafts.length} câu)`}
+              </button>
+            </div>
           </div>
         </div>
       )}

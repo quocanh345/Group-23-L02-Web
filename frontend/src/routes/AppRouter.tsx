@@ -4,7 +4,6 @@ import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute from './ProtectedRoute'
 import AdminRoute from './AdminRoute'
 
-import PlaceholderPage from '../components/PlaceholderPage'
 import SubjectsPage from '../pages/SubjectsPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import SigninPage from '../pages/SigninPage'
@@ -20,8 +19,10 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
-import AiReviewSetPage from '../pages/AiReviewSetPage'
+import AiExamPage from '../pages/AiExamPage'
 import ManualExamPage from '../pages/ManualExamPage'
+import HomePage from '../pages/HomePage'
+import SettingsPage from '../pages/SettingsPage'
 import DashboardPage from '../pages/DashboardPage'
 
 export default function AppRouter() {
@@ -38,13 +39,9 @@ export default function AppRouter() {
       {/* Trang yêu cầu đăng nhập */}
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<HomePage />} />
 
-          {/* Lịch tuần và todo list, lưu ở localStorage của trình duyệt */}
-          <Route
-            path="/schedule"
-            element={<Navigate to="/dashboard" replace />}
-          />
+          <Route path="/schedule" element={<DashboardPage />} />
 
           <Route path="/subjects" element={<SubjectsPage />} />
 
@@ -67,7 +64,7 @@ export default function AppRouter() {
 
           <Route path="/exams/manual" element={<ManualExamPage />} />
 
-          <Route path="/exams/ai" element={<AiReviewSetPage />} />
+          <Route path="/exams/ai" element={<AiExamPage />} />
 
           <Route path="/exams/start" element={<StartAttemptPage />} />
 
@@ -79,10 +76,7 @@ export default function AppRouter() {
 
           <Route path="/stats" element={<StatsPage />} />
 
-          <Route
-            path="/settings"
-            element={<PlaceholderPage title="Cài đặt" />}
-          />
+          <Route path="/settings" element={<SettingsPage />} />
 
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>

@@ -6,7 +6,11 @@ import { aiQuotaService } from './ai-quota.service.js'
 import { aiGenerateService } from './ai-generate.service.js'
 import { generateQuestionsSchema, createReviewSetSchema } from './ai.schema.js'
 import { aiReviewService } from './ai-review.service.js'
-import { solveQuestionSchema } from './ai-solve.schema.js'
+import {
+  solveQuestionSchema,
+  solveBatchSchema,
+  solveDraftsSchema,
+} from './ai-solve.schema.js'
 import { aiSolveService } from './ai-solve.service.js'
 
 export const getAiQuota = async (req: Request, res: Response) => {
@@ -46,6 +50,34 @@ export const solveQuestion = async (req: Request, res: Response) => {
   const input = validate(solveQuestionSchema, req.body)
 
   const result = await aiSolveService.solveQuestion(req.user.userId, input)
+
+  return res.status(200).json({
+    data: result,
+  })
+}
+
+export const solveBatch = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const input = validate(solveBatchSchema, req.body)
+
+  const result = await aiSolveService.solveBatch(req.user.userId, input)
+
+  return res.status(200).json({
+    data: result,
+  })
+}
+
+export const solveDrafts = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const input = validate(solveDraftsSchema, req.body)
+
+  const result = await aiSolveService.solveDrafts(req.user.userId, input)
 
   return res.status(200).json({
     data: result,

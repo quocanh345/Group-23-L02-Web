@@ -10,6 +10,15 @@ export interface RegisterInput extends LoginInput {
   fullName: string
 }
 
+export interface UpdateProfileInput {
+  fullName: string
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 export const authApi = {
   register(data: RegisterInput) {
     return apiRequest<ApiRespone<User>>('/api/auth/register', {
@@ -29,9 +38,31 @@ export const authApi = {
     return apiRequest<ApiRespone<User>>('/api/auth/me')
   },
 
+  updateMe(data: UpdateProfileInput) {
+    return apiRequest<ApiRespone<User>>('/api/auth/me', {
+      method: 'PATCH',
+      body: data,
+    })
+  },
+
+  changePassword(data: ChangePasswordInput) {
+    return apiRequest<void>('/api/auth/change-password', {
+      method: 'POST',
+      body: data,
+    })
+  },
+
   logout() {
     return apiRequest<void>('/api/auth/logout', {
       method: 'POST',
     })
+  },
+
+  // Đăng nhập bằng Google là chuyển trang, không gọi bằng fetch: hàm này chỉ
+  // trả địa chỉ để gắn vào link. Đăng nhập xong backend chuyển về `redirect`.
+  googleLoginUrl(redirect: string) {
+    const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+
+    return `${base}/api/auth/google?redirect=${encodeURIComponent(redirect)}`
   },
 }

@@ -324,6 +324,38 @@
   margin-top: 10px;
 }
 
+/* Nút đăng nhập bằng Google (thẻ a, không phải button) */
+.auth-layout .google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 47px;
+  margin-top: 16px;
+  border: 1px solid #dce2ef;
+  border-radius: 11px;
+  background: white;
+  color: #33415c;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.auth-layout .google-button:hover {
+  background: #f6f8fc;
+  border-color: #c9d2e6;
+}
+
+.auth-layout .google-button:focus-visible {
+  outline: 3px solid #a7baff;
+  outline-offset: 2px;
+}
+
+.auth-layout .google-button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .auth-layout .muted-center {
   text-align: center;
   font-size: 13px;
