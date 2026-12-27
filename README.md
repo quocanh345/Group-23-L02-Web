@@ -233,6 +233,48 @@ Lưu ý:
 | Log `[Google login] failed Google trả HTTP 401`                          | Client secret sai                                                  |
 | Log `[Google login] invalid_state`                                       | Mở lại link callback cũ hoặc để quá 10 phút; bấm lại nút Google    |
 
+### Bước 7: Cấu hình gửi email
+
+Chỉ cần cho tính năng quên mật khẩu (backend gửi email chứa liên kết đặt lại mật khẩu). Chưa cấu hình thì API vẫn trả lời bình thường nhưng không có email nào được gửi, và log backend báo `[Password reset] Gửi email thất bại`.
+
+**Cách 1: Mailpit (nên dùng khi phát triển và demo).** Mailpit là hộp thư thử nghiệm chạy trên máy: mọi email backend gửi đều nằm trong Mailpit, không gửi ra ngoài, không cần tài khoản.
+
+```bash
+# Bật Mailpit (cần Docker đang chạy). Lần đầu sẽ tải image.
+docker run -d --rm --name eduquiz-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+
+# Tắt khi không dùng (email trong Mailpit mất theo)
+docker stop eduquiz-mailpit
+```
+
+Giá trị mặc định trong `backend/.env.example` đã trỏ tới Mailpit (`SMTP_HOST=localhost`, `SMTP_PORT=1025`). Nếu file `backend/.env` tạo trước khi có tính năng này, chép thêm các dòng `SMTP_*` và `MAIL_FROM` từ `.env.example` sang, rồi khởi động lại backend. Xem email đã gửi tại http://localhost:8025.
+
+**Cách 2: Gửi email thật qua Gmail.** Dùng khi muốn email về hộp thư thật.
+
+1. Tài khoản Google phải bật xác minh 2 bước.
+2. Vào [App passwords](https://myaccount.google.com/apppasswords), tạo một mật khẩu ứng dụng tên `EduQuiz`, chép chuỗi 16 ký tự.
+3. Sửa `backend/.env` rồi khởi động lại backend:
+
+   ```dotenv
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=<địa chỉ Gmail>
+   SMTP_PASS=<mật khẩu ứng dụng 16 ký tự>
+   MAIL_FROM="EduQuiz <địa chỉ Gmail>"
+   ```
+
+Mật khẩu ứng dụng là bí mật như key AI: không commit, không dán lên issue hay PR.
+
+**Chạy thử:** gọi `POST /api/auth/forgot-password` với email của một tài khoản có mật khẩu (ví dụ `learner@example.com` trong dữ liệu mẫu), rồi mở Mailpit hoặc hộp thư. Email có liên kết dạng `http://localhost:5173/reset-password?token=...`, hiệu lực 15 phút.
+
+| Hiện tượng                                                    | Nguyên nhân                                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Log `Gửi email thất bại: Chưa cấu hình SMTP_HOST`             | Thiếu `SMTP_HOST` trong `backend/.env`, hoặc chưa khởi động lại backend                       |
+| Log `Gửi email thất bại: connect ECONNREFUSED 127.0.0.1:1025` | Mailpit chưa chạy                                                                             |
+| Log `Gửi email thất bại: Invalid login: 535 ...`              | Sai `SMTP_USER` hoặc `SMTP_PASS` (Gmail cần mật khẩu ứng dụng, không phải mật khẩu đăng nhập) |
+| API trả `429 TOO_MANY_REQUESTS`                               | Gửi quá nhiều yêu cầu trong 15 phút; đợi hoặc khởi động lại backend                           |
+| Không thấy email dù log không báo lỗi                         | Email không có tài khoản thì không gửi gì (cố ý); với Gmail, xem cả thư rác                   |
+
 ## 3. Địa chỉ khi chạy
 
 | Dịch vụ       | Địa chỉ                                                                     |
@@ -240,6 +282,7 @@ Lưu ý:
 | Frontend      | http://localhost:5173                                                       |
 | Backend       | http://localhost:3000 (chưa có route nào, trả về 404 là bình thường)        |
 | Prisma Studio | http://localhost:5555 (chạy bằng `npm --prefix backend run prisma:studio`)  |
+| Mailpit       | http://localhost:8025 (hộp thư thử nghiệm, xem bước 7)                      |
 | PostgreSQL    | `localhost:5432`, user `postgres`, mật khẩu `postgres`, database `quiz_app` |
 
 ## Các script

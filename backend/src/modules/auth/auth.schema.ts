@@ -43,3 +43,16 @@ export const changePasswordSchema = z.object({
 })
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
+
+export const forgotPasswordSchema = z.object({
+  email: loginSchema.shape.email,
+})
+
+export const resetPasswordSchema = z.object({
+  token: z
+    .string('Thiếu mã đặt lại mật khẩu')
+    .trim()
+    .min(1, 'Thiếu mã đặt lại mật khẩu')
+    .max(200, 'Mã đặt lại mật khẩu không hợp lệ'),
+  newPassword: registerSchema.shape.password,
+})

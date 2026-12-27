@@ -21,6 +21,7 @@ import {
 } from './auth.google.js'
 import { authService } from './auth.service.js'
 import { UnauthenticatedError } from '../../lib/errors.js'
+import { getFrontendOrigin } from '../../lib/frontend.js'
 import { validate } from '../../lib/validate.js'
 import {
   registerSchema,
@@ -108,10 +109,6 @@ export const logout = (_req: Request, res: Response) => {
 
 const DEFAULT_REDIRECT = '/subjects'
 
-// Địa chỉ frontend, cùng giá trị với CORS_ORIGIN trong server.ts
-const frontendOrigin = () =>
-  (process.env.CORS_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '')
-
 // Chỉ nhận đường dẫn nội bộ dạng "/...": không nhận "//host", dấu "\" hay
 // khoảng trắng, để không bị lợi dụng chuyển người dùng sang trang ngoài.
 const toSafeRedirectPath = (value: unknown): string => {
@@ -127,7 +124,7 @@ const toSafeRedirectPath = (value: unknown): string => {
 }
 
 const redirectToLoginError = (res: Response, reason: GoogleLoginErrorReason) =>
-  res.redirect(`${frontendOrigin()}/login?oauthError=${reason}`)
+  res.redirect(`${getFrontendOrigin()}/login?oauthError=${reason}`)
 
 // Bước 1: chuyển trình duyệt sang trang chọn tài khoản Google
 export const startGoogleLogin = (req: Request, res: Response) => {
@@ -212,7 +209,7 @@ export const googleCallback = async (req: Request, res: Response) => {
     res.cookie(COOKIE_NAME, accessToken, cookieOptions)
 
     return res.redirect(
-      `${frontendOrigin()}${toSafeRedirectPath(saved.redirect)}`,
+      `${getFrontendOrigin()}${toSafeRedirectPath(saved.redirect)}`,
     )
   } catch (error) {
     if (error instanceof GoogleLoginError) {

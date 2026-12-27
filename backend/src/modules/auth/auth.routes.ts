@@ -9,6 +9,7 @@ import {
   startGoogleLogin,
   googleCallback,
 } from './auth.controller.js'
+import { forgotPassword, resetPassword } from './password-reset.controller.js'
 import { authenticate } from '../../middlewares/auth.middleware.js'
 
 const authRouter = Router()
@@ -28,6 +29,11 @@ authRouter.get('/me', authenticate, getMe)
 
 // API đổi mật khẩu
 authRouter.post('/change-password', authenticate, changePassword)
+
+// Quên mật khẩu: gửi email chứa liên kết, rồi đặt mật khẩu mới bằng mã trong liên kết.
+// Không cần đăng nhập.
+authRouter.post('/forgot-password', forgotPassword)
+authRouter.post('/reset-password', resetPassword)
 
 //API cập nhật tên hiển thị
 authRouter.patch('/me', authenticate, updateMe)

@@ -17,6 +17,8 @@ export const ERROR_STATUS = {
   ACCOUNT_LOCKED: 403,
   CANNOT_CHANGE_OWN_STATUS: 409,
   LAST_ACTIVE_ADMIN: 409,
+  INVALID_RESET_TOKEN: 400,
+  TOO_MANY_REQUESTS: 429,
 } as const
 
 export type ErrorCode = keyof typeof ERROR_STATUS
