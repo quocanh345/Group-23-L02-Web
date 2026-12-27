@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import type { QuestionInput } from '../api/types'
 import type { QuestionDraft, DraftFilter } from '../lib/questionDraft'
-import { getDraftErrors, matchesDraftFilter } from '../lib/questionDraft'
+import {
+  getDraftErrors,
+  matchesDraftFilter,
+  MAX_IMAGES_PER_QUESTION,
+} from '../lib/questionDraft'
 import QuestionForm from './QuestionForm'
 import './QuestionDraftReview.css'
 
@@ -13,6 +17,8 @@ interface QuestionDraftReviewProps {
   onEdit: (id: string | null) => void
   onUpdate: (id: string, question: QuestionInput) => void
   onDelete: (id: string) => void
+  /** Có khi bản nháp được tạo từ PDF: mở trang gốc để đối chiếu và cắt ảnh. */
+  onOpenSource?: (id: string) => void
 }
 
 const filters: {
@@ -34,6 +40,7 @@ export default function QuestionDraftReview({
   onEdit,
   onUpdate,
   onDelete,
+  onOpenSource,
 }: QuestionDraftReviewProps) {
   const [filter, setFilter] = useState<DraftFilter>('all')
 
@@ -214,12 +221,28 @@ export default function QuestionDraftReview({
                   Chỉnh sửa
                 </button>
 
+                {onOpenSource && (
+                  <button
+                    type="button"
+                    disabled={disabled || editingId !== null}
+                    onClick={() => onOpenSource(draft.id)}
+                  >
+                    Trang gốc và ảnh ({draft.images.length}/
+                    {MAX_IMAGES_PER_QUESTION})
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className="question-import-delete-button"
                   disabled={disabled || editingId !== null}
                   onClick={() => {
-                    if (window.confirm(`Xóa câu ${number}?`)) {
+                    const message =
+                      draft.images.length > 0
+                        ? `Xóa câu ${number} cùng ${draft.images.length} ảnh đã cắt?`
+                        : `Xóa câu ${number}?`
+
+                    if (window.confirm(message)) {
                       onDelete(draft.id)
                     }
                   }}

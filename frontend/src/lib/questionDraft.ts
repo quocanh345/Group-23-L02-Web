@@ -14,6 +14,13 @@ export interface QuestionDraft {
 export type DraftFilter =
   'all' | 'missing-answer' | 'warning' | 'image' | 'invalid'
 
+export const MAX_IMAGES_PER_QUESTION = 3
+
+// Giống giới hạn tổng dung lượng ảnh của backend (backend/src/lib/question-image.ts).
+export const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024
+
+const WEBP_PREFIX = 'data:image/webp;base64,'
+
 export function createQuestionDrafts(
   result: ParseQuestionsResult,
   sourceLines: PdfSourceLine[] = [],
@@ -95,15 +102,16 @@ export function getDraftErrors(draft: QuestionDraft): string[] {
     errors.push('Chỉ được chọn một đáp án đúng.')
   }
 
-  if (images.length > 3) {
-    errors.push('Mỗi câu hỏi chỉ được có tối đa 3 ảnh.')
+  if (images.length > MAX_IMAGES_PER_QUESTION) {
+    errors.push(
+      `Mỗi câu hỏi chỉ được có tối đa ${MAX_IMAGES_PER_QUESTION} ảnh.`,
+    )
   }
 
   if (
     images.some(
       (image) =>
-        !image.startsWith('data:image/webp;base64,') ||
-        image.length <= 'data:image/webp;base64,'.length,
+        !image.startsWith(WEBP_PREFIX) || image.length <= WEBP_PREFIX.length,
     )
   ) {
     errors.push('Ảnh minh họa phải có định dạng WebP hợp lệ.')
@@ -141,6 +149,35 @@ export function updateDraftQuestion(
 ): QuestionDraft[] {
   return drafts.map((draft) =>
     draft.id === id ? { ...draft, question } : draft,
+  )
+}
+
+export function updateDraftImages(
+  drafts: QuestionDraft[],
+  id: string,
+  images: string[],
+): QuestionDraft[] {
+  return drafts.map((draft) => (draft.id === id ? { ...draft, images } : draft))
+}
+
+export function countDraftImages(drafts: QuestionDraft[]): number {
+  return drafts.reduce((total, draft) => total + draft.images.length, 0)
+}
+
+/** Số byte thật của ảnh trong data URL base64. */
+export function getImageBytes(dataUrl: string): number {
+  const encoded = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0
+
+  return Math.floor((encoded.length * 3) / 4) - padding
+}
+
+export function getTotalImageBytes(drafts: QuestionDraft[]): number {
+  return drafts.reduce(
+    (total, draft) =>
+      total +
+      draft.images.reduce((sum, image) => sum + getImageBytes(image), 0),
+    0,
   )
 }
 
