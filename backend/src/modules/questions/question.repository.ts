@@ -13,12 +13,36 @@ import type {
 
 export type QuestionWithOptions = Question & {
   answerOptions: Omit<AnswerOption, 'questionId'>[]
+
+  images: {
+    id: number
+    position: number
+  }[]
 }
 
 const include = {
   answerOptions: {
-    select: { id: true, content: true, isCorrect: true, position: true },
-    orderBy: { position: 'asc' as const },
+    select: {
+      id: true,
+      content: true,
+      isCorrect: true,
+      position: true,
+    },
+
+    orderBy: {
+      position: 'asc' as const,
+    },
+  },
+
+  images: {
+    select: {
+      id: true,
+      position: true,
+    },
+
+    orderBy: {
+      position: 'asc' as const,
+    },
   },
 }
 
@@ -68,6 +92,24 @@ export class QuestionRepository {
     return await prisma.question.findFirst({
       where: { id: questionId, subject: { ownerId: userId } },
       include,
+    })
+  }
+
+  async findImageById(userId: number, imageId: number) {
+    return prisma.questionImage.findFirst({
+      where: {
+        id: imageId,
+
+        question: {
+          subject: {
+            ownerId: userId,
+          },
+        },
+      },
+
+      select: {
+        data: true,
+      },
     })
   }
 

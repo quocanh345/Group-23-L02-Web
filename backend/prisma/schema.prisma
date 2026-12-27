@@ -156,11 +156,24 @@ model Question {
 
   subject        Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   answerOptions  AnswerOption[]
+  images         QuestionImage[]
   setQuestions   SetQuestion[]
   attemptAnswers AttemptAnswer[]
 
   @@index([subjectId])
   @@map("questions")
+}
+
+model QuestionImage {
+  id         Int   @id @default(autoincrement())
+  questionId Int   @map("question_id")
+  position   Int
+  data       Bytes
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, position])
+  @@map("question_images")
 }
 
 model AnswerOption {
