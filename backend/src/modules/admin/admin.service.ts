@@ -4,6 +4,7 @@ import { UserNotFoundError } from '../users/user.errors.js'
 import { UserRepository } from '../users/user.repository.js'
 import { AdminStatsRepository } from './admin-stats.repository.js'
 import type {
+  AdminOverviewStatsQuery,
   AiUsageStatsQuery,
   ListUsersQuery,
   UpdateUserRole,
@@ -72,6 +73,55 @@ export class AdminService {
           'LAST_ACTIVE_ADMIN',
           'Không thể khóa quản trị viên cuối cùng đang hoạt động',
         )
+    }
+  }
+
+  async getOverviewStats(query: AdminOverviewStatsQuery) {
+    const { startAt, todayStartAt, endAt, from, to, dates } =
+      getVietnamDateWindow(query.days)
+
+    const { summary, dailyUserRows, dailyAttemptRows } =
+      await this.adminStatsRepository.getOverviewStats(
+        startAt,
+        todayStartAt,
+        endAt,
+      )
+
+    const newUsersByDate = new Map(
+      dailyUserRows.map((row) => [row.date, row.newUserCount]),
+    )
+    const submittedAttemptsByDate = new Map(
+      dailyAttemptRows.map((row) => [row.date, row.submittedAttemptCount]),
+    )
+
+    // Điền đủ chuỗi từng ngày theo giờ Việt Nam; ngày trống có số đếm bằng 0
+    const daily = dates.map((date) => ({
+      date,
+      newUserCount: newUsersByDate.get(date) ?? 0,
+      submittedAttemptCount: submittedAttemptsByDate.get(date) ?? 0,
+    }))
+
+    return {
+      days: query.days,
+      timezone: VIETNAM_TIMEZONE,
+      from,
+      to,
+      totals: {
+        userCount: summary.totalUsers,
+        lockedUserCount: summary.lockedUsers,
+        subjectCount: summary.totalSubjects,
+        questionCount: summary.totalQuestions,
+        questionSetCount: summary.totalQuestionSets,
+        submittedAttemptCount: summary.totalSubmittedAttempts,
+      },
+      today: {
+        newUserCount: summary.todayNewUsers,
+        subjectCount: summary.todaySubjects,
+        questionCount: summary.todayQuestions,
+        questionSetCount: summary.todayQuestionSets,
+        submittedAttemptCount: summary.todaySubmittedAttempts,
+      },
+      daily,
     }
   }
 

@@ -35,6 +35,16 @@ export const aiUsageStatsQuerySchema = z.object({
     .transform((value) => Number(value) as 1 | 7 | 30),
 })
 
+// Hỗ trợ 7 hoặc 30 ngày gần nhất theo giờ Việt Nam cho tổng quan hệ thống
+export const adminOverviewStatsQuerySchema = z.object({
+  days: z
+    .enum(['7', '30'], {
+      error: 'Tham số days chỉ hỗ trợ 7 hoặc 30',
+    })
+    .default('7')
+    .transform((value) => Number(value) as 7 | 30),
+})
+
 export type ListUsersQuery = z.infer<typeof listUserQuerySchema>
 
 export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>
@@ -42,3 +52,7 @@ export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>
 export type UpdateUserStatus = z.infer<typeof updateUserStatusSchema>
 
 export type AiUsageStatsQuery = z.infer<typeof aiUsageStatsQuerySchema>
+
+export type AdminOverviewStatsQuery = z.infer<
+  typeof adminOverviewStatsQuerySchema
+>
