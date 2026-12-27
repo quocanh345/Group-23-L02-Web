@@ -80,6 +80,8 @@ Bổ sung cho bảng mã lỗi chung ở [`api_convention.md` mục 5](api_conve
 | 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa |
 | 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình         |
 | 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng           |
+| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng |
+| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu quên/đặt lại mật khẩu   |
 
 Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`) nằm trong bảng chung ở `api_convention.md`.
 
@@ -97,6 +99,8 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                  |
 | PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập        |
 | POST          | `/api/auth/change-password`               | Đăng nhập            | Đổi mật khẩu                                          |
+| POST          | `/api/auth/forgot-password`               | Công khai            | Gửi email đặt lại mật khẩu                            |
+| POST          | `/api/auth/reset-password`                | Công khai            | Đặt mật khẩu mới bằng mã trong email                  |
 | **Môn học**   |                                           |                      |                                                       |
 | GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                                |
 | POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                               |
@@ -460,6 +464,79 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 **Lưu ý:** Sau khi đổi mật khẩu, người dùng có thể đăng nhập bằng mật khẩu mới.
 Các phiên đăng nhập hiện tại, bao gồm phiên trên thiết bị khác, vẫn có hiệu lực
 cho đến khi JWT hết hạn.
+
+---
+
+### Quên mật khẩu
+
+`POST /api/auth/forgot-password` · Quyền: **Công khai**
+
+Gửi email hướng dẫn đặt lại mật khẩu. Cần cấu hình gửi email (README bước 7).
+
+**Body:** `email` (string, bắt buộc, cùng quy tắc với đăng nhập)
+
+```json
+{ "email": "an@example.com" }
+```
+
+**200 OK**: luôn trả cùng một câu, dù email có tài khoản hay không:
+
+```json
+{
+  "data": {
+    "message": "Nếu email này đã đăng ký, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư, kể cả thư rác."
+  }
+}
+```
+
+| Email thuộc                         | Email được gửi                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| Tài khoản có mật khẩu               | Liên kết `{CORS_ORIGIN}/reset-password?token=<mã>`, hiệu lực **15 phút**, dùng một lần |
+| Tài khoản chỉ đăng nhập bằng Google | Hướng dẫn bấm "Đăng nhập bằng Google", kèm liên kết tới `/login`; không có mã          |
+| Không có tài khoản                  | Không gửi gì                                                                           |
+
+- Không để lộ email có tài khoản hay không: cùng nội dung, và mọi phản hồi `200` đều mất khoảng 0,6 giây. Email được gửi sau khi trả lời, nên lỗi gửi mail (chưa cấu hình, sai mật khẩu SMTP...) không làm đổi phản hồi; lỗi chỉ ghi vào log backend, không kèm mã hay liên kết.
+- Gửi lại thì mã cũ hết hiệu lực, chỉ liên kết mới nhất dùng được.
+- Tài khoản bị khóa vẫn nhận được liên kết, nhưng đặt lại mật khẩu không mở khóa.
+- Giới hạn trong 15 phút: tối đa **10 yêu cầu mỗi IP** và **3 yêu cầu mỗi email** (tính cả email không có tài khoản). Vượt thì trả `429` kèm header `Retry-After` (số giây cần chờ). Bộ đếm nằm trong bộ nhớ backend, khởi động lại backend thì đếm lại.
+
+**Lỗi:** `400 VALIDATION_ERROR` (`field: "email"`), `429 TOO_MANY_REQUESTS`
+
+---
+
+### Đặt lại mật khẩu
+
+`POST /api/auth/reset-password` · Quyền: **Công khai**
+
+Trang `/reset-password` của frontend lấy `token` trên URL của liên kết trong email rồi gửi lên cùng mật khẩu mới.
+
+**Body**
+
+```json
+{
+  "token": "<mã trong liên kết>",
+  "newPassword": "Password456"
+}
+```
+
+| Trường        | Kiểu   | Bắt buộc | Ghi chú                                       |
+| ------------- | ------ | -------- | --------------------------------------------- |
+| `token`       | string | Có       | Mã trong liên kết, tối đa 200 ký tự           |
+| `newPassword` | string | Có       | Cùng quy tắc với đăng ký: 8 ký tự đến 72 byte |
+
+**204 No Content**: đặt mật khẩu thành công, không có body.
+
+- **Không đăng nhập hộ**: không đặt cookie, người dùng tự đăng nhập bằng mật khẩu mới.
+- Mọi phiên đang mở của tài khoản bị thu hồi (đăng xuất khỏi mọi thiết bị), các mã khác của tài khoản hết hiệu lực.
+- Không đổi trạng thái khóa: tài khoản đang bị khóa vẫn bị khóa.
+- Hai yêu cầu cùng một mã gửi cùng lúc: chỉ một yêu cầu thành công, yêu cầu kia nhận `400 INVALID_RESET_TOKEN`.
+- Giới hạn 20 yêu cầu mỗi IP trong 15 phút.
+
+**Lỗi:**
+
+- `400 VALIDATION_ERROR`: thiếu `token` hoặc mật khẩu mới không đạt yêu cầu (`field: "newPassword"`).
+- `400 INVALID_RESET_TOKEN`: mã sai, hết hạn hoặc đã dùng ("Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được dùng"). Frontend nên cho xin liên kết mới.
+- `429 TOO_MANY_REQUESTS`
 
 ---
 
@@ -1443,8 +1520,8 @@ Tổng hợp số liệu vận hành toàn hệ thống (tích lũy từ đầu,
 
 **Query**
 
-| Tham số | Mặc định | Ghi chú                                                                           |
-| ------- | -------- | --------------------------------------------------------------------------------- |
+| Tham số | Mặc định | Ghi chú                                                                          |
+| ------- | -------- | -------------------------------------------------------------------------------- |
 | days    | `7`      | Chỉ cho phép `7` (7 ngày gần nhất) hoặc `30` (30 ngày gần nhất), bao gồm hôm nay |
 
 **200 OK** (rút gọn mảng `daily`)
