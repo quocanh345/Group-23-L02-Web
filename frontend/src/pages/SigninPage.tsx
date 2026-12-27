@@ -10,6 +10,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   invalid_state: 'Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.',
   email_unverified: 'Email Google của bạn chưa được xác minh.',
   account_conflict: 'Email này đã liên kết với một tài khoản Google khác.',
+  account_locked: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
   failed: 'Không đăng nhập được bằng Google. Vui lòng thử lại.',
 }
 
