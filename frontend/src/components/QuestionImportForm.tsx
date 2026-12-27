@@ -27,6 +27,8 @@ export default function QuestionImportForm({
   onCancel,
 }: QuestionImportFormProps) {
   const [text, setText] = useState('')
+  const [importMode, setImportMode] = useState<'pdf' | 'text'>('pdf')
+  const [parsedMode, setParsedMode] = useState<'pdf' | 'text' | null>(null)
   const [parsedText, setParsedText] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<QuestionDraft[]>([])
   const [parsing, setParsing] = useState(false)
@@ -69,14 +71,19 @@ export default function QuestionImportForm({
       return false
     }
 
-    if (!pdf && input === parsedText && drafts.length > 0) {
+    if (
+      !pdf &&
+      parsedMode === 'text' &&
+      input === parsedText &&
+      drafts.length > 0
+    ) {
       return true
     }
 
     if (
-      (drafts.length > 0 || (pdf && text.trim())) &&
+      drafts.length > 0 &&
       !window.confirm(
-        'Phân tích thành công sẽ thay thế nội dung và bản nháp hiện tại. Bạn có muốn tiếp tục?',
+        'Phân tích thành công sẽ thay thế bản nháp hiện tại. Bạn có muốn tiếp tục?',
       )
     ) {
       return false
@@ -104,7 +111,7 @@ export default function QuestionImportForm({
           setFoundNothing(true)
           setSkippedLines(result.skippedLines ?? [])
           setSourceLines(pdf?.result.sourceLines ?? [])
-          setText(input)
+          if (!pdf) setText(input)
         }
 
         return false
@@ -114,8 +121,9 @@ export default function QuestionImportForm({
 
       const nextDrafts = createQuestionDrafts(result, lines)
 
-      setText(input)
+      if (!pdf) setText(input)
       setParsedText(input)
+      setParsedMode(pdf ? 'pdf' : 'text')
       setDrafts(nextDrafts)
       setSkippedLines(result.skippedLines ?? [])
       setSourceLines(lines)
@@ -179,10 +187,12 @@ export default function QuestionImportForm({
     setSaveError('')
   }
 
-  const sourceChanged = parsedText !== null && text !== parsedText
+  const sourceChanged =
+    parsedText !== null &&
+    (importMode !== parsedMode ||
+      (importMode === 'text' && text !== parsedText))
 
   const hasImages = drafts.some((draft) => draft.images.length > 0)
-
   const busy = readingPdf || parsing || saving
 
   const canSave =
@@ -270,51 +280,86 @@ export default function QuestionImportForm({
 
   return (
     <section className="question-import-form">
-      <h2>Nhập câu hỏi từ PDF hoặc văn bản</h2>
+      <h2>Nhập nhiều câu hỏi</h2>
 
-      <PdfTextInput
-        onExtract={handlePdfExtract}
-        maxCharacters={50000}
-        disabled={parsing || saving || editingId !== null}
-        onReadingChange={setReadingPdf}
-      />
+      <div
+        className="question-import-mode-tabs"
+        role="tablist"
+        aria-label="Phương thức nhập câu hỏi"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={importMode === 'pdf'}
+          className={importMode === 'pdf' ? 'active' : ''}
+          disabled={busy || editingId !== null}
+          onClick={() => setImportMode('pdf')}
+        >
+          Tải PDF
+        </button>
 
-      <p>
-        Bạn cũng có thể dán trực tiếp nội dung đề thi vào ô văn bản bên dưới.
-      </p>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={importMode === 'text'}
+          className={importMode === 'text' ? 'active' : ''}
+          disabled={busy || editingId !== null}
+          onClick={() => setImportMode('text')}
+        >
+          Nhập văn bản
+        </button>
+      </div>
 
-      <div className="question-import-guide">
-        <h3>Định dạng được hỗ trợ</h3>
+      {importMode === 'pdf' ? (
+        <div className="question-import-pdf-panel">
+          <PdfTextInput
+            onExtract={handlePdfExtract}
+            maxCharacters={50000}
+            disabled={parsing || saving || editingId !== null}
+            onReadingChange={setReadingPdf}
+          />
+        </div>
+      ) : (
+        <>
+          <p>Dán nội dung câu hỏi trắc nghiệm để hệ thống tự động phân tích.</p>
 
-        <pre>{`Câu 1: TCP là giao thức thuộc loại nào?
+          <details className="question-import-guide">
+            <summary>Xem định dạng văn bản được hỗ trợ</summary>
+
+            <pre>{`Câu 1: TCP là giao thức thuộc loại nào?
 A. Không kết nối
 B. Hướng kết nối
 C. Quảng bá
 D. Mã hóa
 Đáp án: B`}</pre>
-      </div>
+          </details>
 
-      <label htmlFor="question-import-text">Nội dung văn bản *</label>
+          <label htmlFor="question-import-text">Nội dung văn bản *</label>
 
-      <textarea
-        id="question-import-text"
-        value={text}
-        disabled={busy || editingId !== null}
-        onChange={(event) => {
-          setText(event.target.value)
-          setError('')
-          setSaveError('')
-        }}
-        placeholder="Dán các câu hỏi của bạn vào đây..."
-        rows={10}
-        maxLength={50000}
-      />
+          <textarea
+            id="question-import-text"
+            value={text}
+            disabled={busy || editingId !== null}
+            onChange={(event) => {
+              setText(event.target.value)
+              setError('')
+              setSaveError('')
+            }}
+            placeholder="Dán các câu hỏi của bạn vào đây..."
+            rows={10}
+            maxLength={50000}
+          />
 
-      <p>{text.length.toLocaleString('vi-VN')} / 50.000 ký tự</p>
+          <p className="question-import-counter">
+            {text.length.toLocaleString('vi-VN')} / 50.000 ký tự
+          </p>
+        </>
+      )}
 
-      {sourceChanged && (
-        <p role="status">
-          Văn bản đã thay đổi. Hãy phân tích lại trước khi lưu.
+      {sourceChanged && drafts.length > 0 && (
+        <p className="status-error" role="status">
+          Bạn đang xem nguồn nhập khác với bản nháp đã tạo. Hãy quay lại chế độ
+          trước hoặc phân tích lại nội dung mới.
         </p>
       )}
 
@@ -342,18 +387,22 @@ D. Mã hóa
           Hủy
         </button>
 
-        <button
-          type="button"
-          disabled={
-            busy ||
-            editingId !== null ||
-            !text.trim() ||
-            (text === parsedText && drafts.length > 0)
-          }
-          onClick={() => void handleParse()}
-        >
-          {parsing ? 'Đang phân tích...' : 'Phân tích câu hỏi'}
-        </button>
+        {importMode === 'text' && (
+          <button
+            type="button"
+            disabled={
+              busy ||
+              editingId !== null ||
+              !text.trim() ||
+              (parsedMode === 'text' &&
+                text === parsedText &&
+                drafts.length > 0)
+            }
+            onClick={() => void handleParse()}
+          >
+            {parsing ? 'Đang phân tích...' : 'Phân tích câu hỏi'}
+          </button>
+        )}
       </div>
 
       {!sourceChanged && skippedLines.length > 0 && (

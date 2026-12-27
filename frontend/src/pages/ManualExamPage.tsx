@@ -113,6 +113,7 @@ export default function ManualExamPage() {
           ) : (
             <select
               id="manual-exam-subject"
+              className="manual-exam-polished-select"
               value={selectedSubject ? subjectId! : ''}
               onChange={(event) => {
                 const nextId = Number(event.target.value)

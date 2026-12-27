@@ -3810,3 +3810,224 @@
   background: #5b35c9;
   color: #fff;
 }
+
+.question-import-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 24px;
+}
+
+.question-import-mode-tabs button {
+  padding: 11px 20px;
+  border: 1px solid #ddd6f3;
+  border-radius: 9px;
+  background: #fff;
+  color: #625b76;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.question-import-mode-tabs button.active {
+  background: #7546e8;
+  color: #fff;
+  border-color: #7546e8;
+}
+
+.question-import-mode-tabs button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.question-import-counter {
+  text-align: right;
+  font-size: 12px;
+  color: #777;
+}
+
+.question-import-guide summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .question-import-mode-tabs button {
+    flex: 1;
+  }
+}
+
+/* Tùy chọn nâng cao khi nhập PDF */
+.question-import-pdf-panel details {
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid #e6e0f5;
+  border-radius: 12px;
+  background: #faf9ff;
+}
+
+.question-import-pdf-panel details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #40345e;
+}
+
+.question-import-pdf-panel details[open] summary {
+  margin-bottom: 16px;
+}
+
+.question-import-pdf-panel details label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #27223a;
+}
+
+.question-import-pdf-panel details select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin: 8px 0 14px;
+  padding: 9px 12px;
+  border: 1px solid #dcd6eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #27223a;
+  font: inherit;
+}
+
+.question-import-pdf-panel details select:focus {
+  outline: 2px solid #ddd2ff;
+  border-color: #8054eb;
+}
+
+.question-import-pdf-panel details button {
+  min-height: 38px;
+  padding: 9px 14px;
+  border: 1px solid #dcd0fb;
+  border-radius: 9px;
+  background: #f3efff;
+  color: #7044dc;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.question-import-pdf-panel details button:hover:not(:disabled) {
+  background: #e9e0ff;
+}
+
+.question-import-pdf-panel details button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Manual Exam - Subject & Topic fields */
+
+.manual-exam-polished-select,
+.manual-exam-polished-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+
+  border: 1px solid #e0dce9;
+  border-radius: 10px;
+
+  background-color: #fff;
+  color: #24243a;
+
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.manual-exam-polished-select {
+  appearance: none;
+  padding-right: 40px;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23716b85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+
+  cursor: pointer;
+}
+
+.manual-exam-polished-input::placeholder {
+  color: #9694a5;
+}
+
+.manual-exam-polished-select:hover:not(:disabled),
+.manual-exam-polished-input:hover:not(:disabled) {
+  border-color: #b9a6ed;
+}
+
+.manual-exam-polished-select:focus,
+.manual-exam-polished-input:focus {
+  outline: none;
+  border-color: #7146e8;
+  box-shadow: 0 0 0 3px rgba(113, 70, 232, 0.12);
+}
+
+.manual-exam-polished-select:disabled,
+.manual-exam-polished-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Đồng bộ bộ lọc trong trang Tạo đề thủ công */
+.question-set-form .question-sets-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+.question-set-form .question-sets-filter-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+
+.question-set-form .question-sets-filter-field label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.question-set-form .manual-exam-polished-input,
+.question-set-form .manual-exam-polished-select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+
+  padding: 0 14px;
+  border: 1px solid #dedee9;
+  border-radius: 10px;
+
+  background-color: #fff;
+  color: #23233a;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: normal;
+}
+
+.question-set-form .manual-exam-polished-input:focus,
+.question-set-form .manual-exam-polished-select:focus {
+  outline: none;
+  border-color: #7848e8;
+  box-shadow: 0 0 0 3px rgba(120, 72, 232, 0.1);
+}
+
+@media (max-width: 640px) {
+  .question-set-form .question-sets-filters {
+    grid-template-columns: 1fr;
+  }
+}
