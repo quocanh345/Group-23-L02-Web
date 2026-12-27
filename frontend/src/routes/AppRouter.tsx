@@ -14,6 +14,7 @@ import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
 import AdminUsersPage from '../pages/AdminUsersPage'
+import AdminDashboardPage from '../pages/AdminDashboardPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
 import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
@@ -77,6 +78,8 @@ export default function AppRouter() {
 
           {/* Trang chỉ dành cho admin */}
           <Route element={<AdminRoute />}>
+            <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+
             <Route path="/admin" element={<AdminUsersPage />} />
 
             <Route path="/system-status" element={<SystemStatusPage />} />

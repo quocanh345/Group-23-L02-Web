@@ -173,3 +173,60 @@ export interface ApiErrorRespone {
     details?: ErrorDetail[]
   }
 }
+
+export type AdminStatsDays = 7 | 30
+
+export type AdminAiUsageDays = 1 | 7 | 30
+
+export interface AdminOverviewDailyItem {
+  date: string
+  newUserCount: number
+  submittedAttemptCount: number
+}
+
+export interface AdminOverviewStats {
+  days: AdminStatsDays
+  timezone: string
+  from: string
+  to: string
+  totals: {
+    userCount: number
+    lockedUserCount: number
+    subjectCount: number
+    questionCount: number
+    questionSetCount: number
+    submittedAttemptCount: number
+  }
+  today: {
+    newUserCount: number
+    subjectCount: number
+    questionCount: number
+    questionSetCount: number
+    submittedAttemptCount: number
+  }
+  daily: AdminOverviewDailyItem[]
+}
+
+export interface AdminAiActionBreakdown {
+  generate: number
+  solve: number
+  review: number
+}
+
+export interface AdminAiUsageDailyItem {
+  date: string
+  usageCount: number
+  uniqueUserCount: number
+  byAction: AdminAiActionBreakdown
+}
+
+export interface AdminAiUsageStats {
+  days: AdminAiUsageDays
+  timezone: string
+  from: string
+  to: string
+  usageCount: number
+  uniqueUserCount: number
+  byAction: AdminAiActionBreakdown
+  daily: AdminAiUsageDailyItem[]
+}
