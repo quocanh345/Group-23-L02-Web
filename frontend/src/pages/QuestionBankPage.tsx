@@ -210,7 +210,7 @@ export default function QuestionBankPage() {
             className="question-import-button"
             onClick={handleImport}
           >
-            Nhập nhiều câu hỏi
+            Nhập PDF / Văn bản
           </button>
         </div>
       </header>

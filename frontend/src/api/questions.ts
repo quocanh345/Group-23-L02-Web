@@ -31,6 +31,10 @@ export interface ParseQuestionWarning {
 export interface ParseQuestionsResult {
   questions: QuestionInput[]
   warnings: ParseQuestionWarning[]
+  skippedLines: {
+    line: number
+    text: string
+  }[]
 }
 
 export interface BulkQuestionInput extends QuestionInput {

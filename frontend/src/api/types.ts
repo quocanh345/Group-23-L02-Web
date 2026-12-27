@@ -1,4 +1,5 @@
 export type Role = 'learner' | 'admin'
+export type UserStatus = 'active' | 'locked'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export type QuestionSource = 'manual' | 'ai'
 export type QuestionSetType = 'manual' | 'ai' | 'review'
@@ -10,6 +11,7 @@ export interface User {
   email: string
   fullName: string
   role: Role
+  status: UserStatus
   createdAt: string
 }
 
