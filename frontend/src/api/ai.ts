@@ -1,11 +1,33 @@
 import { apiRequest } from './client'
-import type { AiQuota, ApiRespone, QuestionSet } from './types'
+import type {
+  AiQuota,
+  ApiRespone,
+  Difficulty,
+  QuestionInput,
+  QuestionSet,
+} from './types'
 
 export interface CreateReviewSetInput {
   subjectId: number
   title?: string
   wrongQuestionCount: number
   newQuestionCount: number
+}
+
+export interface GenerateQuestionsInput {
+  text: string
+  count: number
+  difficulty?: Difficulty
+  topic?: string
+}
+
+export interface AiGeneratedQuestion extends QuestionInput {
+  sourceExcerpt?: string | null
+}
+
+export interface GenerateQuestionsResult {
+  questions: AiGeneratedQuestion[]
+  quota: AiQuota
 }
 
 export const aiApi = {
@@ -18,5 +40,15 @@ export const aiApi = {
       method: 'POST',
       body: data,
     })
+  },
+
+  generateQuestions(data: GenerateQuestionsInput) {
+    return apiRequest<ApiRespone<GenerateQuestionsResult>>(
+      '/api/ai/generate-questions',
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
   },
 }
