@@ -5,6 +5,7 @@ import {
 } from '../../middlewares/auth.middleware.js'
 import {
   getAiUsageStats,
+  getOverviewStats,
   listUsers,
   updateUserRole,
   updateUserStatus,
@@ -19,6 +20,8 @@ adminRouter.get('/users', listUsers)
 adminRouter.patch('/users/:id', updateUserRole)
 
 adminRouter.patch('/users/:id/status', updateUserStatus)
+
+adminRouter.get('/stats/overview', getOverviewStats)
 
 adminRouter.get('/stats/ai-usage', getAiUsageStats)
 

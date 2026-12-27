@@ -138,6 +138,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                  |
 | PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                |
 | PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                           |
+| GET           | `/api/admin/stats/overview`               | Admin                | Tổng quan số liệu toàn hệ thống cho Dashboard Admin   |
 | GET           | `/api/admin/stats/ai-usage`               | Admin                | Thống kê lượt sử dụng AI theo ngày và chức năng       |
 
 ---
@@ -1431,6 +1432,71 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 - `404 NOT_FOUND`: không có người dùng này.
 - `409 CANNOT_CHANGE_OWN_STATUS`: tự khóa hoặc mở khóa chính mình.
 - `409 LAST_ACTIVE_ADMIN`: khóa admin đang hoạt động cuối cùng.
+
+---
+
+### Tổng quan hệ thống
+
+`GET /api/admin/stats/overview` · Quyền: **Admin**
+
+Tổng hợp số liệu vận hành toàn hệ thống (tích lũy từ đầu, phát sinh mới trong ngày hôm nay và chuỗi xu hướng theo ngày giờ Việt Nam `Asia/Ho_Chi_Minh`). Tách biệt hoàn toàn với `GET /api/stats/overview` (chỉ thống kê kết quả cá nhân của người đang đăng nhập).
+
+**Query**
+
+| Tham số | Mặc định | Ghi chú                                                                           |
+| ------- | -------- | --------------------------------------------------------------------------------- |
+| days    | `7`      | Chỉ cho phép `7` (7 ngày gần nhất) hoặc `30` (30 ngày gần nhất), bao gồm hôm nay |
+
+**200 OK** (rút gọn mảng `daily`)
+
+```json
+{
+  "data": {
+    "days": 7,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "from": "2026-12-21",
+    "to": "2026-12-27",
+    "totals": {
+      "userCount": 25,
+      "lockedUserCount": 2,
+      "subjectCount": 18,
+      "questionCount": 340,
+      "questionSetCount": 42,
+      "submittedAttemptCount": 96
+    },
+    "today": {
+      "newUserCount": 3,
+      "subjectCount": 2,
+      "questionCount": 15,
+      "questionSetCount": 4,
+      "submittedAttemptCount": 7
+    },
+    "daily": [
+      {
+        "date": "2026-12-21",
+        "newUserCount": 0,
+        "submittedAttemptCount": 0
+      },
+      {
+        "date": "2026-12-27",
+        "newUserCount": 3,
+        "submittedAttemptCount": 7
+      }
+    ]
+  }
+}
+```
+
+Quy tắc:
+
+- Ranh giới ngày tính từ `00:00` đến trước `00:00` ngày kế tiếp theo múi giờ `Asia/Ho_Chi_Minh` (UTC+7), dùng chung quy ước ngày với `GET /api/admin/stats/ai-usage` và `GET /api/stats/today`.
+- `totals`: tổng tích lũy toàn hệ thống tính tới thời điểm hiện tại. `userCount` gồm mọi vai trò và trạng thái; `lockedUserCount` là số tài khoản hiện đang có `status = "locked"`.
+- `today`: số lượng bản ghi mới phát sinh trong ngày `to` (hôm nay theo giờ Việt Nam). `lockedUserCount` là trạng thái hiện tại (không lưu thời điểm khóa) nên chỉ có ở `totals`.
+- `submittedAttemptCount` (ở cả `totals`, `today` và `daily`) chỉ đếm các lượt làm bài **đã nộp** (`submittedAt` khác `null`, gồm cả `practice` và `exam`). Lượt chưa nộp không được tính; lượt bắt đầu từ hôm trước nhưng nộp hôm nay được tính cho hôm nay (theo `submittedAt`).
+- `daily` luôn có đúng `days` phần tử sắp tăng dần theo `date` từ `from` đến `to`; ngày không có đăng ký mới hoặc lượt nộp mới vẫn xuất hiện với giá trị `0`.
+- Chỉ trả số liệu tổng hợp toàn hệ thống, không gửi thông tin định danh cá nhân hay dữ liệu học tập riêng của người học.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`
 
 ---
 
