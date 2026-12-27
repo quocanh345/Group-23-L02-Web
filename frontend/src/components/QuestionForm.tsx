@@ -99,7 +99,7 @@ export default function QuestionForm({
     setAnswers((current) => {
       const next = current.filter((_, i) => i !== index)
 
-      if (!next.some((answer) => answer.isCorrect)) {
+      if (!draftQuestion && !next.some((answer) => answer.isCorrect)) {
         next[0] = { ...next[0], isCorrect: true }
       }
 

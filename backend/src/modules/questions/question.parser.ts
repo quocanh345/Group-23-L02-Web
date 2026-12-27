@@ -26,6 +26,7 @@ type RawOption = {
 }
 
 type RawQuestion = {
+  startLine: number
   number: number
   content: string
   options: RawOption[]
@@ -538,8 +539,18 @@ export const parseQuestionsFromText = (text: string) => {
   let readingAnswerKey = false
   let skipUntil = -1
 
-  const finishQuestion = () => {
+  const sourceRanges: {
+    startLine: number
+    endLine: number
+  }[] = []
+
+  const finishQuestion = (endLine = infos.at(-1)?.sourceLine ?? 0) => {
     if (!currentQuestion) return
+
+    sourceRanges.push({
+      startLine: currentQuestion.startLine,
+      endLine,
+    })
 
     rawQuestions.push(currentQuestion)
 
@@ -588,7 +599,7 @@ export const parseQuestionsFromText = (text: string) => {
         continue
       }
 
-      finishQuestion()
+      finishQuestion(info.sourceLine - 1)
       readingAnswerKey = true
       continue
     }
@@ -671,11 +682,12 @@ export const parseQuestionsFromText = (text: string) => {
     }
 
     if (questionMatch && startsQuestion) {
-      finishQuestion()
+      finishQuestion(info.sourceLine - 1)
 
       const number = Number(questionMatch[1] ?? questionMatch[2])
 
       currentQuestion = {
+        startLine: info.sourceLine,
         number,
         content:
           inlineOptions.length >= 2
@@ -896,5 +908,6 @@ export const parseQuestionsFromText = (text: string) => {
     questions,
     warnings,
     skippedLines,
+    sourceRanges,
   }
 }

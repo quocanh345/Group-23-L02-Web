@@ -1,0 +1,159 @@
+import type { QuestionInput } from '../api/types'
+import type { ParseQuestionsResult } from '../api/questions'
+import type { PdfSourceLine } from './pdf/pdf.types'
+
+export interface QuestionDraft {
+  id: string
+  question: QuestionInput
+  images: string[]
+  warnings: string[]
+  sourceLines: PdfSourceLine[]
+  sourceExcerpt?: string
+}
+
+export type DraftFilter =
+  'all' | 'missing-answer' | 'warning' | 'image' | 'invalid'
+
+export function createQuestionDrafts(
+  result: ParseQuestionsResult,
+  sourceLines: PdfSourceLine[] = [],
+): QuestionDraft[] {
+  const warningMap = new Map<number, string[]>()
+
+  for (const warning of result.warnings) {
+    const messages = warningMap.get(warning.index) ?? []
+
+    messages.push(warning.message)
+
+    warningMap.set(warning.index, messages)
+  }
+
+  return result.questions.map((question, index) => {
+    const range = result.sourceRanges?.[index]
+
+    const validRange =
+      range &&
+      Number.isInteger(range.startLine) &&
+      Number.isInteger(range.endLine) &&
+      range.startLine >= 1 &&
+      range.endLine >= range.startLine &&
+      range.endLine <= sourceLines.length
+
+    return {
+      id: crypto.randomUUID(),
+      question,
+      images: [],
+      warnings: warningMap.get(index) ?? [],
+      sourceLines: validRange
+        ? sourceLines.slice(range.startLine - 1, range.endLine)
+        : [],
+    }
+  })
+}
+
+export function countCorrectAnswers(question: QuestionInput): number {
+  return question.options.filter((option) => option.isCorrect).length
+}
+
+export function getDraftErrors(draft: QuestionDraft): string[] {
+  const errors: string[] = []
+  const { question, images } = draft
+
+  if (!question.content.trim()) {
+    errors.push('Chưa có nội dung câu hỏi.')
+  } else if (question.content.trim().length > 5000) {
+    errors.push('Nội dung câu hỏi vượt quá 5.000 ký tự.')
+  }
+
+  if ((question.topic?.trim().length ?? 0) > 100) {
+    errors.push('Chủ đề vượt quá 100 ký tự.')
+  }
+
+  if ((question.explanation?.length ?? 0) > 5000) {
+    errors.push('Giải thích vượt quá 5.000 ký tự.')
+  }
+
+  if (question.options.length < 2 || question.options.length > 6) {
+    errors.push('Câu hỏi phải có từ 2 đến 6 phương án.')
+  }
+
+  question.options.forEach((option, index) => {
+    const label = String.fromCharCode(65 + index)
+
+    if (!option.content.trim()) {
+      errors.push(`Phương án ${label} chưa có nội dung.`)
+    } else if (option.content.trim().length > 1000) {
+      errors.push(`Phương án ${label} vượt quá 1.000 ký tự.`)
+    }
+  })
+
+  const correctCount = countCorrectAnswers(question)
+
+  if (correctCount === 0) {
+    errors.push('Chưa chọn đáp án đúng.')
+  } else if (correctCount > 1) {
+    errors.push('Chỉ được chọn một đáp án đúng.')
+  }
+
+  if (images.length > 3) {
+    errors.push('Mỗi câu hỏi chỉ được có tối đa 3 ảnh.')
+  }
+
+  if (
+    images.some(
+      (image) =>
+        !image.startsWith('data:image/webp;base64,') ||
+        image.length <= 'data:image/webp;base64,'.length,
+    )
+  ) {
+    errors.push('Ảnh minh họa phải có định dạng WebP hợp lệ.')
+  }
+
+  return errors
+}
+
+export function matchesDraftFilter(
+  draft: QuestionDraft,
+  filter: DraftFilter,
+): boolean {
+  switch (filter) {
+    case 'missing-answer':
+      return countCorrectAnswers(draft.question) === 0
+
+    case 'warning':
+      return draft.warnings.length > 0
+
+    case 'image':
+      return draft.images.length > 0
+
+    case 'invalid':
+      return getDraftErrors(draft).length > 0
+
+    case 'all':
+      return true
+  }
+}
+
+export function updateDraftQuestion(
+  drafts: QuestionDraft[],
+  id: string,
+  question: QuestionInput,
+): QuestionDraft[] {
+  return drafts.map((draft) =>
+    draft.id === id ? { ...draft, question } : draft,
+  )
+}
+
+export function removeQuestionDraft(
+  drafts: QuestionDraft[],
+  id: string,
+): QuestionDraft[] {
+  return drafts.filter((draft) => draft.id !== id)
+}
+
+export function toImportQuestion(draft: QuestionDraft) {
+  return {
+    ...draft.question,
+    ...(draft.images.length > 0 ? { images: draft.images } : {}),
+  }
+}

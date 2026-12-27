@@ -24,9 +24,13 @@ export interface QuestionSetInput {
 
 export type UpdateQuestionSetInput = Partial<QuestionSetInput>
 
+export interface ImportQuestionInput extends QuestionInput {
+  images?: string[]
+}
+
 export interface ImportQuestionSetInput {
   title: string
-  questions: QuestionInput[]
+  questions: ImportQuestionInput[]
 }
 
 export const questionSetsApi = {
