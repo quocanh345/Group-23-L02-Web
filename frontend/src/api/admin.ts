@@ -1,9 +1,16 @@
 import { apiRequest } from './client'
-import type { ApiRespone, PaginatedRespone, Role, User } from './types'
+import type {
+  ApiRespone,
+  PaginatedRespone,
+  Role,
+  User,
+  UserStatus,
+} from './types'
 
 export interface ListAdminUsersParams {
   q?: string
   role?: Role
+  status?: UserStatus
   page?: number
   pageSize?: number
   sort?: 'createdAt' | '-createdAt'
@@ -11,6 +18,10 @@ export interface ListAdminUsersParams {
 
 export interface UpdateUserRoleInput {
   role: Role
+}
+
+export interface UpdateUserStatusInput {
+  status: UserStatus
 }
 
 export const adminApi = {
@@ -26,6 +37,10 @@ export const adminApi = {
       query.set('role', params.role)
     }
 
+    if (params.status) {
+      query.set('status', params.status)
+    }
+
     query.set('page', String(params.page ?? 1))
     query.set('pageSize', String(params.pageSize ?? 10))
     query.set('sort', params.sort ?? '-createdAt')
@@ -38,6 +53,14 @@ export const adminApi = {
   // PATCH /api/admin/users/:id
   updateUserRole(id: number, data: UpdateUserRoleInput) {
     return apiRequest<ApiRespone<User>>(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: data,
+    })
+  },
+
+  // PATCH /api/admin/users/:id/status
+  updateUserStatus(id: number, data: UpdateUserStatusInput) {
+    return apiRequest<ApiRespone<User>>(`/api/admin/users/${id}/status`, {
       method: 'PATCH',
       body: data,
     })
