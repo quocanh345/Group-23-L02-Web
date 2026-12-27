@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
@@ -14,8 +14,8 @@ import './AdminDashboardPage.css'
 type DaysParam = '7' | '30'
 
 const DAYS_LABELS: Record<DaysParam, string> = {
-  '7': '7 ngày gần nhất',
-  '30': '30 ngày gần nhất',
+  '7': '7 ngày',
+  '30': '30 ngày',
 }
 
 const numberFormatter = new Intl.NumberFormat('vi-VN')
@@ -24,8 +24,6 @@ function formatNumber(value: number): string {
   return numberFormatter.format(value)
 }
 
-// Chuỗi ngày từ API đã theo múi giờ Asia/Ho_Chi_Minh dạng YYYY-MM-DD.
-// Tách chuỗi trực tiếp thay vì new Date(...) để tránh lệch ngày do UTC.
 function formatFullDate(dateStr: string): string {
   const parts = dateStr.split('-')
   if (parts.length !== 3) return dateStr
@@ -38,7 +36,6 @@ function formatShortDate(dateStr: string): string {
   return `${parts[2]}/${parts[1]}`
 }
 
-// Làm tròn trần lên số nguyên chẵn >= 2 để vạch giữa (50%) luôn là số nguyên
 function getEvenAxisMax(rawMax: number): number {
   return Math.max(2, Math.ceil(rawMax / 2) * 2)
 }
@@ -63,15 +60,12 @@ function getErrorMessage(error: unknown): string {
     if (error.status === 401) {
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
     }
-
     if (error.status === 403) {
       return 'Bạn không có quyền truy cập thống kê quản trị.'
     }
-
     return error.message
   }
-
-  return 'Không thể tải dữ liệu thống kê. Vui lòng thử lại.'
+  return 'Không thể tải dữ liệu thống kê.'
 }
 
 export default function AdminDashboardPage() {
@@ -79,8 +73,6 @@ export default function AdminDashboardPage() {
   const daysParam = pickOption(searchParams.get('days'), DAYS_LABELS) ?? '7'
   const days: AdminStatsDays = daysParam === '30' ? 30 : 7
 
-  // Hai khối quản lý state và retry tách biệt hoàn toàn:
-  // một API lỗi vẫn xem và tương tác bình thường với phần còn lại.
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null)
   const [overviewLoading, setOverviewLoading] = useState(true)
   const [overviewError, setOverviewError] = useState('')
@@ -107,14 +99,11 @@ export default function AdminDashboardPage() {
         setOverview(null)
         setOverviewError(getErrorMessage(err))
       } finally {
-        if (active) {
-          setOverviewLoading(false)
-        }
+        if (active) setOverviewLoading(false)
       }
     }
 
     void loadOverview()
-
     return () => {
       active = false
     }
@@ -136,14 +125,11 @@ export default function AdminDashboardPage() {
         setAiStats(null)
         setAiError(getErrorMessage(err))
       } finally {
-        if (active) {
-          setAiLoading(false)
-        }
+        if (active) setAiLoading(false)
       }
     }
 
     void loadAiStats()
-
     return () => {
       active = false
     }
@@ -159,26 +145,22 @@ export default function AdminDashboardPage() {
     )
   }
 
-  function retryOverview() {
-    setOverviewReloadKey((key) => key + 1)
-  }
-
-  function retryAiStats() {
-    setAiReloadKey((key) => key + 1)
-  }
+  const rangeFrom = overview?.from ?? aiStats?.from
+  const rangeTo = overview?.to ?? aiStats?.to
 
   return (
     <section className="subjects-page admin-dashboard-page">
-      <header className="admin-dashboard-heading">
-        <div>
+      <header className="admin-hero">
+        <div className="admin-hero-title">
           <h1>Tổng quan quản trị</h1>
-          <p>
-            Theo dõi số liệu vận hành toàn hệ thống và lượt sử dụng AI theo giờ
-            Việt Nam (GMT+7).
-          </p>
+          <span className="admin-hero-meta">
+            {rangeFrom && rangeTo
+              ? `${formatFullDate(rangeFrom)} – ${formatFullDate(rangeTo)} · Giờ Việt Nam (GMT+7)`
+              : `Thống kê ${days} ngày gần nhất · Giờ Việt Nam (GMT+7)`}
+          </span>
         </div>
 
-        <div className="admin-dashboard-controls">
+        <div className="admin-hero-controls">
           <div
             className="admin-days-tabs"
             role="group"
@@ -203,41 +185,33 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* KHỐI 1: TỔNG QUAN HỆ THỐNG & XU HƯỚNG ĐĂNG KÝ / LƯỢT NỘP */}
-      <section
-        className="admin-dashboard-section"
-        aria-labelledby="admin-overview-title"
-      >
-        <div className="admin-section-header">
-          <div>
-            <h2 id="admin-overview-title">1. Tổng quan hệ thống</h2>
-            <p className="admin-section-subtitle">
-              Số liệu tích lũy toàn thời gian, phát sinh mới trong hôm nay và xu
-              hướng hoạt động {days} ngày gần nhất.
-            </p>
-          </div>
-
-          {overview && (
-            <span className="admin-range-badge">
-              Khoảng ngày: {formatFullDate(overview.from)} –{' '}
-              {formatFullDate(overview.to)} ({overview.timezone})
-            </span>
-          )}
+      {/* KHỐI 1: TOÀN HỆ THỐNG */}
+      <section className="admin-section" aria-labelledby="admin-overview-title">
+        <div className="admin-section-head">
+          <h2 id="admin-overview-title">Toàn hệ thống</h2>
         </div>
 
         {overviewLoading ? (
-          <div className="admin-block-status" role="status">
-            <p>Đang tải số liệu tổng quan hệ thống...</p>
+          <div role="status" aria-label="Đang tải tổng quan hệ thống">
+            <div className="admin-skeleton-grid">
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+            </div>
+            <div className="admin-skeleton-box admin-skeleton-chart" />
           </div>
         ) : overviewError ? (
-          <div className="admin-block-status" role="alert">
+          <div className="admin-error-box" role="alert">
             <p className="status-error">{overviewError}</p>
             <button
               type="button"
               className="admin-retry-button"
-              onClick={retryOverview}
+              onClick={() => setOverviewReloadKey((k) => k + 1)}
             >
-              Thử lại phần tổng quan
+              Thử lại
             </button>
           </div>
         ) : overview ? (
@@ -245,41 +219,36 @@ export default function AdminDashboardPage() {
         ) : null}
       </section>
 
-      {/* KHỐI 2: THỐNG KÊ & BIỂU ĐỒ LƯỢT SỬ DỤNG AI */}
-      <section
-        className="admin-dashboard-section"
-        aria-labelledby="admin-ai-title"
-      >
-        <div className="admin-section-header">
-          <div>
-            <h2 id="admin-ai-title">2. Thống kê sử dụng AI</h2>
-            <p className="admin-section-subtitle">
-              Tổng hợp lượt sử dụng AI theo hạn mức (quota), số người dùng riêng
-              biệt và phân loại chức năng trong {days} ngày gần nhất.
-            </p>
-          </div>
-
-          {aiStats && (
-            <span className="admin-range-badge">
-              Khoảng ngày: {formatFullDate(aiStats.from)} –{' '}
-              {formatFullDate(aiStats.to)} ({aiStats.timezone})
-            </span>
-          )}
+      {/* KHỐI 2: SỬ DỤNG AI */}
+      <section className="admin-section" aria-labelledby="admin-ai-title">
+        <div className="admin-section-head">
+          <h2 id="admin-ai-title">Sử dụng AI ({days} ngày)</h2>
+          <span className="admin-subtle-tag">
+            Đơn vị: lượt quota AI
+            {aiStats
+              ? ` · ${formatShortDate(aiStats.from)} – ${formatFullDate(aiStats.to)}`
+              : ''}
+          </span>
         </div>
 
         {aiLoading ? (
-          <div className="admin-block-status" role="status">
-            <p>Đang tải thống kê lượt sử dụng AI...</p>
+          <div role="status" aria-label="Đang tải thống kê AI">
+            <div className="admin-skeleton-grid">
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+              <div className="admin-skeleton-box" />
+            </div>
+            <div className="admin-skeleton-box admin-skeleton-chart" />
           </div>
         ) : aiError ? (
-          <div className="admin-block-status" role="alert">
+          <div className="admin-error-box" role="alert">
             <p className="status-error">{aiError}</p>
             <button
               type="button"
               className="admin-retry-button"
-              onClick={retryAiStats}
+              onClick={() => setAiReloadKey((k) => k + 1)}
             >
-              Thử lại phần thống kê AI
+              Thử lại
             </button>
           </div>
         ) : aiStats ? (
@@ -288,6 +257,16 @@ export default function AdminDashboardPage() {
       </section>
     </section>
   )
+}
+
+interface KpiItem {
+  label: string
+  value: number
+  subText: string
+  subVariant?: 'positive' | 'alert'
+  tone: string
+  icon: ReactNode
+  linkTo?: string
 }
 
 function OverviewContent({ data }: { data: AdminOverviewStats }) {
@@ -306,62 +285,122 @@ function OverviewContent({ data }: { data: AdminOverviewStats }) {
   const axisMax = getEvenAxisMax(rawMax)
   const isTrendEmpty = periodNewUsers === 0 && periodSubmittedAttempts === 0
 
-  const kpiCards = [
+  const kpiCards: KpiItem[] = [
     {
-      label: 'Tổng người dùng',
-      scope: 'Toàn thời gian',
+      label: 'Người dùng',
       value: totals.userCount,
-      unit: 'tài khoản',
-      todayText: `Hôm nay (${formatShortDate(data.to)}): +${formatNumber(today.newUserCount)} mới`,
-      hasNewToday: today.newUserCount > 0,
+      subText: `+${formatNumber(today.newUserCount)} hôm nay`,
+      subVariant: today.newUserCount > 0 ? 'positive' : undefined,
+      tone: 'tone-purple',
       linkTo: '/admin',
-      linkLabel: 'Danh sách →',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      ),
     },
     {
-      label: 'Tài khoản đang khóa',
-      scope: 'Trạng thái hiện tại',
+      label: 'Tài khoản khóa',
       value: totals.lockedUserCount,
-      unit: 'tài khoản',
-      todayText:
-        totals.lockedUserCount > 0
-          ? `Đang khóa ${formatNumber(totals.lockedUserCount)}/${formatNumber(totals.userCount)} tài khoản`
-          : 'Không có tài khoản bị khóa',
-      hasNewToday: false,
-      isLockedWarn: totals.lockedUserCount > 0,
+      subText:
+        totals.lockedUserCount > 0 ? 'Đang khóa hiện tại' : '0 đang khóa',
+      subVariant: totals.lockedUserCount > 0 ? 'alert' : undefined,
+      tone: 'tone-rose',
       linkTo: '/admin',
-      linkLabel: 'Quản lý →',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      ),
     },
     {
       label: 'Môn học',
-      scope: 'Toàn thời gian',
       value: totals.subjectCount,
-      unit: 'môn',
-      todayText: `Hôm nay: +${formatNumber(today.subjectCount)} môn mới`,
-      hasNewToday: today.subjectCount > 0,
+      subText: `+${formatNumber(today.subjectCount)} hôm nay`,
+      subVariant: today.subjectCount > 0 ? 'positive' : undefined,
+      tone: 'tone-blue',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      ),
     },
     {
-      label: 'Câu hỏi ngân hàng',
-      scope: 'Toàn thời gian',
+      label: 'Câu hỏi',
       value: totals.questionCount,
-      unit: 'câu hỏi',
-      todayText: `Hôm nay: +${formatNumber(today.questionCount)} câu mới`,
-      hasNewToday: today.questionCount > 0,
+      subText: `+${formatNumber(today.questionCount)} hôm nay`,
+      subVariant: today.questionCount > 0 ? 'positive' : undefined,
+      tone: 'tone-amber',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      ),
     },
     {
       label: 'Bộ đề',
-      scope: 'Toàn thời gian',
       value: totals.questionSetCount,
-      unit: 'bộ đề',
-      todayText: `Hôm nay: +${formatNumber(today.questionSetCount)} đề mới`,
-      hasNewToday: today.questionSetCount > 0,
+      subText: `+${formatNumber(today.questionSetCount)} hôm nay`,
+      subVariant: today.questionSetCount > 0 ? 'positive' : undefined,
+      tone: 'tone-indigo',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="8" y1="13" x2="16" y2="13" />
+          <line x1="8" y1="17" x2="13" y2="17" />
+        </svg>
+      ),
     },
     {
-      label: 'Lượt làm bài đã nộp',
-      scope: 'Toàn thời gian',
+      label: 'Lượt thi đã nộp',
       value: totals.submittedAttemptCount,
-      unit: 'lượt nộp',
-      todayText: `Hôm nay: +${formatNumber(today.submittedAttemptCount)} lượt nộp`,
-      hasNewToday: today.submittedAttemptCount > 0,
+      subText: `+${formatNumber(today.submittedAttemptCount)} hôm nay`,
+      subVariant: today.submittedAttemptCount > 0 ? 'positive' : undefined,
+      tone: 'tone-emerald',
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+      ),
     },
   ]
 
@@ -371,88 +410,70 @@ function OverviewContent({ data }: { data: AdminOverviewStats }) {
 
   return (
     <>
-      <p className="admin-kpi-legend">
-        <span>
-          <strong>Số lớn:</strong> Tổng tích lũy toàn thời gian (riêng tài khoản
-          khóa là trạng thái hiện tại).
-        </span>
-        <span>
-          <strong>Nhãn dưới:</strong> Số phát sinh mới trong ngày hôm nay (
-          {formatFullDate(data.to)}, 00:00–24:00 giờ VN). Lượt làm bài chỉ tính
-          các lượt đã nộp.
-        </span>
-      </p>
-
       <div className="admin-kpi-grid">
         {kpiCards.map((card) => (
           <div key={card.label} className="admin-kpi-card">
-            <div className="admin-kpi-top">
-              <span className="admin-kpi-label">{card.label}</span>
-              <span className="admin-kpi-scope">{card.scope}</span>
+            <div className={`admin-kpi-icon ${card.tone}`} aria-hidden="true">
+              {card.icon}
             </div>
 
-            <div className="admin-kpi-value">{formatNumber(card.value)}</div>
+            <div className="admin-kpi-body">
+              <div className="admin-kpi-label-row">
+                <span className="admin-kpi-label">{card.label}</span>
+                {card.linkTo && (
+                  <Link to={card.linkTo} className="admin-kpi-mini-link">
+                    Xem →
+                  </Link>
+                )}
+              </div>
 
-            <div className="admin-kpi-footer">
+              <strong className="admin-kpi-value">
+                {formatNumber(card.value)}
+              </strong>
+
               <span
                 className={
-                  card.isLockedWarn
-                    ? 'admin-today-pill locked-warn'
-                    : card.hasNewToday
-                      ? 'admin-today-pill has-new'
-                      : 'admin-today-pill'
+                  card.subVariant === 'alert'
+                    ? 'admin-kpi-sub is-alert'
+                    : card.subVariant === 'positive'
+                      ? 'admin-kpi-sub is-positive'
+                      : 'admin-kpi-sub'
                 }
               >
-                {card.todayText}
+                {card.subText}
               </span>
-
-              {card.linkTo && card.linkLabel && (
-                <Link to={card.linkTo} className="admin-kpi-inline-link">
-                  {card.linkLabel}
-                </Link>
-              )}
             </div>
           </div>
         ))}
       </div>
 
-      <div className="admin-chart-box">
-        <div className="admin-chart-header">
-          <div>
-            <h3>
-              Xu hướng đăng ký mới và lượt bài đã nộp ({days} ngày gần nhất)
-            </h3>
-            <p className="admin-chart-caption">
-              Đơn vị: số tài khoản đăng ký mới / ngày và số lượt bài đã nộp /
-              ngày · Tổng trong kỳ:{' '}
-              <strong>{formatNumber(periodNewUsers)}</strong> đăng ký mới,{' '}
-              <strong>{formatNumber(periodSubmittedAttempts)}</strong> lượt nộp
-              ({formatFullDate(data.from)} – {formatFullDate(data.to)}).
-            </p>
+      <div className="admin-chart-card">
+        <div className="admin-chart-top">
+          <div className="admin-chart-title">
+            <h3>Xu hướng hoạt động ({days} ngày)</h3>
+            <span className="admin-chart-summary">
+              Tổng kỳ: <strong>{formatNumber(periodNewUsers)}</strong> tài khoản
+              mới · <strong>{formatNumber(periodSubmittedAttempts)}</strong>{' '}
+              lượt nộp ({formatShortDate(data.from)} – {formatFullDate(data.to)}
+              )
+            </span>
           </div>
 
           <div className="admin-chart-legend" aria-label="Chú giải biểu đồ">
             <span className="admin-legend-item">
-              <span
-                className="admin-legend-dot admin-color-users"
-                aria-hidden="true"
-              />
+              <span className="admin-dot series-users" aria-hidden="true" />
               Đăng ký mới (tài khoản)
             </span>
             <span className="admin-legend-item">
-              <span
-                className="admin-legend-dot admin-color-attempts"
-                aria-hidden="true"
-              />
-              Lượt bài đã nộp (lượt)
+              <span className="admin-dot series-attempts" aria-hidden="true" />
+              Lượt đã nộp (lượt)
             </span>
           </div>
         </div>
 
         {isTrendEmpty && (
-          <p className="admin-chart-empty" role="status">
-            Chưa có tài khoản đăng ký mới hoặc lượt bài đã nộp nào trong {days}{' '}
-            ngày qua ({formatFullDate(data.from)} – {formatFullDate(data.to)}).
+          <p className="admin-empty-banner" role="status">
+            Chưa phát sinh đăng ký mới hoặc lượt nộp bài trong {days} ngày qua.
           </p>
         )}
 
@@ -479,17 +500,17 @@ function OverviewContent({ data }: { data: AdminOverviewStats }) {
                 className="admin-chart-columns"
                 style={columnsStyle}
                 role="img"
-                aria-label={`Biểu đồ xu hướng đăng ký mới và lượt bài đã nộp từ ${formatFullDate(data.from)} đến ${formatFullDate(data.to)}`}
+                aria-label={`Biểu đồ đăng ký mới và lượt bài đã nộp từ ${formatFullDate(data.from)} đến ${formatFullDate(data.to)}`}
               >
                 {daily.map((item, index) => {
                   const userHeight =
                     item.newUserCount > 0
-                      ? Math.max(3, (item.newUserCount / axisMax) * 100)
+                      ? Math.max(4, (item.newUserCount / axisMax) * 100)
                       : 0
                   const attemptHeight =
                     item.submittedAttemptCount > 0
                       ? Math.max(
-                          3,
+                          4,
                           (item.submittedAttemptCount / axisMax) * 100,
                         )
                       : 0
@@ -504,15 +525,15 @@ function OverviewContent({ data }: { data: AdminOverviewStats }) {
                     <div
                       key={item.date}
                       className="admin-chart-col"
-                      title={`${formatFullDate(item.date)}: ${formatNumber(item.newUserCount)} đăng ký mới, ${formatNumber(item.submittedAttemptCount)} lượt bài đã nộp`}
+                      title={`${formatFullDate(item.date)}: ${formatNumber(item.newUserCount)} đăng ký mới · ${formatNumber(item.submittedAttemptCount)} lượt nộp`}
                     >
                       <div className="admin-chart-bars-area">
                         <div
-                          className="admin-bar-pair-item admin-color-users"
+                          className="admin-bar-pair-item series-users"
                           style={{ height: `${userHeight}%` }}
                         />
                         <div
-                          className="admin-bar-pair-item admin-color-attempts"
+                          className="admin-bar-pair-item series-attempts"
                           style={{ height: `${attemptHeight}%` }}
                         />
                       </div>
@@ -535,15 +556,15 @@ function OverviewContent({ data }: { data: AdminOverviewStats }) {
         </div>
 
         <details className="admin-chart-details">
-          <summary>Xem bảng số liệu chi tiết từng ngày ({days} ngày)</summary>
+          <summary>Bảng số liệu theo ngày ({days} ngày)</summary>
           <div className="admin-chart-details-body">
             <div className="stats-table-wrapper">
               <table className="stats-table">
                 <thead>
                   <tr>
                     <th>Ngày (GMT+7)</th>
-                    <th>Đăng ký mới (tài khoản)</th>
-                    <th>Lượt bài đã nộp (lượt)</th>
+                    <th>Đăng ký mới</th>
+                    <th>Lượt đã nộp</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -577,24 +598,21 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
   const actionItems = [
     {
       key: 'generate',
-      label: 'Sinh câu hỏi từ tài liệu',
-      codeLabel: 'generate',
+      label: 'Sinh câu hỏi',
       count: byAction.generate,
-      colorClass: 'admin-color-generate',
+      seriesClass: 'series-generate',
     },
     {
       key: 'solve',
-      label: 'Giải câu hỏi & giải thích',
-      codeLabel: 'solve',
+      label: 'Giải câu hỏi',
       count: byAction.solve,
-      colorClass: 'admin-color-solve',
+      seriesClass: 'series-solve',
     },
     {
       key: 'review',
-      label: 'Tạo đề ôn tập từ câu sai',
-      codeLabel: 'review',
+      label: 'Ôn tập câu sai',
       count: byAction.review,
-      colorClass: 'admin-color-review',
+      seriesClass: 'series-review',
     },
   ]
 
@@ -604,126 +622,77 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
 
   return (
     <>
-      <p className="admin-unit-note">
-        <strong>Chú thích đơn vị:</strong> Số liệu dưới đây đếm{' '}
-        <strong>lượt sử dụng AI đã ghi nhận theo hạn mức (quota)</strong> trong
-        khoảng <strong>{formatFullDate(data.from)}</strong> –{' '}
-        <strong>{formatFullDate(data.to)}</strong> (00:00–24:00 giờ Việt Nam).
-        Mỗi yêu cầu gọi AI thành công có trừ quota tính là{' '}
-        <strong>1 lượt</strong>; không tính thao tác đọc lại cache hoặc yêu cầu
-        lỗi; không biểu diễn số token, chi phí hay số lượng câu hỏi đã
-        sinh/giải.
-      </p>
-
-      <div className="admin-ai-summary-grid">
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-top">
-            <span className="admin-kpi-label">Tổng lượt sử dụng AI</span>
-            <span className="admin-kpi-scope">{days} ngày qua</span>
-          </div>
-          <div className="admin-kpi-value">{formatNumber(usageCount)} lượt</div>
-          <div className="admin-kpi-footer">
-            <span
-              className={
-                (todayItem?.usageCount ?? 0) > 0
-                  ? 'admin-today-pill has-new'
-                  : 'admin-today-pill'
-              }
-            >
-              Hôm nay ({formatShortDate(data.to)}):{' '}
-              {formatNumber(todayItem?.usageCount ?? 0)} lượt
+      <div className="admin-ai-top">
+        <div className="admin-ai-metrics">
+          <div className="admin-ai-stat-card highlight">
+            <span className="admin-kpi-label">Tổng lượt AI</span>
+            <strong className="admin-kpi-value">
+              {formatNumber(usageCount)}
+            </strong>
+            <span className="admin-kpi-sub">
+              Hôm nay: {formatNumber(todayItem?.usageCount ?? 0)} lượt
             </span>
           </div>
-        </div>
 
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-top">
-            <span className="admin-kpi-label">Số người dùng AI</span>
-            <span className="admin-kpi-scope">{days} ngày qua</span>
-          </div>
-          <div className="admin-kpi-value">
-            {formatNumber(uniqueUserCount)} người
-          </div>
-          <div className="admin-kpi-footer">
-            <span className="admin-today-pill">
+          <div className="admin-ai-stat-card">
+            <span className="admin-kpi-label">Người dùng AI</span>
+            <strong className="admin-kpi-value">
+              {formatNumber(uniqueUserCount)}
+            </strong>
+            <span className="admin-kpi-sub">
               Hôm nay: {formatNumber(todayItem?.uniqueUserCount ?? 0)} người
-              dùng riêng biệt
             </span>
           </div>
         </div>
 
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-top">
-            <span className="admin-kpi-label">Trung bình trong kỳ</span>
-            <span className="admin-kpi-scope">{days} ngày qua</span>
-          </div>
-          <div className="admin-kpi-value">
-            {(usageCount / days).toLocaleString('vi-VN', {
-              maximumFractionDigits: 1,
-            })}{' '}
-            lượt/ngày
-          </div>
-          <div className="admin-kpi-footer">
-            <span className="admin-today-pill">
-              Một tài khoản dùng nhiều ngày chỉ tính 1 người trong kỳ
+        <div className="admin-ai-breakdown-card">
+          <div className="admin-breakdown-head">
+            <h3>Phân loại chức năng</h3>
+            <span className="admin-chart-summary">
+              {formatNumber(usageCount)} lượt trong {days} ngày
             </span>
           </div>
-        </div>
-      </div>
 
-      <div className="admin-action-breakdown">
-        <h3>Phân loại theo chức năng AI ({days} ngày gần nhất)</h3>
-        <p className="admin-chart-caption">
-          Tỉ trọng từng nhóm chức năng trên tổng số{' '}
-          <strong>{formatNumber(usageCount)}</strong> lượt AI trong khoảng{' '}
-          {formatFullDate(data.from)} – {formatFullDate(data.to)}.
-        </p>
+          <div className="admin-stacked-meter" aria-hidden="true">
+            {actionItems.map((item) =>
+              item.count > 0 ? (
+                <span
+                  key={item.key}
+                  className={item.seriesClass}
+                  style={{
+                    width: `${(item.count / Math.max(1, usageCount)) * 100}%`,
+                  }}
+                />
+              ) : null,
+            )}
+          </div>
 
-        <div className="admin-action-list">
-          {actionItems.map((item) => {
-            const percentText = formatPercent(item.count, usageCount)
-
-            return (
-              <div key={item.key} className="admin-action-item">
-                <div className="admin-action-item-head">
-                  <span className="admin-action-name">
-                    <span
-                      className={`admin-legend-dot ${item.colorClass}`}
-                      aria-hidden="true"
-                    />
-                    {item.label}
-                  </span>
-                  <span className="admin-action-count">
-                    {formatNumber(item.count)}
-                  </span>
-                </div>
-
-                <div className="admin-action-meta">
-                  <span>Nhóm: {item.codeLabel}</span>
-                  <span>{percentText} tổng lượt</span>
-                </div>
-
-                <div className="admin-action-bar" aria-hidden="true">
+          <div className="admin-breakdown-items">
+            {actionItems.map((item) => (
+              <div key={item.key} className="admin-breakdown-item">
+                <span className="admin-breakdown-label">
                   <span
-                    className={item.colorClass}
-                    style={{ width: percentText }}
+                    className={`admin-dot ${item.seriesClass}`}
+                    aria-hidden="true"
                   />
+                  {item.label}
+                </span>
+                <div className="admin-breakdown-num">
+                  <strong>{formatNumber(item.count)}</strong>
+                  <small>{formatPercent(item.count, usageCount)}</small>
                 </div>
               </div>
-            )
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="admin-chart-box">
-        <div className="admin-chart-header">
-          <div>
-            <h3>Biểu đồ lượt sử dụng AI theo ngày ({days} ngày gần nhất)</h3>
-            <p className="admin-chart-caption">
-              Đơn vị trục tung: lượt sử dụng AI theo quota / ngày (cột chồng
-              theo 3 chức năng). Di chuột vào từng ngày để xem số người dùng AI
-              trong ngày đó.
-            </p>
+      <div className="admin-chart-card">
+        <div className="admin-chart-top">
+          <div className="admin-chart-title">
+            <h3>Lượt AI theo ngày ({days} ngày)</h3>
+            <span className="admin-chart-summary">
+            </span>
           </div>
 
           <div
@@ -733,7 +702,7 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
             {actionItems.map((item) => (
               <span key={item.key} className="admin-legend-item">
                 <span
-                  className={`admin-legend-dot ${item.colorClass}`}
+                  className={`admin-dot ${item.seriesClass}`}
                   aria-hidden="true"
                 />
                 {item.label}
@@ -743,9 +712,8 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
         </div>
 
         {usageCount === 0 && (
-          <p className="admin-chart-empty" role="status">
-            Chưa ghi nhận lượt sử dụng AI nào trong {days} ngày qua (
-            {formatFullDate(data.from)} – {formatFullDate(data.to)}).
+          <p className="admin-empty-banner" role="status">
+            Chưa ghi nhận lượt sử dụng AI nào trong {days} ngày qua.
           </p>
         )}
 
@@ -799,25 +767,25 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
                     <div
                       key={item.date}
                       className="admin-chart-col"
-                      title={`${formatFullDate(item.date)} — Tổng: ${formatNumber(item.usageCount)} lượt AI · ${formatNumber(item.uniqueUserCount)} người dùng (Sinh câu: ${formatNumber(item.byAction.generate)}, Giải câu: ${formatNumber(item.byAction.solve)}, Ôn tập: ${formatNumber(item.byAction.review)})`}
+                      title={`${formatFullDate(item.date)} — ${formatNumber(item.usageCount)} lượt · ${formatNumber(item.uniqueUserCount)} người dùng (Sinh câu: ${formatNumber(item.byAction.generate)}, Giải câu: ${formatNumber(item.byAction.solve)}, Ôn tập: ${formatNumber(item.byAction.review)})`}
                     >
                       <div className="admin-chart-bars-area">
                         <div className="admin-bar-stack">
                           {generateHeight > 0 && (
                             <div
-                              className="admin-bar-segment admin-color-generate"
+                              className="admin-bar-segment series-generate"
                               style={{ height: `${generateHeight}%` }}
                             />
                           )}
                           {solveHeight > 0 && (
                             <div
-                              className="admin-bar-segment admin-color-solve"
+                              className="admin-bar-segment series-solve"
                               style={{ height: `${solveHeight}%` }}
                             />
                           )}
                           {reviewHeight > 0 && (
                             <div
-                              className="admin-bar-segment admin-color-review"
+                              className="admin-bar-segment series-review"
                               style={{ height: `${reviewHeight}%` }}
                             />
                           )}
@@ -841,21 +809,24 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
           </div>
         </div>
 
+        <p className="admin-unit-footnote">
+          * 1 lượt = 1 yêu cầu gọi AI thành công có trừ quota ngày (không tính
+          đọc cache hoặc lỗi; không phải số token hay số câu hỏi).
+        </p>
+
         <details className="admin-chart-details">
-          <summary>
-            Xem bảng đối chiếu số liệu AI từng ngày ({days} ngày)
-          </summary>
+          <summary>Bảng số liệu AI theo ngày ({days} ngày)</summary>
           <div className="admin-chart-details-body">
             <div className="stats-table-wrapper">
               <table className="stats-table">
                 <thead>
                   <tr>
                     <th>Ngày (GMT+7)</th>
-                    <th>Tổng lượt AI</th>
-                    <th>Số người dùng</th>
-                    <th>Sinh câu (generate)</th>
-                    <th>Giải câu (solve)</th>
-                    <th>Ôn tập (review)</th>
+                    <th>Tổng lượt</th>
+                    <th>Người dùng</th>
+                    <th>Sinh câu</th>
+                    <th>Giải câu</th>
+                    <th>Ôn tập</th>
                   </tr>
                 </thead>
                 <tbody>
