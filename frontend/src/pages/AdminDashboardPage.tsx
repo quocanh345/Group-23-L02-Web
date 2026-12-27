@@ -691,8 +691,7 @@ function AiUsageContent({ data }: { data: AdminAiUsageStats }) {
         <div className="admin-chart-top">
           <div className="admin-chart-title">
             <h3>Lượt AI theo ngày ({days} ngày)</h3>
-            <span className="admin-chart-summary">
-            </span>
+            <span className="admin-chart-summary"></span>
           </div>
 
           <div
