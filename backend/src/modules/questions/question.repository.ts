@@ -95,6 +95,19 @@ export class QuestionRepository {
     })
   }
 
+  async findManyByIds(
+    userId: number,
+    questionIds: number[],
+  ): Promise<QuestionWithOptions[]> {
+    return await prisma.question.findMany({
+      where: {
+        id: { in: questionIds },
+        subject: { ownerId: userId },
+      },
+      include,
+    })
+  }
+
   async findImageById(userId: number, imageId: number) {
     return prisma.questionImage.findFirst({
       where: {
