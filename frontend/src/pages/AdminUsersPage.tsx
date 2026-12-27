@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
-import type { Role, User } from '../api/types'
+import type { Role, User, UserStatus } from '../api/types'
+import UserStatusDialog from '../components/admin/UserStatusDialog'
 import { useAuth } from '../context/auth-context'
 
 const PAGE_SIZE = 10
 
 type RoleFilter = Role | ''
+type StatusFilter = UserStatus | ''
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -24,6 +26,28 @@ function getErrorMessage(error: unknown): string {
   return 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.'
 }
 
+function getStatusErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'CANNOT_CHANGE_OWN_STATUS') {
+      return 'Bạn không thể khóa hoặc mở khóa tài khoản của chính mình.'
+    }
+
+    if (error.code === 'LAST_ACTIVE_ADMIN') {
+      return 'Không thể khóa quản trị viên cuối cùng đang hoạt động.'
+    }
+
+    if (error.status === 404) {
+      return 'Tài khoản này không còn tồn tại. Danh sách đã được tải lại.'
+    }
+
+    if (error.status === 403) {
+      return 'Tài khoản của bạn không còn quyền quản trị người dùng.'
+    }
+  }
+
+  return getErrorMessage(error)
+}
+
 export default function AdminUsersPage() {
   const { user: currentUser } = useAuth()
 
@@ -31,14 +55,19 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
 
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('')
-  const [roleError, setRoleError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [message, setMessage] = useState('')
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
+  // Tài khoản đang mở hộp xác nhận khóa/mở khóa
+  const [statusTarget, setStatusTarget] = useState<User | null>(null)
+  // Chặn bấm lặp ngay lập tức, kể cả khi state chưa kịp cập nhật
+  const statusSavingRef = useRef(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
   // Tránh gọi API liên tục khi người dùng đang gõ
@@ -62,6 +91,7 @@ export default function AdminUsersPage() {
         const response = await adminApi.listUsers({
           q: debouncedSearch,
           role: roleFilter || undefined,
+          status: statusFilter || undefined,
           page,
           pageSize: PAGE_SIZE,
           sort: '-createdAt',
@@ -96,7 +126,7 @@ export default function AdminUsersPage() {
     return () => {
       cancelled = true
     }
-  }, [debouncedSearch, roleFilter, page, refreshKey])
+  }, [debouncedSearch, roleFilter, statusFilter, page, refreshKey])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
@@ -106,12 +136,12 @@ export default function AdminUsersPage() {
 
   async function handleChangeRole(target: User) {
     setMessage('')
-    setRoleError('')
+    setActionError('')
 
     if (savingUserId !== null) return
 
     if (target.id === currentUser?.id) {
-      setRoleError('Bạn không thể thay đổi vai trò của chính mình.')
+      setActionError('Bạn không thể thay đổi vai trò của chính mình.')
       return
     }
 
@@ -138,18 +168,70 @@ export default function AdminUsersPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409 && err.code === 'CANNOT_CHANGE_OWN_ROLE') {
-          setRoleError('Bạn không thể thay đổi vai trò của chính mình.')
+          setActionError('Bạn không thể thay đổi vai trò của chính mình.')
         } else if (err.status === 404) {
-          setRoleError('Không tìm thấy người dùng cần cập nhật.')
+          setActionError('Không tìm thấy người dùng cần cập nhật.')
           reloadUsers()
         } else {
-          setRoleError(getErrorMessage(err))
+          setActionError(getErrorMessage(err))
         }
       } else {
-        setRoleError(getErrorMessage(err))
+        setActionError(getErrorMessage(err))
       }
     } finally {
       setSavingUserId(null)
+    }
+  }
+
+  function openStatusDialog(target: User) {
+    setMessage('')
+    setActionError('')
+
+    if (savingUserId !== null) return
+
+    if (target.id === currentUser?.id) {
+      setActionError(
+        'Bạn không thể khóa hoặc mở khóa tài khoản của chính mình.',
+      )
+      return
+    }
+
+    setStatusTarget(target)
+  }
+
+  async function handleConfirmStatus() {
+    const target = statusTarget
+
+    if (!target || savingUserId !== null || statusSavingRef.current) return
+
+    const nextStatus: UserStatus =
+      target.status === 'locked' ? 'active' : 'locked'
+
+    statusSavingRef.current = true
+    setSavingUserId(target.id)
+
+    try {
+      await adminApi.updateUserStatus(target.id, { status: nextStatus })
+
+      setMessage(
+        nextStatus === 'locked'
+          ? `Đã khóa tài khoản ${target.fullName}. Người này đã bị đăng xuất khỏi mọi thiết bị.`
+          : `Đã mở khóa tài khoản ${target.fullName}.`,
+      )
+
+      // Chỉ đổi giao diện sau khi API thành công: tải lại trang hiện tại,
+      // giữ nguyên từ khóa, bộ lọc và số trang
+      reloadUsers()
+    } catch (err) {
+      setActionError(getStatusErrorMessage(err))
+
+      if (err instanceof ApiError && err.status === 404) {
+        reloadUsers()
+      }
+    } finally {
+      statusSavingRef.current = false
+      setSavingUserId(null)
+      setStatusTarget(null)
     }
   }
 
@@ -189,6 +271,20 @@ export default function AdminUsersPage() {
             <option value="learner">Learner</option>
             <option value="admin">Admin</option>
           </select>
+
+          <select
+            aria-label="Lọc theo trạng thái"
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value as StatusFilter)
+              setPage(1)
+              setMessage('')
+            }}
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="locked">Đã khóa</option>
+          </select>
         </div>
 
         {message && <p role="status">{message}</p>}
@@ -202,9 +298,9 @@ export default function AdminUsersPage() {
           </div>
         )}
 
-        {roleError && (
+        {actionError && (
           <p role="alert" className="status-error">
-            {roleError}
+            {actionError}
           </p>
         )}
 
@@ -226,6 +322,7 @@ export default function AdminUsersPage() {
                     <tr>
                       <th>Người dùng</th>
                       <th>Vai trò</th>
+                      <th>Trạng thái</th>
                       <th>Ngày tạo</th>
                       <th>Thao tác</th>
                     </tr>
@@ -252,25 +349,57 @@ export default function AdminUsersPage() {
                         </td>
 
                         <td>
+                          <span
+                            className={
+                              user.status === 'locked'
+                                ? 'admin-status-badge locked-status'
+                                : 'admin-status-badge active-status'
+                            }
+                          >
+                            {user.status === 'locked'
+                              ? 'Đã khóa'
+                              : 'Đang hoạt động'}
+                          </span>
+                        </td>
+
+                        <td>
                           {new Date(user.createdAt).toLocaleDateString('vi-VN')}
                         </td>
 
                         <td>
-                          <button
-                            type="button"
-                            className="admin-change-role-button"
-                            disabled={
-                              user.id === currentUser?.id ||
-                              savingUserId !== null
-                            }
-                            onClick={() => void handleChangeRole(user)}
-                          >
-                            {user.id === currentUser?.id
-                              ? 'Tài khoản của bạn'
-                              : savingUserId === user.id
-                                ? 'Đang lưu...'
-                                : 'Đổi vai trò'}
-                          </button>
+                          <div className="admin-user-actions">
+                            <button
+                              type="button"
+                              className="admin-change-role-button"
+                              disabled={
+                                user.id === currentUser?.id ||
+                                savingUserId !== null
+                              }
+                              onClick={() => void handleChangeRole(user)}
+                            >
+                              {user.id === currentUser?.id
+                                ? 'Tài khoản của bạn'
+                                : savingUserId === user.id &&
+                                    statusTarget === null
+                                  ? 'Đang lưu...'
+                                  : 'Đổi vai trò'}
+                            </button>
+
+                            {user.id !== currentUser?.id && (
+                              <button
+                                type="button"
+                                className={
+                                  user.status === 'locked'
+                                    ? 'admin-status-button unlock'
+                                    : 'admin-status-button lock'
+                                }
+                                disabled={savingUserId !== null}
+                                onClick={() => openStatusDialog(user)}
+                              >
+                                {user.status === 'locked' ? 'Mở khóa' : 'Khóa'}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -303,6 +432,13 @@ export default function AdminUsersPage() {
           </>
         ) : null}
       </div>
+
+      <UserStatusDialog
+        target={statusTarget}
+        saving={statusTarget !== null && savingUserId === statusTarget.id}
+        onConfirm={() => void handleConfirmStatus()}
+        onCancel={() => setStatusTarget(null)}
+      />
     </section>
   )
 }
