@@ -66,6 +66,20 @@ enum AiAction {
   @@map("ai_action")
 }
 
+enum AiSolutionStatus {
+  solved
+  insufficient_context
+
+  @@map("ai_solution_status")
+}
+
+enum AiSolutionDetailLevel {
+  concise
+  detailed
+
+  @@map("ai_solution_detail_level")
+}
+
 // ---------- Tài khoản ----------
 
 model User {
@@ -154,11 +168,12 @@ model Question {
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  subject        Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject        Subject              @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   answerOptions  AnswerOption[]
   images         QuestionImage[]
   setQuestions   SetQuestion[]
   attemptAnswers AttemptAnswer[]
+  aiSolutions    QuestionAiSolution[]
 
   @@index([subjectId])
   @@map("questions")
@@ -183,8 +198,9 @@ model AnswerOption {
   isCorrect  Boolean @default(false) @map("is_correct")
   position   Int
 
-  question       Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  attemptAnswers AttemptAnswer[]
+  question             Question             @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attemptAnswers       AttemptAnswer[]
+  aiSuggestedSolutions QuestionAiSolution[]
 
   @@index([questionId])
   @@map("answer_options")
@@ -254,4 +270,29 @@ model AiUsage {
 
   @@index([userId, createdAt])
   @@map("ai_usage")
+}
+
+// Lời giải và đáp án đề xuất của AI theo từng phiên bản nội dung câu hỏi
+// Lưu tách biệt hoàn toàn với đáp án gốc (answer_options.is_correct) và lời giải chính thức (questions.explanation).
+model QuestionAiSolution {
+  id                      Int                   @id @default(autoincrement())
+  questionId              Int                   @map("question_id")
+  detailLevel             AiSolutionDetailLevel @default(concise) @map("detail_level")
+  status                  AiSolutionStatus      @default(solved)
+  suggestedOptionId       Int?                  @map("suggested_option_id")
+  suggestedOptionPosition Int?                  @map("suggested_option_position")
+  explanation             String
+  model                   String                @db.VarChar(100)
+  contentHash             String                @map("content_hash") @db.Char(64)
+  optionsHash             String                @map("options_hash") @db.Char(64)
+  imagesHash              String                @map("images_hash") @db.Char(64)
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  question        Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  suggestedOption AnswerOption? @relation(fields: [suggestedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([questionId, detailLevel])
+  @@index([suggestedOptionId])
+  @@map("question_ai_solutions")
 }

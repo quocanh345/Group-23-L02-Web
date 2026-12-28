@@ -101,11 +101,11 @@ async function requestText(
   return first.message.content
 }
 
-export async function callAiJson<T>(
+export async function callAiJsonWithMeta<T>(
   task: string,
   input: string,
   schema: z.ZodType<T>,
-): Promise<T> {
+): Promise<{ data: T; model: string }> {
   const gemini: Provider = {
     url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     key: process.env.AI_API_KEY,
@@ -149,7 +149,10 @@ export async function callAiJson<T>(
       const result = schema.safeParse(json)
       if (!result.success) throw new InvalidOutput()
 
-      return result.data
+      return {
+        data: result.data,
+        model: (provider.model ?? 'unknown').trim().slice(0, 100),
+      }
     } catch (error) {
       const name = provider === gemini ? 'Gemini' : 'Groq'
 
@@ -180,4 +183,13 @@ export async function callAiJson<T>(
     }
   }
   throw providerError()
+}
+
+export async function callAiJson<T>(
+  task: string,
+  input: string,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const { data } = await callAiJsonWithMeta(task, input, schema)
+  return data
 }

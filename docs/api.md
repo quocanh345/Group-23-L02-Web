@@ -138,6 +138,7 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi   |
 | POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu |
 | POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh   |
+| GET | /api/ai/solutions | Chủ sở hữu | Lấy lời giải AI đã lưu còn khớp phiên bản câu hỏi (theo đề hoặc danh sách câu) |
 | **Quản trị**  |                                           |                      |                                                       |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                  |
 | PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                |

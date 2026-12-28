@@ -3,6 +3,7 @@ import { authenticate } from '../../middlewares/auth.middleware.js'
 import {
   generateQuestions,
   getAiQuota,
+  getSavedSolutions,
   solveBatch,
   solveDrafts,
   solveQuestion,
@@ -12,6 +13,8 @@ import {
 const aiRouter = Router()
 
 aiRouter.get('/quota', authenticate, getAiQuota)
+
+aiRouter.get('/solutions', authenticate, getSavedSolutions)
 
 aiRouter.post('/generate-questions', authenticate, generateQuestions)
 

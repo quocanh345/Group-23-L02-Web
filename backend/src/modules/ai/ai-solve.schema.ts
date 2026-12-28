@@ -1,12 +1,17 @@
 import * as z from 'zod'
+import { idSchema } from '../../lib/common.schema.js'
 
 export const AI_SOLVE_BATCH_MAX_QUESTIONS = 10
 export const AI_SOLVE_BATCH_MAX_CHARS = 20000
+export const AI_SAVED_SOLUTIONS_MAX_QUESTIONS = 200
 
 const questionIdSchema = z.number().int().positive().max(2147483647)
 
+export const aiSolutionDetailLevelSchema = z.enum(['concise', 'detailed'])
+
 export const solveQuestionSchema = z.object({
   questionId: questionIdSchema,
+  detailLevel: aiSolutionDetailLevelSchema.optional().default('concise'),
 })
 
 export type SolveQuestionInput = z.infer<typeof solveQuestionSchema>
@@ -34,6 +39,7 @@ export const solveBatchSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, {
       message: 'Danh sách câu hỏi không được trùng lặp',
     }),
+  detailLevel: aiSolutionDetailLevelSchema.optional().default('concise'),
 })
 
 export type SolveBatchInput = z.infer<typeof solveBatchSchema>
@@ -88,23 +94,60 @@ export const solveDraftsSchema = z.object({
         message: `Tổng nội dung câu hỏi và lựa chọn không được vượt quá ${AI_SOLVE_BATCH_MAX_CHARS} ký tự`,
       },
     ),
+  detailLevel: aiSolutionDetailLevelSchema.optional().default('concise'),
 })
 
 export type SolveDraftsInput = z.infer<typeof solveDraftsSchema>
 
-export function createSolveResponseSchema(labels: string[]) {
-  return z.object({
-    suggestedLabel: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine((label) => labels.includes(label), {
-        message: 'Nhãn đáp án AI đề xuất không thuộc câu hỏi',
+const queryQuestionIdsSchema = z
+  .union([z.string(), z.array(z.string())])
+  .transform((raw) =>
+    (Array.isArray(raw) ? raw : [raw])
+      .flatMap((item) => item.split(','))
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .regex(/^\d+$/, 'ID câu hỏi phải là số nguyên dương')
+          .transform(Number)
+          .pipe(questionIdSchema),
+      )
+      .min(1, 'Cần truyền ít nhất 1 ID câu hỏi')
+      .max(
+        AI_SAVED_SOLUTIONS_MAX_QUESTIONS,
+        `Chỉ được truy vấn tối đa ${AI_SAVED_SOLUTIONS_MAX_QUESTIONS} câu hỏi một lần`,
+      )
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'Danh sách câu hỏi không được trùng lặp',
       }),
+  )
 
-    explanation: z.string().trim().min(1).max(5000),
+export const getSavedSolutionsQuerySchema = z
+  .object({
+    setId: idSchema.optional(),
+    questionIds: queryQuestionIdsSchema.optional(),
+    detailLevel: aiSolutionDetailLevelSchema.optional(),
   })
-}
+  .superRefine((data, ctx) => {
+    const hasSetId = data.setId !== undefined
+    const hasQuestionIds = data.questionIds !== undefined
+
+    if (hasSetId === hasQuestionIds) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['setId'],
+        message: 'Cần truyền đúng một trong hai tham số setId hoặc questionIds',
+      })
+    }
+  })
+
+export type GetSavedSolutionsQuery = z.infer<
+  typeof getSavedSolutionsQuerySchema
+>
 
 const solveBatchAiItemSchema = z.object({
   questionId: questionIdSchema,
