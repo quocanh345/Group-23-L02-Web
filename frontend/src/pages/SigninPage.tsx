@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '../context/auth-context'
 import PasswordField from '../components/PasswordField'
 import GoogleLoginButton from '../components/GoogleLoginButton'
@@ -28,6 +28,10 @@ export default function SigninPage() {
   } = useAuth()
 
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const resetSuccess =
+    (location.state as { passwordResetSuccess?: boolean } | null)
+      ?.passwordResetSuccess === true
   const oauthError = searchParams.get('oauthError')
 
   // Đã có thông báo khác (ví dụ sai mật khẩu) thì không hiện thêm lỗi Google
@@ -47,6 +51,12 @@ export default function SigninPage() {
       {oauthMessage && (
         <div className="alert show" role="alert">
           {oauthMessage}
+        </div>
+      )}
+
+      {resetSuccess && (
+        <div className="alert show success" role="status">
+          Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.
         </div>
       )}
 
@@ -80,6 +90,12 @@ export default function SigninPage() {
           disabled={loading}
           error={fieldErrors.password}
         />
+
+        <div className="forgot-row">
+          <Link to="/forgot-password" onClick={clearErrors}>
+            Quên mật khẩu?
+          </Link>
+        </div>
 
         <button type="submit" className="primary" disabled={loading}>
           {loading ? 'Đang đăng nhập...' : 'Đăng nhập →'}
