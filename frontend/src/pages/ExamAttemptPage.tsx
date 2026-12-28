@@ -4,6 +4,7 @@ import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
 import { ApiError } from '../api/client'
 import AttemptLeaveGuard from '../components/AttemptLeaveGuard'
+import QuestionImages from '../components/QuestionImages'
 
 function formatTime(seconds: number) {
   const safeSeconds = Math.max(0, Math.floor(seconds))
@@ -320,6 +321,11 @@ export default function ExamAttemptPage({
                 <h2>
                   Câu {index + 1}: {question.content}
                 </h2>
+
+                <QuestionImages
+                  images={question.images}
+                  questionLabel={`câu ${index + 1}`}
+                />
 
                 <div className="practice-options">
                   {[...question.options]

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails, Difficulty } from '../api/types'
 import AttemptLeaveGuard from '../components/AttemptLeaveGuard'
+import QuestionImages from '../components/QuestionImages'
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   easy: 'Dễ',
@@ -195,6 +196,11 @@ export default function PracticeAttemptPage({
                 <p>Độ khó: {DIFFICULTY_LABELS[question.difficulty]}</p>
 
                 {question.topic && <p>Chủ đề: {question.topic}</p>}
+
+                <QuestionImages
+                  images={question.images}
+                  questionLabel={`câu ${index + 1}`}
+                />
 
                 <div className="practice-options">
                   {[...question.options]

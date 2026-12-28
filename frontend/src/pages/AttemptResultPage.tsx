@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
+import QuestionImages from '../components/QuestionImages'
 
 type ReviewFilter = 'all' | 'wrong'
 
@@ -231,6 +232,11 @@ export default function AttemptResultPage() {
 
                       <span className={resultClass}>{resultLabel}</span>
                     </div>
+
+                    <QuestionImages
+                      images={question.images}
+                      questionLabel={`câu ${question.position}`}
+                    />
 
                     <div className="attempt-result-options">
                       {question.options

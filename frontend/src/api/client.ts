@@ -85,3 +85,64 @@ export async function apiRequest<T>(
 
   return (await response.json()) as T
 }
+
+export async function apiBlobRequest(
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  if (!API_URL) {
+    throw new Error('Chưa cấu hình VITE_API_URL')
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(`${API_URL.replace(/\/+$/, '')}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'image/webp,image/*,*/*;q=0.8',
+      },
+      signal,
+    })
+  } catch (error) {
+    if (
+      signal?.aborted ||
+      (error instanceof DOMException && error.name === 'AbortError')
+    ) {
+      throw error
+    }
+
+    throw new ApiError(0, 'NETWORK_ERROR', 'Không thể kết nối đến máy chủ')
+  }
+
+  if (response.status === 401 && !path.startsWith('/api/auth/')) {
+    unauthorizedHandler?.()
+  }
+
+  if (!response.ok) {
+    const result: ApiErrorRespone | null = await response
+      .json()
+      .catch(() => null)
+
+    throw new ApiError(
+      response.status,
+      result?.error?.code ?? 'HTTP_ERROR',
+      result?.error?.message ?? `Không thể tải hình ảnh (${response.status})`,
+      result?.error?.details ?? [],
+    )
+  }
+
+  const contentType = response.headers.get('content-type') ?? ''
+  const blob = await response.blob()
+
+  if (!contentType.startsWith('image/') || blob.size === 0) {
+    throw new ApiError(
+      response.status,
+      'INVALID_IMAGE',
+      'Dữ liệu hình minh họa không hợp lệ',
+    )
+  }
+
+  return blob
+}

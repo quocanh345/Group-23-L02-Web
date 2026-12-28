@@ -31,6 +31,11 @@ export interface Option {
   position: number
 }
 
+export interface QuestionImage {
+  id: number
+  position: number
+}
+
 export interface Question {
   id: number
   subjectId: number
@@ -41,6 +46,7 @@ export interface Question {
   source: QuestionSource
   sourceExcerpt: string | null
   options: Option[]
+  images?: QuestionImage[]
   createdAt: string
   updatedAt: string
 }
@@ -88,6 +94,7 @@ export interface AttemptQuestion {
   id: number
   position: number
   content: string
+  images?: QuestionImage[]
   topic: string | null
   difficulty: Difficulty
   options: Omit<Option, 'isCorrect'>[]

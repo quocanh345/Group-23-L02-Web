@@ -1,4 +1,4 @@
-import { apiRequest } from './client'
+import { apiRequest, apiBlobRequest } from './client'
 import type {
   ApiRespone,
   Difficulty,
@@ -119,6 +119,11 @@ export const questionsApi = {
         body: { text },
       },
     )
+  },
+
+  // GET /api/questions/images/:id
+  getImageBlob(id: number, signal?: AbortSignal) {
+    return apiBlobRequest(`/api/questions/images/${id}`, signal)
   },
 
   // POST /api/subjects/:subjectId/questions/bulk
