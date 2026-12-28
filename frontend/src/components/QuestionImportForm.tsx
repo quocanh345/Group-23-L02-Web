@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ApiError } from '../api/client'
 import { questionsApi } from '../api/questions'
 import type { QuestionInput } from '../api/types'
 import { questionSetsApi } from '../api/questionSets'
@@ -268,6 +269,18 @@ export default function QuestionImportForm({
 
   const sourceDraft = sourceDraftIndex >= 0 ? drafts[sourceDraftIndex] : null
 
+  function formatImportError(err: unknown, fallback: string): string {
+    if (err instanceof ApiError && err.details.length > 0) {
+      const firstDetail = err.details[0]
+      const match = /^questions\[(\d+)\]/.exec(firstDetail.field)
+      const prefix = match ? `Câu ${Number(match[1]) + 1}: ` : ''
+
+      return `${prefix}${firstDetail.message}`
+    }
+
+    return err instanceof Error ? err.message : fallback
+  }
+
   async function handleBulkSave() {
     if (!canSave || busy || savingRef.current || editingId !== null) {
       return
@@ -275,7 +288,7 @@ export default function QuestionImportForm({
 
     if (hasImages) {
       setSaveError(
-        'Đề có hình minh họa. Vui lòng chọn Lưu và tạo đề để giữ ảnh.',
+        'Lưu riêng vào ngân hàng chưa hỗ trợ hình minh họa. Vui lòng nhập tên đề và chọn "Lưu và tạo đề" để giữ ảnh.',
       )
       return
     }
@@ -292,9 +305,7 @@ export default function QuestionImportForm({
       onSuccess()
     } catch (err) {
       setSaveError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể lưu các câu hỏi. Vui lòng thử lại.',
+        formatImportError(err, 'Không thể lưu các câu hỏi. Vui lòng thử lại.'),
       )
     } finally {
       savingRef.current = false
@@ -335,9 +346,7 @@ export default function QuestionImportForm({
         replace: true,
       })
     } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Không thể tạo đề kiểm tra.',
-      )
+      setSaveError(formatImportError(err, 'Không thể tạo đề kiểm tra.'))
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -580,8 +589,11 @@ D. Mã hóa
             <p>{title.length} / 200 ký tự</p>
 
             {hasImages && (
-              <p role="status">
-                Đề có hình minh họa. Chọn Lưu và tạo đề để giữ nguyên ảnh.
+              <p className="question-import-image-notice" role="status">
+                Bản nháp đang có <strong>{imageCount} hình minh họa</strong>.
+                Lưu riêng vào ngân hàng hiện chưa hỗ trợ ảnh nên nút{' '}
+                <strong>Chỉ lưu vào ngân hàng</strong> đã được khóa — vui lòng
+                nhập tên đề và chọn <strong>Lưu và tạo đề</strong> để giữ ảnh.
               </p>
             )}
 
@@ -589,6 +601,11 @@ D. Mã hóa
               <button
                 type="button"
                 disabled={!canSave || busy || editingId !== null || hasImages}
+                title={
+                  hasImages
+                    ? 'Lưu riêng vào ngân hàng chưa hỗ trợ ảnh. Hãy chọn Lưu và tạo đề.'
+                    : undefined
+                }
                 onClick={() => void handleBulkSave()}
               >
                 Chỉ lưu vào ngân hàng
