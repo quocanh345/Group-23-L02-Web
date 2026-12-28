@@ -19,6 +19,15 @@ export interface ChangePasswordInput {
   newPassword: string
 }
 
+export interface ForgotPasswordInput {
+  email: string
+}
+
+export interface ResetPasswordInput {
+  token: string
+  newPassword: string
+}
+
 export const authApi = {
   register(data: RegisterInput) {
     return apiRequest<ApiRespone<User>>('/api/auth/register', {
@@ -29,6 +38,23 @@ export const authApi = {
 
   login(data: LoginInput) {
     return apiRequest<ApiRespone<User>>('/api/auth/login', {
+      method: 'POST',
+      body: data,
+    })
+  },
+
+  forgotPassword(data: ForgotPasswordInput) {
+    return apiRequest<ApiRespone<{ message: string }>>(
+      '/api/auth/forgot-password',
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
+  },
+
+  resetPassword(data: ResetPasswordInput) {
+    return apiRequest<void>('/api/auth/reset-password', {
       method: 'POST',
       body: data,
     })

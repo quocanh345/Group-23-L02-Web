@@ -25,6 +25,8 @@ import ManualExamPage from '../pages/ManualExamPage'
 import HomePage from '../pages/HomePage'
 import SettingsPage from '../pages/SettingsPage'
 import DashboardPage from '../pages/DashboardPage'
+import ForgotPasswordPage from '../pages/ForgotPasswordPage'
+import ResetPasswordPage from '../pages/ResetPasswordPage'
 
 export default function AppRouter() {
   return (
@@ -35,6 +37,8 @@ export default function AppRouter() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<SigninPage />} />
         <Route path="/register" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
 
       {/* Trang yêu cầu đăng nhập */}

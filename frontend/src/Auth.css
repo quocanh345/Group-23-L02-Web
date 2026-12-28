@@ -681,3 +681,58 @@
   justify-content: flex-end;
   margin-top: 10px;
 }
+
+/* Issue #199 – Forgot / Reset Password */
+
+#signin .forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -5px 0 16px;
+}
+
+#signin .forgot-row a {
+  color: #5364d8;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#signin .forgot-row a:hover {
+  text-decoration: underline;
+}
+
+.auth-layout .password-reset-expired {
+  border: 1px solid #f0c9ba;
+  border-radius: 12px;
+  background: #fff7f3;
+  padding: 18px;
+  color: #8b4532;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.auth-layout .password-reset-expired p {
+  margin: 0 0 12px;
+}
+
+.auth-layout .password-reset-expired a {
+  color: #5364d8;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-layout .password-reset-expired a:hover {
+  text-decoration: underline;
+}
+
+#forgot-password .info,
+#reset-password .info {
+  margin-top: 16px;
+}
+
+@media (max-width: 430px) {
+  #forgot-password h2,
+  #reset-password h2 {
+    font-size: 27px;
+  }
+}
