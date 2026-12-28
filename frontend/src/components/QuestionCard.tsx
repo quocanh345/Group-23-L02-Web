@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { aiApi } from '../api/ai'
+import type { SolveQuestionResult } from '../api/ai'
 import type { Question } from '../api/types'
 
 interface QuestionCardProps {
@@ -23,6 +26,34 @@ export default function QuestionCard({
   deleting = false,
   deleteDisabled = false,
 }: QuestionCardProps) {
+  const [solving, setSolving] = useState(false)
+  const [solveResult, setSolveResult] = useState<SolveQuestionResult | null>(
+    null,
+  )
+  const [solveError, setSolveError] = useState('')
+  const [declinedSave, setDeclinedSave] = useState(false)
+
+  async function handleAiSolve() {
+    if (solving) return
+
+    setSolving(true)
+    setSolveError('')
+    setSolveResult(null)
+    setDeclinedSave(false)
+
+    try {
+      const response = await aiApi.solveQuestion(question.id)
+      setSolveResult(response.data)
+    } catch (err) {
+      setSolveError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể giải câu hỏi bằng AI. Vui lòng thử lại.',
+      )
+    } finally {
+      setSolving(false)
+    }
+  }
   return (
     <article className="question-card">
       <div className="question-card-header">
@@ -65,6 +96,15 @@ export default function QuestionCard({
       )}
 
       <div className="question-card-actions">
+        <button
+          type="button"
+          className="question-ai-solve-button"
+          disabled={solving || deleting}
+          onClick={() => void handleAiSolve()}
+        >
+          {solving ? 'Đang giải...' : '✨ AI giải'}
+        </button>
+
         <button type="button" onClick={() => onEdit(question)}>
           Sửa câu hỏi
         </button>
@@ -78,6 +118,89 @@ export default function QuestionCard({
           {deleting ? 'Đang xóa...' : 'Xóa câu hỏi'}
         </button>
       </div>
+      {solveError && (
+        <p className="status-error" role="alert">
+          {solveError}
+        </p>
+      )}
+
+      {solveResult && (
+        <section className="question-ai-result" aria-live="polite">
+          <h4>✨ Kết quả AI giải</h4>
+
+          {solveResult.suggestedOptionId === null ? (
+            <p>AI chưa xác định được đáp án phù hợp.</p>
+          ) : (
+            <p>
+              <strong>Đáp án AI đề xuất: </strong>
+              {(() => {
+                const sortedOptions = [...question.options].sort(
+                  (a, b) => a.position - b.position,
+                )
+                const optionIndex = sortedOptions.findIndex(
+                  (option) => option.id === solveResult.suggestedOptionId,
+                )
+
+                return optionIndex >= 0
+                  ? `${String.fromCharCode(65 + optionIndex)}. ${sortedOptions[optionIndex].content}`
+                  : 'Không xác định'
+              })()}
+            </p>
+          )}
+
+          <p>
+            <strong>Giải thích: </strong>
+            {solveResult.explanation}
+          </p>
+
+          {solveResult.suggestedOptionId !== null &&
+            (solveResult.matchesSavedAnswer ? (
+              <p className="question-ai-match">
+                ✓ AI đồng ý với đáp án đã lưu.
+              </p>
+            ) : (
+              <div className="question-ai-mismatch" role="status">
+                <strong>⚠ AI đề xuất đáp án khác đáp án đã lưu.</strong>
+                <p>
+                  Hãy kiểm tra lại câu hỏi và lời giải trước khi quyết định thay
+                  đổi.
+                </p>
+                <button type="button" onClick={() => onEdit(question)}>
+                  Chỉnh sửa câu hỏi
+                </button>
+              </div>
+            ))}
+
+          {!question.explanation?.trim() &&
+            solveResult.matchesSavedAnswer &&
+            !declinedSave && (
+              <div className="question-ai-save-prompt">
+                <p>
+                  Câu hỏi này chưa có lời giải thích. Bạn có muốn sử dụng lời
+                  giải thích của AI không?
+                </p>
+
+                <div className="question-ai-save-actions">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEdit({
+                        ...question,
+                        explanation: solveResult.explanation,
+                      })
+                    }
+                  >
+                    Lưu lời giải thích
+                  </button>
+
+                  <button type="button" onClick={() => setDeclinedSave(true)}>
+                    Không lưu
+                  </button>
+                </div>
+              </div>
+            )}
+        </section>
+      )}
     </article>
   )
 }
