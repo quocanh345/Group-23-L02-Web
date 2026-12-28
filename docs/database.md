@@ -23,6 +23,9 @@ erDiagram
     attempts ||--o{ attempt_answers : "gồm"
     questions ||--o{ attempt_answers : "được trả lời"
     answer_options |o--o{ attempt_answers : "được chọn"
+    questions ||--o{ question_images : "có ảnh"
+questions ||--o{ question_ai_solutions : "có lời giải AI"
+answer_options |o--o{ question_ai_solutions : "được AI đề xuất"
 
     users {
         int id PK
@@ -104,6 +107,22 @@ erDiagram
         ai_action action "generate | solve | review"
         timestamptz created_at
     }
+
+    question_ai_solutions {
+    int id PK
+    int question_id FK "questions.id"
+    ai_solution_detail_level detail_level "concise | detailed, mặc định concise"
+    ai_solution_status status "solved | insufficient_context, mặc định solved"
+    int suggested_option_id FK "answer_options.id, NULL nếu thiếu dữ kiện"
+    int suggested_option_position "1..6, NULL nếu thiếu dữ kiện"
+    text explanation
+    varchar model "tối đa 100"
+    char content_hash "SHA-256 nội dung câu hỏi, 64 ký tự hex"
+    char options_hash "SHA-256 danh sách và thứ tự lựa chọn, 64 ký tự hex"
+    char images_hash "SHA-256 danh sách và dữ liệu hình ảnh, 64 ký tự hex"
+    timestamptz created_at
+    timestamptz updated_at
+}
 ```
 
 Ký hiệu quan hệ: `||` đúng 1, `|o` 0 hoặc 1, `o{` 0 hoặc nhiều, `|{` 1 hoặc nhiều.

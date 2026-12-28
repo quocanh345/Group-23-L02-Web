@@ -148,8 +148,63 @@ async function runWithQuotaAndSave<T, R>(
   })
 }
 
+export type OptionalQuotaPlan<T, R> =
+  | {
+      shouldCallAi: false
+      cachedResult: R
+    }
+  | {
+      shouldCallAi: true
+      executeAi: () => Promise<T>
+      save: (tx: Prisma.TransactionClient, data: T) => Promise<R>
+    }
+
+async function runWithOptionalQuotaAndSave<T, R>(
+  userId: number,
+  action: AiAction,
+  prepare: () => Promise<OptionalQuotaPlan<T, R>>,
+): Promise<{
+  result: R
+  quota: AiQuota
+}> {
+  return withUserLock(userId, async () => {
+    const plan = await prepare()
+
+    // Toàn bộ nhóm đã có kết quả lưu hợp lệ: không kiểm tra hết lượt, không gọi AI, không trừ lượt
+    if (!plan.shouldCallAi) {
+      const quota = await getQuota(userId)
+
+      return {
+        result: plan.cachedResult,
+        quota,
+      }
+    }
+
+    await ensureQuota(userId)
+
+    // Gọi AI bên ngoài transaction để không giữ kết nối DB trong thời gian chờ AI
+    const aiData = await plan.executeAi()
+
+    return prisma.$transaction(async (tx) => {
+      await ensureQuota(userId, tx)
+
+      const result = await plan.save(tx, aiData)
+
+      await recordUsage(userId, action, tx)
+
+      const quota = await getQuota(userId, tx)
+
+      return {
+        result,
+        quota,
+      }
+    })
+  })
+}
+
 export const aiQuotaService = {
   getQuota,
   runWithQuota,
   runWithQuotaAndSave,
+  runWithOptionalQuotaAndSave,
 }

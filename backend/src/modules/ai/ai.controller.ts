@@ -7,6 +7,7 @@ import { aiGenerateService } from './ai-generate.service.js'
 import { generateQuestionsSchema, createReviewSetSchema } from './ai.schema.js'
 import { aiReviewService } from './ai-review.service.js'
 import {
+  getSavedSolutionsQuerySchema,
   solveQuestionSchema,
   solveBatchSchema,
   solveDraftsSchema,
@@ -78,6 +79,20 @@ export const solveDrafts = async (req: Request, res: Response) => {
   const input = validate(solveDraftsSchema, req.body)
 
   const result = await aiSolveService.solveDrafts(req.user.userId, input)
+
+  return res.status(200).json({
+    data: result,
+  })
+}
+
+export const getSavedSolutions = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new UnauthenticatedError()
+  }
+
+  const query = validate(getSavedSolutionsQuerySchema, req.query)
+
+  const result = await aiSolveService.getSavedSolutions(req.user.userId, query)
 
   return res.status(200).json({
     data: result,
