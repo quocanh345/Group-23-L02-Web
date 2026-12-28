@@ -1,0 +1,445 @@
+.ai-batch-panel {
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid #e4dff2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.ai-batch-panel h2 {
+  margin: 0 0 12px;
+  color: #20243a;
+}
+
+.ai-batch-panel > p {
+  color: #656b85;
+  line-height: 1.6;
+}
+
+.ai-batch-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #e6defc;
+  border-radius: 10px;
+}
+
+.ai-batch-panel fieldset label,
+.ai-batch-selection label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ai-batch-selection {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.ai-batch-summary {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f8f5ff;
+}
+
+.ai-batch-summary p {
+  margin: 6px 0;
+}
+
+.ai-batch-panel progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 16px 0;
+  accent-color: #7046e8;
+}
+
+.ai-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.ai-batch-actions button {
+  padding: 11px 16px;
+  border: 1px solid #7046e8;
+  border-radius: 10px;
+  background: #7046e8;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-batch-actions button + button {
+  background: #fff;
+  color: #7046e8;
+}
+
+.ai-batch-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-batch-results {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.ai-batch-result {
+  padding: 18px;
+  border: 1px solid #e6defc;
+  border-radius: 12px;
+  background: #faf9ff;
+}
+
+.ai-batch-result h4 {
+  margin: 0 0 12px;
+}
+
+.ai-batch-result p {
+  line-height: 1.6;
+}
+
+.ai-batch-match {
+  color: #16734a;
+  font-weight: 600;
+}
+
+.ai-batch-mismatch {
+  padding: 12px;
+  border: 1px solid #f0c58a;
+  border-radius: 9px;
+  background: #fff8ed;
+  color: #80510b;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .ai-batch-panel {
+    padding: 16px;
+  }
+
+  .ai-batch-panel fieldset {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ai-batch-actions button {
+    width: 100%;
+  }
+}
+
+.ai-batch-save-action {
+  margin-top: 14px;
+}
+
+.ai-batch-save-action button {
+  padding: 10px 16px;
+  border: 1px solid #7046e8;
+  border-radius: 10px;
+  background: #7046e8;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-batch-save-action button:hover:not(:disabled) {
+  background: #5b32cb;
+}
+
+.ai-batch-save-action button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-batch-answer-review {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ai-batch-answer-review .ai-batch-mismatch {
+  margin: 0;
+}
+
+.ai-batch-answer-review button {
+  padding: 11px 16px;
+  border: 1px solid #7046e8;
+  border-radius: 10px;
+  background: #7046e8;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-batch-answer-review button:hover:not(:disabled) {
+  background: #5b32cb;
+}
+
+.ai-batch-answer-review button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Issue #192 - AI answer confirmation modal */
+
+.ai-batch-confirm-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #e8e2f5;
+  border-radius: 16px;
+  background: #fff;
+  color: #24243a;
+  box-shadow: 0 24px 70px rgb(28 20 60 / 22%);
+}
+
+.ai-batch-confirm-dialog::backdrop {
+  background: rgb(20 17 42 / 55%);
+  backdrop-filter: blur(4px);
+}
+
+.ai-batch-confirm-content {
+  padding: 24px;
+}
+
+.ai-batch-confirm-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.ai-batch-confirm-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: #fff3da;
+  color: #996600;
+  font-size: 22px;
+}
+
+.ai-batch-confirm-heading h3 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: #24243a;
+}
+
+.ai-batch-confirm-heading p {
+  margin: 0;
+  color: #77748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ai-batch-confirm-question {
+  margin: 22px 0 16px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.ai-batch-confirm-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-batch-confirm-comparison > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e8e2f5;
+  border-radius: 10px;
+  background: #faf9ff;
+}
+
+.ai-batch-confirm-comparison span {
+  color: #77748b;
+  font-size: 13px;
+}
+
+.ai-batch-confirm-comparison strong {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.ai-batch-confirm-warning {
+  margin: 18px 0 24px;
+  color: #8a6320;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-batch-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ai-batch-confirm-actions button {
+  padding: 11px 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-batch-confirm-cancel {
+  border: 1px solid #ded9e8;
+  background: #fff;
+  color: #57516c;
+}
+
+.ai-batch-confirm-submit {
+  border: 1px solid #7046e8;
+  background: #7046e8;
+  color: #fff;
+}
+
+.ai-batch-confirm-submit:hover:not(:disabled) {
+  background: #5a30d2;
+}
+
+.ai-batch-confirm-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .ai-batch-confirm-content {
+    padding: 18px;
+  }
+
+  .ai-batch-confirm-comparison {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-batch-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .ai-batch-confirm-actions button {
+    width: 100%;
+  }
+}
+
+.ai-batch-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.ai-batch-detail-field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #30354f;
+}
+
+.ai-batch-detail-field select {
+  width: 100%;
+  max-width: 280px;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #ded9e8;
+  border-radius: 10px;
+  background: #fff;
+  color: #24243a;
+  font: inherit;
+}
+
+.ai-batch-detail-field select:focus {
+  outline: 2px solid #b4a0f3;
+  outline-offset: 2px;
+}
+
+/* Cấu hình AI giải đề */
+.ai-batch-panel .ai-batch-config {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid #e4e0ee;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ai-batch-panel .ai-batch-config .ai-batch-detail-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.ai-batch-panel .ai-batch-config .ai-batch-detail-field select {
+  width: 200px;
+  max-width: 100%;
+}
+
+.ai-batch-panel .ai-batch-scope-fieldset {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ai-batch-panel .ai-batch-scope-fieldset legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.ai-batch-panel .ai-batch-scope-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+}
+
+.ai-batch-panel .ai-batch-scope-options label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ai-batch-panel .ai-batch-scope-options input[type='radio'] {
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+}
+
+@media (max-width: 640px) {
+  .ai-batch-panel .ai-batch-config {
+    padding: 16px;
+  }
+
+  .ai-batch-panel .ai-batch-scope-options {
+    flex-direction: column;
+    gap: 12px;
+  }
+}

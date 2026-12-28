@@ -22,6 +22,9 @@ import {
   updateDraftImages,
   updateDraftQuestion,
 } from '../lib/questionDraft'
+import AiSolveDraftPanel from './AiSolveDraftPanel'
+import { draftSignature } from '../lib/draftSignature'
+import { countCorrectAnswers } from '../lib/questionDraft'
 
 function formatMegabytes(bytes: number): string {
   return (bytes / 1024 / 1024).toLocaleString('vi-VN', {
@@ -228,6 +231,42 @@ export default function QuestionImportForm({
     setDrafts((current) => updateDraftQuestion(current, id, updated))
 
     setEditingId(null)
+    setSaveError('')
+  }
+
+  function handleApplyAiSuggestion(
+    id: string,
+    signature: string,
+    optionIndex: number,
+    explanation: string,
+  ) {
+    setDrafts((current) =>
+      current.map((draft) => {
+        if (
+          draft.id !== id ||
+          draftSignature(draft) !== signature ||
+          countCorrectAnswers(draft.question) !== 0 ||
+          draft.images.length > 0 ||
+          optionIndex < 0 ||
+          optionIndex >= draft.question.options.length
+        ) {
+          return draft
+        }
+
+        return {
+          ...draft,
+          question: {
+            ...draft.question,
+            explanation: explanation.trim(),
+            options: draft.question.options.map((option, index) => ({
+              ...option,
+              isCorrect: index === optionIndex,
+            })),
+          },
+        }
+      }),
+    )
+
     setSaveError('')
   }
 
@@ -528,6 +567,18 @@ D. Mã hóa
             onUpdate={handleSaveDraft}
             onDelete={handleDeleteDraft}
             onOpenSource={pdfSource ? setSourceDraftId : undefined}
+          />
+
+          <AiSolveDraftPanel
+            key={drafts[0].id}
+            drafts={drafts}
+            disabled={
+              busy ||
+              sourceChanged ||
+              editingId !== null ||
+              sourceDraftId !== null
+            }
+            onApply={handleApplyAiSuggestion}
           />
 
           {pdfSource && sourceDraft && (
