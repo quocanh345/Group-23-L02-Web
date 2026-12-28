@@ -126,79 +126,90 @@ export default function QuestionCard({
 
       {solveResult && (
         <section className="question-ai-result" aria-live="polite">
-          <h4>✨ Kết quả AI giải</h4>
+          <h4>
+            ✨ Kết quả AI giải
+            {solveResult.cached ? ' (đã lưu)' : ''}
+          </h4>
 
-          {solveResult.suggestedOptionId === null ? (
-            <p>AI chưa xác định được đáp án phù hợp.</p>
+          {solveResult.status === 'insufficient_context' ||
+          solveResult.suggestedOptionId === null ? (
+            <div className="question-ai-mismatch" role="status">
+              <strong>⚠ Cần kiểm tra thủ công</strong>
+              <p>{solveResult.explanation}</p>
+            </div>
           ) : (
-            <p>
-              <strong>Đáp án AI đề xuất: </strong>
-              {(() => {
-                const sortedOptions = [...question.options].sort(
-                  (a, b) => a.position - b.position,
-                )
-                const optionIndex = sortedOptions.findIndex(
-                  (option) => option.id === solveResult.suggestedOptionId,
-                )
+            <>
+              <p>
+                <strong>Đáp án AI đề xuất: </strong>
+                {(() => {
+                  const sortedOptions = [...question.options].sort(
+                    (a, b) => a.position - b.position,
+                  )
+                  const optionIndex = sortedOptions.findIndex(
+                    (option) => option.id === solveResult.suggestedOptionId,
+                  )
 
-                return optionIndex >= 0
-                  ? `${String.fromCharCode(65 + optionIndex)}. ${sortedOptions[optionIndex].content}`
-                  : 'Không xác định'
-              })()}
-            </p>
-          )}
-
-          <p>
-            <strong>Giải thích: </strong>
-            {solveResult.explanation}
-          </p>
-
-          {solveResult.suggestedOptionId !== null &&
-            (solveResult.matchesSavedAnswer ? (
-              <p className="question-ai-match">
-                ✓ AI đồng ý với đáp án đã lưu.
+                  return optionIndex >= 0
+                    ? `${String.fromCharCode(65 + optionIndex)}. ${sortedOptions[optionIndex].content}`
+                    : 'Không xác định'
+                })()}
               </p>
-            ) : (
-              <div className="question-ai-mismatch" role="status">
-                <strong>⚠ AI đề xuất đáp án khác đáp án đã lưu.</strong>
-                <p>
-                  Hãy kiểm tra lại câu hỏi và lời giải trước khi quyết định thay
-                  đổi.
+
+              <p>
+                <strong>Giải thích: </strong>
+                {solveResult.explanation}
+              </p>
+
+              {solveResult.matchesSavedAnswer ? (
+                <p className="question-ai-match">
+                  ✓ AI đồng ý với đáp án đã lưu.
                 </p>
-                <button type="button" onClick={() => onEdit(question)}>
-                  Chỉnh sửa câu hỏi
-                </button>
-              </div>
-            ))}
-
-          {!question.explanation?.trim() &&
-            solveResult.matchesSavedAnswer &&
-            !declinedSave && (
-              <div className="question-ai-save-prompt">
-                <p>
-                  Câu hỏi này chưa có lời giải thích. Bạn có muốn sử dụng lời
-                  giải thích của AI không?
-                </p>
-
-                <div className="question-ai-save-actions">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onEdit({
-                        ...question,
-                        explanation: solveResult.explanation,
-                      })
-                    }
-                  >
-                    Lưu lời giải thích
-                  </button>
-
-                  <button type="button" onClick={() => setDeclinedSave(true)}>
-                    Không lưu
+              ) : (
+                <div className="question-ai-mismatch" role="status">
+                  <strong>⚠ AI đề xuất đáp án khác đáp án đã lưu.</strong>
+                  <p>
+                    Hãy kiểm tra lại câu hỏi và lời giải trước khi quyết định
+                    thay đổi.
+                  </p>
+                  <button type="button" onClick={() => onEdit(question)}>
+                    Chỉnh sửa câu hỏi
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+
+              {!question.explanation?.trim() &&
+                solveResult.matchesSavedAnswer &&
+                !declinedSave && (
+                  <div className="question-ai-save-prompt">
+                    <p>
+                      Câu hỏi này chưa có lời giải thích. Bạn có muốn sử dụng
+                      lời giải thích của AI không?
+                    </p>
+
+                    <div className="question-ai-save-actions">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onEdit({
+                            ...question,
+                            explanation: solveResult.explanation,
+                          })
+                        }
+                      >
+                        Lưu lời giải thích
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeclinedSave(true)}
+                      >
+                        Không lưu
+                      </button>
+                    </div>
+                  </div>
+                )}
+            </>
+          )}
         </section>
       )}
     </article>

@@ -30,11 +30,19 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
+export type AiSolutionStatus = 'solved' | 'insufficient_context'
+export type AiSolutionDetailLevel = 'concise' | 'detailed'
+
 export interface SolveQuestionResult {
   questionId: number
-  suggestedOptionId: number
+  status: AiSolutionStatus
+  suggestedOptionId: number | null
   explanation: string
-  matchesSavedAnswer: boolean
+  matchesSavedAnswer: boolean | null
+  detailLevel: AiSolutionDetailLevel
+  model: string | null
+  cached: boolean
+  updatedAt: string | null
   quota: AiQuota
 }
 

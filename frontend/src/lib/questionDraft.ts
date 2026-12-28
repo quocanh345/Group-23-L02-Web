@@ -6,6 +6,7 @@ export interface QuestionDraft {
   id: string
   question: QuestionInput
   images: string[]
+  suggestedImages: string[]
   warnings: string[]
   sourceLines: PdfSourceLine[]
   sourceExcerpt?: string
@@ -50,6 +51,7 @@ export function createQuestionDrafts(
       id: crypto.randomUUID(),
       question,
       images: [],
+      suggestedImages: [],
       warnings: warningMap.get(index) ?? [],
       sourceLines: validRange
         ? sourceLines.slice(range.startLine - 1, range.endLine)
@@ -132,7 +134,7 @@ export function matchesDraftFilter(
       return draft.warnings.length > 0
 
     case 'image':
-      return draft.images.length > 0
+      return draft.images.length > 0 || draft.suggestedImages.length > 0
 
     case 'invalid':
       return getDraftErrors(draft).length > 0
@@ -157,7 +159,88 @@ export function updateDraftImages(
   id: string,
   images: string[],
 ): QuestionDraft[] {
-  return drafts.map((draft) => (draft.id === id ? { ...draft, images } : draft))
+  return drafts.map((draft) =>
+    draft.id === id ? { ...draft, images, suggestedImages: [] } : draft,
+  )
+}
+
+export function applySuggestedDraftImages(
+  drafts: QuestionDraft[],
+  suggestedById: ReadonlyMap<string, string[]>,
+): QuestionDraft[] {
+  return drafts.map((draft) => {
+    // Không ghi đè nếu người dùng đã tự cắt/xác nhận ảnh cho câu này trong lúc đang quét
+    if (draft.images.length > 0) return draft
+
+    const found = suggestedById.get(draft.id)
+    if (!found || found.length === 0) return draft
+
+    return {
+      ...draft,
+      suggestedImages: found.slice(0, MAX_IMAGES_PER_QUESTION),
+    }
+  })
+}
+
+export function confirmDraftSuggestedImages(
+  drafts: QuestionDraft[],
+  id: string,
+): QuestionDraft[] {
+  return drafts.map((draft) => {
+    if (draft.id !== id || draft.suggestedImages.length === 0) return draft
+
+    return {
+      ...draft,
+      images: [...draft.images, ...draft.suggestedImages].slice(
+        0,
+        MAX_IMAGES_PER_QUESTION,
+      ),
+      suggestedImages: [],
+    }
+  })
+}
+
+export function dismissDraftSuggestedImages(
+  drafts: QuestionDraft[],
+  id: string,
+): QuestionDraft[] {
+  return drafts.map((draft) =>
+    draft.id === id ? { ...draft, suggestedImages: [] } : draft,
+  )
+}
+
+export function confirmAllSuggestedImages(
+  drafts: QuestionDraft[],
+): QuestionDraft[] {
+  return drafts.map((draft) => {
+    if (draft.suggestedImages.length === 0) return draft
+
+    return {
+      ...draft,
+      images: [...draft.images, ...draft.suggestedImages].slice(
+        0,
+        MAX_IMAGES_PER_QUESTION,
+      ),
+      suggestedImages: [],
+    }
+  })
+}
+
+export function dismissAllSuggestedImages(
+  drafts: QuestionDraft[],
+): QuestionDraft[] {
+  return drafts.map((draft) =>
+    draft.suggestedImages.length > 0
+      ? { ...draft, suggestedImages: [] }
+      : draft,
+  )
+}
+
+export function countSuggestedImages(drafts: QuestionDraft[]): number {
+  return drafts.reduce(
+    (total, draft) => total + draft.suggestedImages.length,
+    0,
+  )
 }
 
 export function countDraftImages(drafts: QuestionDraft[]): number {
