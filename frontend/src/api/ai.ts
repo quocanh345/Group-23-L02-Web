@@ -30,9 +30,24 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
+export interface SolveQuestionResult {
+  questionId: number
+  suggestedOptionId: number
+  explanation: string
+  matchesSavedAnswer: boolean
+  quota: AiQuota
+}
+
 export const aiApi = {
   getQuota() {
     return apiRequest<ApiRespone<AiQuota>>('/api/ai/quota')
+  },
+
+  solveQuestion(questionId: number) {
+    return apiRequest<ApiRespone<SolveQuestionResult>>('/api/ai/solve', {
+      method: 'POST',
+      body: { questionId },
+    })
   },
 
   createReviewSet(data: CreateReviewSetInput) {

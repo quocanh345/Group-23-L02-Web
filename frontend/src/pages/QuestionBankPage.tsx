@@ -38,6 +38,7 @@ export default function QuestionBankPage() {
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [showImportForm, setShowImportForm] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
+  const [editFormVersion, setEditFormVersion] = useState(0)
 
   // Form nằm ở đầu trang: mở form (hoặc đổi câu đang sửa) thì cuộn tới form
   useEffect(() => {
@@ -111,6 +112,7 @@ export default function QuestionBankPage() {
   function handleEdit(question: Question) {
     setShowImportForm(false)
     setEditingQuestion(question)
+    setEditFormVersion((value) => value + 1)
     setShowForm(true)
   }
 
@@ -218,7 +220,7 @@ export default function QuestionBankPage() {
       <div ref={formRef}>
         {showForm && (
           <QuestionForm
-            key={editingQuestion?.id ?? 'new'}
+            key={`${editingQuestion?.id ?? 'new'}-${editFormVersion}`}
             subjectId={subjectId}
             question={editingQuestion}
             onSuccess={handleFormSuccess}
