@@ -12,16 +12,25 @@ import type { PdfPreviewSource } from '../lib/pdf/pdf.preview'
 import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
 import type { QuestionDraft } from '../lib/questionDraft'
 import {
+  applySuggestedDraftImages,
+  confirmAllSuggestedImages,
+  confirmDraftSuggestedImages,
   countDraftImages,
+  countSuggestedImages,
   createQuestionDrafts,
+  dismissAllSuggestedImages,
+  dismissDraftSuggestedImages,
   getDraftErrors,
   getTotalImageBytes,
+  MAX_IMAGES_PER_QUESTION,
   MAX_TOTAL_IMAGE_BYTES,
   removeQuestionDraft,
   toImportQuestion,
   updateDraftImages,
   updateDraftQuestion,
 } from '../lib/questionDraft'
+import { scanDraftImagesFromPdf } from '../lib/pdf/pdf.detect'
+import type { ScanDraftImagesProgress } from '../lib/pdf/pdf.detect'
 
 function formatMegabytes(bytes: number): string {
   return (bytes / 1024 / 1024).toLocaleString('vi-VN', {
@@ -64,6 +73,10 @@ export default function QuestionImportForm({
   // File PDF của bản nháp hiện tại, giữ trong phiên nhập để mở lại trang gốc.
   const [pdfSource, setPdfSource] = useState<PdfPreviewSource | null>(null)
   const [sourceDraftId, setSourceDraftId] = useState<string | null>(null)
+  const [scanningImages, setScanningImages] = useState(false)
+  const [scanProgress, setScanProgress] =
+    useState<ScanDraftImagesProgress | null>(null)
+  const scanAbortRef = useRef<AbortController | null>(null)
 
   const [skippedLines, setSkippedLines] = useState<
     { line: number; text: string }[]
@@ -82,6 +95,14 @@ export default function QuestionImportForm({
     }
   }, [pdfSource])
 
+  // Hủy lượt quét ảnh đang chạy khi rời khỏi form nhập.
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort()
+      scanAbortRef.current = null
+    }
+  }, [])
+
   // Ảnh đã cắt chỉ nằm trong trình duyệt, tải lại trang là mất.
   useEffect(() => {
     if (imageCount === 0) return
@@ -94,6 +115,60 @@ export default function QuestionImportForm({
 
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [imageCount])
+
+  function stopImageScan() {
+    scanAbortRef.current?.abort()
+    scanAbortRef.current = null
+    setScanningImages(false)
+  }
+
+  function startAutoDetectImages(
+    source: PdfPreviewSource,
+    targetDrafts: QuestionDraft[],
+    lines: PdfSourceLine[],
+  ) {
+    scanAbortRef.current?.abort()
+
+    const controller = new AbortController()
+    scanAbortRef.current = controller
+
+    setScanningImages(true)
+    setScanProgress(null)
+
+    void scanDraftImagesFromPdf({
+      source,
+      items: targetDrafts.map((draft) => ({
+        id: draft.id,
+        sourceLines: draft.sourceLines,
+        existingImageCount: draft.images.length,
+      })),
+      documentLines: lines,
+      signal: controller.signal,
+      maxImagesPerQuestion: MAX_IMAGES_PER_QUESTION,
+      maxTotalBytes: MAX_TOTAL_IMAGE_BYTES,
+      onProgress: (progress) => {
+        if (!controller.signal.aborted) {
+          setScanProgress(progress)
+        }
+      },
+      onPageDetected: (pageSuggestedById) => {
+        if (!controller.signal.aborted && pageSuggestedById.size > 0) {
+          setDrafts((current) =>
+            applySuggestedDraftImages(current, pageSuggestedById),
+          )
+        }
+      },
+    })
+      .catch(() => {
+        // Nếu người dùng dừng quét hoặc có trang lỗi, giữ nguyên bản nháp văn bản
+      })
+      .finally(() => {
+        if (scanAbortRef.current === controller) {
+          scanAbortRef.current = null
+          setScanningImages(false)
+        }
+      })
+  }
 
   async function parseSource(
     input: string,
@@ -179,15 +254,20 @@ export default function QuestionImportForm({
       setFoundNothing(false)
       setEditingId(null)
       setSourceDraftId(null)
-      setPdfSource(pdf ? createPdfPreviewSource(pdf.file) : null)
+      const nextPdfSource = pdf ? createPdfPreviewSource(pdf.file) : null
 
-      if (pdf) {
+      stopImageScan()
+      setScanProgress(null)
+      setPdfSource(nextPdfSource)
+
+      if (pdf && nextPdfSource) {
         setTitle(
           pdf.file.name
             .replace(/\.pdf$/i, '')
             .trim()
             .slice(0, 200),
         )
+        startAutoDetectImages(nextPdfSource, nextDrafts, lines)
       }
 
       return true
@@ -244,6 +324,31 @@ export default function QuestionImportForm({
 
     setSaveError('')
   }
+
+  function handleConfirmSuggestedImages(id: string) {
+    setDrafts((current) => confirmDraftSuggestedImages(current, id))
+    setSaveError('')
+  }
+
+  function handleDismissSuggestedImages(id: string) {
+    setDrafts((current) => dismissDraftSuggestedImages(current, id))
+    setSaveError('')
+  }
+
+  function handleConfirmAllSuggestedImages() {
+    setDrafts((current) => confirmAllSuggestedImages(current))
+    setSaveError('')
+  }
+
+  function handleDismissAllSuggestedImages() {
+    setDrafts((current) => dismissAllSuggestedImages(current))
+    setSaveError('')
+  }
+
+  const suggestedImageCount = countSuggestedImages(drafts)
+  const suggestedQuestionCount = drafts.filter(
+    (draft) => draft.suggestedImages.length > 0,
+  ).length
 
   const sourceChanged =
     parsedText !== null &&
@@ -518,6 +623,51 @@ D. Mã hóa
 
       {drafts.length > 0 && (
         <div className="question-import-preview">
+          {scanningImages && (
+            <div className="draft-scan-banner" role="status" aria-live="polite">
+              <p>
+                Đang tự phát hiện hình minh họa từ PDF
+                {scanProgress
+                  ? `: trang ${scanProgress.currentPage}/${scanProgress.totalPages} (tìm thấy ${scanProgress.detectedImages} ảnh)`
+                  : '...'}
+              </p>
+
+              <button type="button" onClick={stopImageScan}>
+                Dừng quét
+              </button>
+            </div>
+          )}
+
+          {!scanningImages && suggestedImageCount > 0 && (
+            <div className="draft-suggested-summary" role="status">
+              <p>
+                Hệ thống đã tự phát hiện{' '}
+                <strong>{suggestedImageCount} hình minh họa</strong> cho{' '}
+                <strong>{suggestedQuestionCount} câu hỏi</strong>. Hãy kiểm tra
+                nhanh bên dưới rồi xác nhận hoặc cắt lại.
+              </p>
+
+              <div className="draft-suggested-summary-actions">
+                <button
+                  type="button"
+                  className="draft-suggested-confirm"
+                  disabled={busy || editingId !== null}
+                  onClick={handleConfirmAllSuggestedImages}
+                >
+                  ✓ Xác nhận tất cả ({suggestedImageCount} ảnh)
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy || editingId !== null}
+                  onClick={handleDismissAllSuggestedImages}
+                >
+                  Bỏ tất cả đề xuất
+                </button>
+              </div>
+            </div>
+          )}
+
           <QuestionDraftReview
             key={drafts[0].id}
             subjectId={subjectId}
@@ -528,6 +678,8 @@ D. Mã hóa
             onUpdate={handleSaveDraft}
             onDelete={handleDeleteDraft}
             onOpenSource={pdfSource ? setSourceDraftId : undefined}
+            onConfirmSuggestedImages={handleConfirmSuggestedImages}
+            onDismissSuggestedImages={handleDismissSuggestedImages}
           />
 
           {pdfSource && sourceDraft && (
@@ -594,6 +746,14 @@ D. Mã hóa
                 Lưu riêng vào ngân hàng hiện chưa hỗ trợ ảnh nên nút{' '}
                 <strong>Chỉ lưu vào ngân hàng</strong> đã được khóa — vui lòng
                 nhập tên đề và chọn <strong>Lưu và tạo đề</strong> để giữ ảnh.
+              </p>
+            )}
+
+            {suggestedImageCount > 0 && (
+              <p className="draft-warnings" role="status">
+                Còn {suggestedImageCount} ảnh đề xuất chưa được xác nhận. Các
+                ảnh chưa xác nhận sẽ không được lưu vào đề — hãy bấm{' '}
+                <strong>Xác nhận</strong> ở trên nếu muốn giữ lại.
               </p>
             )}
 

@@ -4,6 +4,9 @@ import { idSchema } from '../../lib/common.schema.js'
 export const AI_SOLVE_BATCH_MAX_QUESTIONS = 10
 export const AI_SOLVE_BATCH_MAX_CHARS = 20000
 export const AI_SAVED_SOLUTIONS_MAX_QUESTIONS = 200
+export const AI_VISION_MAX_IMAGES_PER_QUESTION = 3
+export const AI_VISION_MAX_IMAGES_PER_REQUEST = 6
+export const AI_VISION_MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024
 
 const questionIdSchema = z.number().int().positive().max(2147483647)
 
@@ -68,6 +71,14 @@ export const solveDraftItemSchema = z.object({
     .min(2, 'Mỗi câu hỏi cần có từ 2 đến 6 lựa chọn')
     .max(6, 'Mỗi câu hỏi cần có từ 2 đến 6 lựa chọn'),
   hasImage: z.boolean().optional().default(false),
+  images: z
+    .array(z.string().min(1))
+    .max(
+      AI_VISION_MAX_IMAGES_PER_QUESTION,
+      `Mỗi câu hỏi chỉ được có tối đa ${AI_VISION_MAX_IMAGES_PER_QUESTION} hình ảnh`,
+    )
+    .optional()
+    .default([]),
 })
 
 export type SolveDraftItemInput = z.infer<typeof solveDraftItemSchema>

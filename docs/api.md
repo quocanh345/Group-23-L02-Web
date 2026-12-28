@@ -87,64 +87,64 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 
 ### Danh sách endpoint
 
-| Phương thức   | Đường dẫn                                 | Quyền                | Mô tả                                                 |
-| ------------- | ----------------------------------------- | -------------------- | ----------------------------------------------------- |
-| GET           | `/api/health`                             | Công khai            | Kiểm tra server và database                           |
-| **Tài khoản** |                                           |                      |                                                       |
-| POST          | `/api/auth/register`                      | Công khai            | Đăng ký                                               |
-| POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                             |
-| GET           | `/api/auth/google`                        | Công khai            | Bắt đầu đăng nhập bằng Google (chuyển trang)          |
-| GET           | `/api/auth/google/callback`               | Công khai            | Google chuyển về sau khi chọn tài khoản               |
-| POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                             |
-| GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                  |
-| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập        |
-| POST          | `/api/auth/change-password`               | Đăng nhập            | Đổi mật khẩu                                          |
-| POST          | `/api/auth/forgot-password`               | Công khai            | Gửi email đặt lại mật khẩu                            |
-| POST          | `/api/auth/reset-password`                | Công khai            | Đặt mật khẩu mới bằng mã trong email                  |
-| **Môn học**   |                                           |                      |                                                       |
-| GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                                |
-| POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                               |
-| GET           | `/api/subjects/:id`                       | Chủ sở hữu           | Chi tiết môn                                          |
-| PATCH         | `/api/subjects/:id`                       | Chủ sở hữu           | Sửa môn                                               |
-| DELETE        | `/api/subjects/:id`                       | Chủ sở hữu           | Xóa môn                                               |
-| **Câu hỏi**   |                                           |                      |                                                       |
-| GET           | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Ngân hàng câu hỏi của môn                             |
-| POST          | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Thêm một câu                                          |
-| POST          | `/api/subjects/:subjectId/questions/bulk` | Chủ sở hữu           | Thêm nhiều câu một lần                                |
-| POST          | `/api/questions/parse`                    | Đăng nhập            | Tách văn bản thành câu hỏi (không lưu)                |
-| GET           | `/api/questions/:id`                      | Chủ sở hữu           | Chi tiết câu                                          |
-| PATCH         | `/api/questions/:id`                      | Chủ sở hữu           | Sửa câu, kể cả đáp án                                 |
-| DELETE        | `/api/questions/:id`                      | Chủ sở hữu           | Xóa câu                                               |
-| **Đề**        |                                           |                      |                                                       |
-| GET           | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Danh sách đề của môn                                  |
-| POST          | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Tạo đề từ câu có sẵn                                  |
-| GET           | `/api/question-sets/:id`                  | Chủ sở hữu           | Chi tiết đề kèm câu hỏi                               |
-| PATCH         | `/api/question-sets/:id`                  | Chủ sở hữu           | Sửa tên, danh sách câu                                |
-| DELETE        | `/api/question-sets/:id`                  | Chủ sở hữu           | Xóa đề                                                |
-| **Làm bài**   |                                           |                      |                                                       |
-| POST          | `/api/attempts`                           | Chủ sở hữu (của đề)  | Bắt đầu ôn tập hoặc thi thử                           |
-| GET           | `/api/attempts`                           | Đăng nhập            | Lịch sử làm bài                                       |
-| GET           | `/api/attempts/:id`                       | Chủ sở hữu           | Chi tiết lượt làm bài                                 |
-| POST          | `/api/attempts/:id/answers`               | Chủ sở hữu           | Lưu câu trả lời cho một câu                           |
-| POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                               |
-| **Thống kê**  |                                           |                      |                                                       |
-| GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                        |
-| GET           | `/api/stats/today`                        | Đăng nhập            | Số đề tạo, số câu đã làm và lượt nộp hôm nay          |
-| GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                                 |
-| **AI**        |                                           |                      |                                                       |
-| GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                            |
-| POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)     |
-| POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                       |
-| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi   |
-| POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu |
-| POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh   |
-| GET | /api/ai/solutions | Chủ sở hữu | Lấy lời giải AI đã lưu còn khớp phiên bản câu hỏi (theo đề hoặc danh sách câu) |
-| **Quản trị**  |                                           |                      |                                                       |
-| GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                  |
-| PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                |
-| PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                           |
-| GET           | `/api/admin/stats/overview`               | Admin                | Tổng quan số liệu toàn hệ thống cho Dashboard Admin   |
-| GET           | `/api/admin/stats/ai-usage`               | Admin                | Thống kê lượt sử dụng AI theo ngày và chức năng       |
+| Phương thức   | Đường dẫn                                 | Quyền                | Mô tả                                                                          |
+| ------------- | ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| GET           | `/api/health`                             | Công khai            | Kiểm tra server và database                                                    |
+| **Tài khoản** |                                           |                      |                                                                                |
+| POST          | `/api/auth/register`                      | Công khai            | Đăng ký                                                                        |
+| POST          | `/api/auth/login`                         | Công khai            | Đăng nhập                                                                      |
+| GET           | `/api/auth/google`                        | Công khai            | Bắt đầu đăng nhập bằng Google (chuyển trang)                                   |
+| GET           | `/api/auth/google/callback`               | Công khai            | Google chuyển về sau khi chọn tài khoản                                        |
+| POST          | `/api/auth/logout`                        | Đăng nhập            | Đăng xuất                                                                      |
+| GET           | `/api/auth/me`                            | Đăng nhập            | Người đang đăng nhập                                                           |
+| PATCH         | `/api/auth/me`                            | Đăng nhập            | Cập nhật tên hiển thị của người đang đăng nhập                                 |
+| POST          | `/api/auth/change-password`               | Đăng nhập            | Đổi mật khẩu                                                                   |
+| POST          | `/api/auth/forgot-password`               | Công khai            | Gửi email đặt lại mật khẩu                                                     |
+| POST          | `/api/auth/reset-password`                | Công khai            | Đặt mật khẩu mới bằng mã trong email                                           |
+| **Môn học**   |                                           |                      |                                                                                |
+| GET           | `/api/subjects`                           | Đăng nhập            | Danh sách môn của mình                                                         |
+| POST          | `/api/subjects`                           | Đăng nhập            | Tạo môn                                                                        |
+| GET           | `/api/subjects/:id`                       | Chủ sở hữu           | Chi tiết môn                                                                   |
+| PATCH         | `/api/subjects/:id`                       | Chủ sở hữu           | Sửa môn                                                                        |
+| DELETE        | `/api/subjects/:id`                       | Chủ sở hữu           | Xóa môn                                                                        |
+| **Câu hỏi**   |                                           |                      |                                                                                |
+| GET           | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Ngân hàng câu hỏi của môn                                                      |
+| POST          | `/api/subjects/:subjectId/questions`      | Chủ sở hữu           | Thêm một câu                                                                   |
+| POST          | `/api/subjects/:subjectId/questions/bulk` | Chủ sở hữu           | Thêm nhiều câu một lần                                                         |
+| POST          | `/api/questions/parse`                    | Đăng nhập            | Tách văn bản thành câu hỏi (không lưu)                                         |
+| GET           | `/api/questions/:id`                      | Chủ sở hữu           | Chi tiết câu                                                                   |
+| PATCH         | `/api/questions/:id`                      | Chủ sở hữu           | Sửa câu, kể cả đáp án và hình minh họa                                         |
+| DELETE        | `/api/questions/:id`                      | Chủ sở hữu           | Xóa câu                                                                        |
+| **Đề**        |                                           |                      |                                                                                |
+| GET           | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Danh sách đề của môn                                                           |
+| POST          | `/api/subjects/:subjectId/question-sets`  | Chủ sở hữu           | Tạo đề từ câu có sẵn                                                           |
+| GET           | `/api/question-sets/:id`                  | Chủ sở hữu           | Chi tiết đề kèm câu hỏi                                                        |
+| PATCH         | `/api/question-sets/:id`                  | Chủ sở hữu           | Sửa tên, danh sách câu                                                         |
+| DELETE        | `/api/question-sets/:id`                  | Chủ sở hữu           | Xóa đề                                                                         |
+| **Làm bài**   |                                           |                      |                                                                                |
+| POST          | `/api/attempts`                           | Chủ sở hữu (của đề)  | Bắt đầu ôn tập hoặc thi thử                                                    |
+| GET           | `/api/attempts`                           | Đăng nhập            | Lịch sử làm bài                                                                |
+| GET           | `/api/attempts/:id`                       | Chủ sở hữu           | Chi tiết lượt làm bài                                                          |
+| POST          | `/api/attempts/:id/answers`               | Chủ sở hữu           | Lưu câu trả lời cho một câu                                                    |
+| POST          | `/api/attempts/:id/submit`                | Chủ sở hữu           | Nộp bài                                                                        |
+| **Thống kê**  |                                           |                      |                                                                                |
+| GET           | `/api/stats/overview`                     | Đăng nhập            | Tổng quan kết quả, theo chủ đề                                                 |
+| GET           | `/api/stats/today`                        | Đăng nhập            | Số đề tạo, số câu đã làm và lượt nộp hôm nay                                   |
+| GET           | `/api/stats/wrong-questions`              | Đăng nhập            | Danh sách câu hay sai                                                          |
+| **AI**        |                                           |                      |                                                                                |
+| GET           | `/api/ai/quota`                           | Đăng nhập            | Số lượt AI còn lại hôm nay                                                     |
+| POST          | `/api/ai/generate-questions`              | Đăng nhập            | AI sinh câu hỏi từ tài liệu (bản nháp, không lưu)                              |
+| POST          | `/api/ai/solve`                           | Chủ sở hữu (của câu) | AI giải một câu, kèm giải thích                                                |
+| POST          | `/api/ai/solve-batch`                     | Chủ sở hữu (mọi câu) | AI giải một nhóm 1–10 câu đã lưu trong một lượt gọi                            |
+| POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu                          |
+| POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh                            |
+| GET           | /api/ai/solutions                         | Chủ sở hữu           | Lấy lời giải AI đã lưu còn khớp phiên bản câu hỏi (theo đề hoặc danh sách câu) |
+| **Quản trị**  |                                           |                      |                                                                                |
+| GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                                           |
+| PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                                         |
+| PATCH         | `/api/admin/users/:id/status`             | Admin                | Khóa hoặc mở khóa tài khoản                                                    |
+| GET           | `/api/admin/stats/overview`               | Admin                | Tổng quan số liệu toàn hệ thống cho Dashboard Admin                            |
+| GET           | `/api/admin/stats/ai-usage`               | Admin                | Thống kê lượt sử dụng AI theo ngày và chức năng                                |
 
 ---
 
@@ -810,9 +810,11 @@ Không tìm thấy câu nào thì trả `200` với `questions: []` và các m�
 
 `PATCH /api/questions/:id` · Quyền: **Chủ sở hữu**
 
-**Body:** các trường của `QuestionInput`, đều không bắt buộc.
+**Body:** các trường của `QuestionInput` và `images` (tùy chọn), đều không bắt buộc.
 
 - Có gửi `options` thì **thay toàn bộ** danh sách đáp án (ràng buộc như khi tạo). Không gửi thì giữ nguyên.
+- Có gửi `images` (`string[]`, tối đa 3 ảnh WebP dạng `data:image/webp;base64,...`, tối đa 512 KB và 2,56 triệu điểm ảnh mỗi ảnh, giới hạn body 3 MB) thì **thay toàn bộ** danh sách hình minh họa của câu (gửi `[]` để xóa hết ảnh). Không gửi thì giữ nguyên ảnh cũ.
+- Thay, thêm, xóa hoặc đổi thứ tự ảnh sẽ làm đổi dấu nhận diện phiên bản ảnh (`imagesHash`) và lập tức **làm mất hiệu lực lời giải AI đã lưu** của câu hỏi đó.
 - Thay đáp án không làm thay đổi kết quả các bài đã làm: `attempt_answers.isCorrect` đã được lưu lại tại thời điểm làm bài; `selectedOptionId` của các bài cũ trỏ tới đáp án bị xóa sẽ thành `null`.
 
 **200 OK**: trả `Question`.
@@ -1289,11 +1291,16 @@ Server kiểm tra lại từng câu AI trả về theo ràng buộc của `Quest
 
 ### AI giải một câu
 
-`POST /api/ai/solve` · Quyền: **Chủ sở hữu** (của câu) · Tốn **1 lượt**
+`POST /api/ai/solve` · Quyền: **Chủ sở hữu** (của câu) · Tốn **1 lượt** (chỉ trừ khi thực sự gọi AI)
 
 Dùng để kiểm tra đáp án đã lưu có đúng không. **Không tự sửa** câu hỏi; người dùng tự quyết rồi gọi `PATCH /api/questions/:id`.
 
-**Body:** `questionId` (number, bắt buộc)
+**Body**
+
+| Trường      | Kiểu                        | Bắt buộc | Ràng buộc                                   |
+| ----------- | --------------------------- | -------- | ------------------------------------------- |
+| questionId  | number                      | có       | Số nguyên dương thuộc sở hữu của người gọi  |
+| detailLevel | `"concise"` \| `"detailed"` | không    | Mức chi tiết lời giải, mặc định `"concise"` |
 
 **200 OK**
 
@@ -1301,42 +1308,52 @@ Dùng để kiểm tra đáp án đã lưu có đúng không. **Không tự sử
 {
   "data": {
     "questionId": 5,
+    "status": "solved",
     "suggestedOptionId": 18,
     "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu.",
     "matchesSavedAnswer": true,
+    "detailLevel": "concise",
+    "model": "gemini-3.8-flash",
+    "cached": false,
+    "updatedAt": "2026-12-28T10:00:00.000Z",
     "quota": {
       "limit": 20,
       "used": 5,
       "remaining": 15,
-      "resetsAt": "2026-11-17T17:00:00.000Z"
+      "resetsAt": "2026-12-28T17:00:00.000Z"
     }
   }
 }
 ```
 
-`matchesSavedAnswer: false` nghĩa là AI chọn khác với đáp án đang lưu. Frontend nên làm nổi bật để người dùng xem lại.
+- `matchesSavedAnswer: false` nghĩa là AI chọn khác với đáp án đang lưu. Frontend nên làm nổi bật để người dùng xem lại.
+- Nếu câu hỏi đã có lời giải AI hợp lệ khớp phiên bản nội dung, lựa chọn và hình ảnh hiện tại (`cached: true`), server trả ngay từ database mà **không gọi AI và không trừ lượt**.
+- Nếu câu hỏi có hình minh họa đính kèm (tối đa 3 ảnh WebP đã cắt, không gửi PDF): server chỉ gửi ảnh tới provider hỗ trợ Vision. Trường hợp dữ liệu ảnh bị thiếu/hỏng hoặc server chỉ cấu hình model văn bản, API trả `200 OK` với `status: "insufficient_context"`, `suggestedOptionId: null`, `matchesSavedAnswer: null`, `model: null`, `updatedAt: null`, không lưu vào cache và **không trừ lượt**.
+- Thay đổi nội dung, phương án hoặc hình minh họa (qua `PATCH /api/questions/:id`) sẽ làm lời giải cũ mất hiệu lực ở các lần gọi sau.
 
-**Lỗi:** `400`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
 ---
 
 ### AI giải nhiều câu theo nhóm
 
-`POST /api/ai/solve-batch` · Quyền: **Chủ sở hữu** (của mọi câu trong nhóm) · Tốn **1 lượt** cho cả nhóm
+`POST /api/ai/solve-batch` · Quyền: **Chủ sở hữu** (của mọi câu trong nhóm) · Tốn **1 lượt** cho cả nhóm (nếu có gọi AI)
 
-Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng để kiểm tra hoặc tham khảo đáp án nhanh. **Không tự sửa** câu hỏi trong database; người dùng tự xác nhận rồi gọi `PATCH /api/questions/:id`.
+Giải một nhóm câu hỏi đã lưu, ưu tiên tái sử dụng lời giải đã lưu còn khớp phiên bản và chỉ gọi AI cho các câu còn thiếu. **Không tự sửa** câu hỏi trong database; người dùng tự xác nhận rồi gọi `PATCH /api/questions/:id`.
 
 **Body**
 
-| Trường      | Kiểu     | Bắt buộc | Ràng buộc                                                                                                         |
-| ----------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| questionIds | number[] | có       | 1–10 số nguyên dương, không trùng lặp. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự |
+| Trường      | Kiểu                        | Bắt buộc | Ràng buộc                                                                                                         |
+| ----------- | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| questionIds | number[]                    | có       | 1–10 số nguyên dương, không trùng lặp. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự |
+| detailLevel | `"concise"` \| `"detailed"` | không    | Mức chi tiết lời giải, mặc định `"concise"`                                                                       |
 
 **Ví dụ request**
 
 ```json
 {
-  "questionIds": [5, 8]
+  "questionIds": [5, 8],
+  "detailLevel": "concise"
 }
 ```
 
@@ -1351,21 +1368,31 @@ Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng đ
         "status": "solved",
         "suggestedOptionId": 18,
         "explanation": "TCP thiết lập kết nối bằng bắt tay ba bước trước khi truyền dữ liệu.",
-        "matchesSavedAnswer": true
+        "matchesSavedAnswer": true,
+        "detailLevel": "concise",
+        "model": "gemini-3.8-flash",
+        "cached": true,
+        "updatedAt": "2026-12-28T09:50:00.000Z"
       },
       {
         "questionId": 8,
         "status": "insufficient_context",
         "suggestedOptionId": null,
-        "explanation": "Câu hỏi yêu cầu quan sát hình minh họa nhưng không có hình ảnh hoặc mô tả kèm theo.",
-        "matchesSavedAnswer": null
+        "explanation": "Model AI hiện tại chỉ hỗ trợ văn bản, chưa hỗ trợ đọc hình minh họa. Vui lòng kiểm tra thủ công hoặc cấu hình model hỗ trợ Vision.",
+        "matchesSavedAnswer": null,
+        "detailLevel": "concise",
+        "model": null,
+        "cached": false,
+        "updatedAt": null
       }
     ],
+    "cachedCount": 1,
+    "generatedCount": 0,
     "quota": {
       "limit": 20,
       "used": 6,
       "remaining": 14,
-      "resetsAt": "2026-12-25T17:00:00.000Z"
+      "resetsAt": "2026-12-28T17:00:00.000Z"
     }
   }
 }
@@ -1373,8 +1400,12 @@ Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng đ
 
 - `results` luôn giữ đúng thứ tự `questionIds` người dùng gửi lên, kể cả khi AI trả về đảo thứ tự.
 - `status: "solved"`: AI chọn được phương án (`suggestedOptionId` là ID lựa chọn thuộc câu hỏi, `matchesSavedAnswer` cho biết có khớp đáp án đang lưu hay không).
-- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện (ví dụ nhắc tới hình ảnh, bảng biểu hoặc đoạn văn không đi kèm); khi đó `suggestedOptionId` và `matchesSavedAnswer` là `null`, `explanation` nêu rõ dữ kiện còn thiếu.
-- Server kiểm tra quyền sở hữu với **mọi ID** và giới hạn nội dung **trước** khi kiểm tra lượt hay gọi AI. Nếu có ít nhất 1 ID không tồn tại hoặc của người khác thì trả `404 NOT_FOUND` và không trừ lượt.
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện hoặc cần kiểm tra (thiếu hình minh họa, ảnh hỏng, ảnh mờ hoặc provider hiện tại không hỗ trợ Vision); khi đó `suggestedOptionId` và `matchesSavedAnswer` là `null`, `explanation` nêu rõ lý do.
+- **Xử lý riêng nhóm có ảnh (Vision):** các câu chưa có cache hợp lệ được tách thành nhóm **chỉ có văn bản** và nhóm **có hình minh họa**. Nhóm có ảnh chỉ gửi ảnh WebP đã cắt của từng câu tới provider hỗ trợ Vision (không gửi PDF và không fallback sang model chỉ hỗ trợ văn bản).
+- **Giới hạn ảnh cho mỗi request AI:** tối đa **3 ảnh/câu**, tối đa **6 ảnh/nhóm** và tổng dung lượng nhị phân ảnh tối đa **3 MB**. Vượt giới hạn trả `400 VALIDATION_ERROR` trước khi kiểm tra quota hay gọi AI.
+- **Bảo toàn kết quả khi thiếu ảnh hoặc model không hỗ trợ:** nếu một câu có ảnh bị thiếu/hỏng dữ liệu, server không có model hỗ trợ Vision, hoặc nhóm Vision lỗi trong khi nhóm câu văn bản đã giải thành công, các câu ảnh liên quan được đánh dấu `status: "insufficient_context"` (`model: null`, `updatedAt: null`, **không lưu cache**) còn kết quả các câu khác vẫn được giữ nguyên và lưu lại.
+- Server kiểm tra quyền sở hữu với **mọi ID**, giới hạn nội dung, giới hạn ảnh và khả năng Vision **trước** khi kiểm tra lượt hay gọi AI. Nếu có ít nhất 1 ID không tồn tại hoặc của người khác thì trả `404 NOT_FOUND` và không trừ lượt.
+- Nhóm không phát sinh cuộc gọi AI nào (toàn bộ lấy từ cache hoặc chỉ gồm câu bị đánh dấu cần kiểm tra do thiếu ảnh/không có model Vision) sẽ **không bị trừ lượt**.
 - Nếu AI trả JSON lỗi, thiếu/trùng/lạ `questionId` hoặc nhãn đáp án không thuộc câu hỏi tương ứng, server thử lại 1 lần; vẫn lỗi thì trả `502 AI_PROVIDER_ERROR` và không trừ lượt.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
@@ -1385,17 +1416,19 @@ Gọi AI **một lần** để giải một nhóm câu hỏi đã lưu, dùng đ
 
 `POST /api/ai/solve-drafts` · Quyền: **Đăng nhập** · Tốn **1 lượt** cho cả nhóm (nếu có gọi AI)
 
-Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chưa có đáp án và chưa lưu vào database (chưa có `questionId`). Người dùng chỉ gửi riêng các câu cần đề xuất (1–10 câu mỗi nhóm), xem và duyệt đáp án trên giao diện trước khi lưu đề. Endpoint này **không tạo và không lưu** câu hỏi vào database.
+Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chưa có đáp án và chưa lưu vào database (chưa có `questionId`). Người dùng chỉ gửi riêng các câu cần đề xuất (1–10 câu mỗi nhóm), xem và duyệt đáp án trên giao diện trước khi lưu đề. Endpoint này **không tạo và không lưu** câu hỏi vào database. Giới hạn JSON body là **6 MB**.
 
 **Body**
 
-| Trường            | Kiểu     | Bắt buộc | Ràng buộc                                                                                                           |
-| ----------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| drafts            | object[] | có       | 1–10 phần tử. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự                            |
-| drafts[].draftId  | string   | có       | 1–100 ký tự sau khi cắt khoảng trắng hai đầu, **không trùng lặp** trong mảng `drafts`                               |
-| drafts[].content  | string   | có       | 1–5000 ký tự sau khi cắt khoảng trắng hai đầu                                                                       |
-| drafts[].options  | object[] | có       | 2–6 phần tử; mỗi phần tử có `content` 1–1000 ký tự sau khi cắt khoảng trắng hai đầu                                 |
-| drafts[].hasImage | boolean  | không    | Mặc định `false`. Đặt `true` nếu câu nháp có ảnh đính kèm để hệ thống báo riêng, tránh AI đoán đáp án khi thiếu ảnh |
+| Trường            | Kiểu                        | Bắt buộc | Ràng buộc                                                                                                                                  |
+| ----------------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| drafts            | object[]                    | có       | 1–10 phần tử. Tổng độ dài `content` câu hỏi và `content` các lựa chọn tối đa 20000 ký tự                                                   |
+| drafts[].draftId  | string                      | có       | 1–100 ký tự sau khi cắt khoảng trắng hai đầu, **không trùng lặp** trong mảng `drafts`                                                      |
+| drafts[].content  | string                      | có       | 1–5000 ký tự sau khi cắt khoảng trắng hai đầu                                                                                              |
+| drafts[].options  | object[]                    | có       | 2–6 phần tử; mỗi phần tử có `content` 1–1000 ký tự sau khi cắt khoảng trắng hai đầu                                                        |
+| drafts[].hasImage | boolean                     | không    | Mặc định `false`. Đặt `true` nếu câu nháp có ảnh nhưng chưa gửi kèm dữ liệu ảnh để hệ thống đánh dấu cần kiểm tra, tránh AI đoán mò đáp án |
+| drafts[].images   | string[]                    | không    | 0–3 ảnh WebP dạng `data:image/webp;base64,...` (tối đa 512 KB/ảnh, không nhận PDF). Tổng cả request tối đa **6 ảnh** và **3 MB**           |
+| detailLevel       | `"concise"` \| `"detailed"` | không    | Mức chi tiết lời giải, mặc định `"concise"`                                                                                                |
 
 **Ví dụ request**
 
@@ -1420,9 +1453,11 @@ Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chư
         { "content": "Switch" },
         { "content": "Router" },
         { "content": "Repeater" }
-      ]
+      ],
+      "hasImage": true
     }
-  ]
+  ],
+  "detailLevel": "concise"
 }
 ```
 
@@ -1444,7 +1479,7 @@ Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chư
         "status": "insufficient_context",
         "suggestedOptionIndex": null,
         "suggestedLabel": null,
-        "explanation": "Câu hỏi yêu cầu quan sát sơ đồ mạng ở hình bên nhưng không có hình ảnh hoặc mô tả kèm theo."
+        "explanation": "Câu hỏi có đánh dấu hình minh họa nhưng dữ liệu ảnh bị thiếu hoặc không đọc được. Vui lòng kiểm tra và cập nhật lại ảnh."
       }
     ],
     "quota": {
@@ -1459,8 +1494,9 @@ Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chư
 
 - `results` luôn giữ đúng thứ tự `drafts` người dùng gửi lên.
 - `status: "solved"`: `suggestedOptionIndex` là chỉ số của lựa chọn trong mảng `options` (bắt đầu từ `0`), `suggestedLabel` là nhãn tương ứng (`"A"`–`"F"`).
-- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện hoặc thiếu hình ảnh (hoặc có `hasImage: true` khi AI chỉ xử lý văn bản); `suggestedOptionIndex` và `suggestedLabel` đều là `null`, `explanation` nêu rõ lý do để người dùng tự kiểm tra.
-- Request bị từ chối do chưa đăng nhập (`401`), dữ liệu không hợp lệ (`400`), hết lượt (`429`), lỗi phía AI (`502`), hoặc nhóm chỉ gồm các câu `hasImage: true` (không phát sinh cuộc gọi AI) đều **không bị trừ lượt**.
+- `status: "insufficient_context"`: câu hỏi thiếu dữ kiện, đặt `hasImage: true` mà không kèm `images`, hoặc có ảnh nhưng server hiện không có model hỗ trợ Vision; `suggestedOptionIndex` và `suggestedLabel` đều là `null`, `explanation` nêu rõ lý do để người dùng tự kiểm tra.
+- Câu nháp có `images` hợp lệ được xử lý thành nhóm Vision riêng tách khỏi câu chỉ có văn bản; định dạng không phải WebP (ví dụ PDF) hoặc vượt giới hạn ảnh (`> 3` ảnh/câu, `> 6` ảnh/request, `> 3 MB`) bị từ chối bằng `400 VALIDATION_ERROR` trước khi kiểm tra quota.
+- Request bị từ chối do chưa đăng nhập (`401`), dữ liệu không hợp lệ (`400`), hết lượt (`429`), lỗi phía AI (`502`), hoặc nhóm không phát sinh cuộc gọi AI (ví dụ mọi câu đều thiếu ảnh hoặc server chỉ có model văn bản) đều **không bị trừ lượt**.
 - Khi lưu câu hỏi vào ngân hàng hoặc bộ đề, các API lưu câu hỏi vẫn bắt buộc mỗi câu phải có **đúng 1 đáp án đúng**.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`

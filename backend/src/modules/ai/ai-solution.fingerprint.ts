@@ -46,9 +46,9 @@ export type ResolvedAiSolution = {
   explanation: string
   matchesSavedAnswer: boolean | null
   detailLevel: AiSolutionDetailLevel
-  model: string
+  model: string | null
   cached: boolean
-  updatedAt: string
+  updatedAt: string | null
 }
 
 export function sha256Hex(input: string | Uint8Array): string {

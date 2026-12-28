@@ -41,7 +41,15 @@ export const listQuestionsQuerySchema = paginationQuerySchema.extend({
 
 export type ListQuestionsQuery = z.infer<typeof listQuestionsQuerySchema>
 
-export const updateQuestionSchema = createQuestionSchema.partial()
+export const questionImagesSchema = z
+  .array(z.string().min(1))
+  .max(3, 'Mỗi câu hỏi chỉ được có tối đa 3 hình ảnh')
+
+export const updateQuestionSchema = createQuestionSchema
+  .extend({
+    images: questionImagesSchema,
+  })
+  .partial()
 
 export type UpdateQuestion = z.infer<typeof updateQuestionSchema>
 
