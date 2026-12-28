@@ -10,6 +10,7 @@ import type {
   UpdateQuestion,
   BulkQuestion,
 } from './question.schema.js'
+import type { QuestionImageData } from '../../lib/question-image.js'
 
 export type QuestionWithOptions = Question & {
   answerOptions: Omit<AnswerOption, 'questionId'>[]
@@ -181,7 +182,8 @@ export class QuestionRepository {
 
   async update(
     questionId: number,
-    data: UpdateQuestion,
+    data: Omit<UpdateQuestion, 'images'>,
+    processedImages?: QuestionImageData[],
   ): Promise<QuestionWithOptions> {
     const { options, ...rest } = data
     return await prisma.$transaction(async (tx) => {
@@ -196,9 +198,22 @@ export class QuestionRepository {
         })
       }
 
+      if (processedImages !== undefined) {
+        await tx.questionImage.deleteMany({ where: { questionId } })
+        if (processedImages.length > 0) {
+          await tx.questionImage.createMany({
+            data: processedImages.map((image, index) => ({
+              questionId,
+              position: index + 1,
+              data: image,
+            })),
+          })
+        }
+      }
+
       const question = await tx.question.update({
         where: { id: questionId },
-        // Ghi updatedAt thủ công: khi chỉ sửa đáp án, bảng questions không có
+        // Ghi updatedAt thủ công: khi chỉ sửa đáp án hoặc ảnh, bảng questions không có
         // cột nào đổi nên Prisma sẽ không tự cập nhật updatedAt
         data: { ...rest, updatedAt: new Date() },
         include,
