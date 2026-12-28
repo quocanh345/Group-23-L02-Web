@@ -700,9 +700,9 @@ Tất cả hoặc không gì cả: một câu sai thì không lưu câu nào.
 
 `POST /api/questions/parse` · Quyền: **Đăng nhập**
 
-Tách theo quy tắc cố định, **không dùng AI**, **không lưu** gì vào database, không tính lượt AI.
+Tách theo quy tắc cố định, **không dùng AI**, **không lưu** gì vào database, không tính lượt AI. Mã nguồn: `backend/src/modules/questions/question.parser.ts`.
 
-**Định dạng văn bản được hỗ trợ**
+**Định dạng cơ bản**
 
 ```
 Câu 1: TCP là giao thức thuộc loại nào?
@@ -711,12 +711,26 @@ B. Hướng kết nối
 C. Quảng bá
 D. Mã hóa
 Đáp án: B
+Giải thích: TCP thiết lập kết nối trước khi truyền dữ liệu.
 ```
 
-- Mỗi câu bắt đầu bằng `Câu <số>:` hoặc `<số>.` ở đầu dòng.
-- Đáp án là các dòng bắt đầu bằng `A.` đến `F.` (hoặc `A)` đến `F)`).
-- Nhãn viết thường `a.` đến `f.` (hoặc `a)` đến `f)`) chỉ là lựa chọn khi câu đó không có lựa chọn viết hoa. Câu có lựa chọn viết hoa thì các dòng `a.`, `b.` phía trên là ý nhỏ, thuộc nội dung câu hỏi.
-- Đáp án đúng là dòng `Đáp án: <chữ cái>`. Không có dòng này thì mọi lựa chọn đều `isCorrect: false` và có cảnh báo; người dùng phải tự chọn đáp án đúng trước khi lưu.
+**Các định dạng được nhận dạng**
+
+| Thành phần              | Nhận dạng                                                                                                                                                                                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đầu câu hỏi             | `Câu 1:`, `Câu hỏi 1.`, `Question 1:` (sau số có thể là `:`, `.`, `)`, `-` hoặc khoảng trắng), hoặc số trần `1.`, `1)` ở đầu dòng. Dạng `Câu 67< HA(67) > :` được hiểu là `Câu 67:`                                                                                                                                              |
+| Câu hỏi nhiều dòng      | Các dòng sau đầu câu được nối vào nội dung cho tới lựa chọn đầu tiên                                                                                                                                                                                                                                                             |
+| Lựa chọn                | `A.`, `A)`, `(A)` với chữ từ A đến F, nhận cả chữ thường; `A:`, `A-` chỉ nhận chữ hoa. Lựa chọn nhiều dòng thì dòng sau được nối vào lựa chọn đang đọc                                                                                                                                                                           |
+| Nhiều lựa chọn một dòng | Tách khi các nhãn cách nhau 2 dấu cách hoặc một Tab (`A. 3    B. 4    C. 5`). Cách nhau một dấu cách thì chỉ tách khi có từ 3 lựa chọn, hoặc 2 lựa chọn rõ ràng (hai số, Có/Không, Đúng/Sai, Yes/No, True/False, hai nhãn trong ngoặc). Lựa chọn cũng có thể nằm ngay cuối dòng câu hỏi (`Câu 2: 1 + 1 = ? A. 1 B. 2 C. 3 D. 4`) |
+| Ý nhỏ `a.`, `b.`        | Nhãn viết thường chỉ là lựa chọn khi câu không có lựa chọn viết hoa. Câu có lựa chọn viết hoa thì các dòng `a.`, `b.` phía trên là ý nhỏ, thuộc nội dung câu hỏi                                                                                                                                                                 |
+| Dòng đáp án             | `Đáp án: B`, `Đáp án đúng là B`, `Answer: B`, `Correct answer is B`. Có thể ghi kèm nội dung (`Đáp án: B. Hướng kết nối`); nội dung này phải khớp lựa chọn B, không thì có cảnh báo và câu không có đáp án đúng                                                                                                                  |
+| Đáp án nằm riêng        | Dòng `Đáp án:` rồi dòng sau chỉ có chữ cái (`B`); hoặc đáp án nằm cuối dòng lựa chọn (`A. 1   B. 2   Đáp án: B`)                                                                                                                                                                                                                 |
+| Bảng đáp án cuối đề     | Dòng tiêu đề `Bảng đáp án`, `Đáp án`, `Đáp án tham khảo`, `Answer key` hoặc `Answer`, rồi các mục như `1.A 2-B, Câu 3: A` (một hay nhiều mục mỗi dòng, ngăn cách bằng khoảng trắng, `,`, `;` hoặc `\|`). Mục sai (ví dụ `4.Z`) thì câu đó có cảnh báo                                                                            |
+| Dòng giải thích         | `Giải thích:`, `Lời giải:`, `Explanation:`. Các dòng sau được nối vào cho tới câu hỏi kế tiếp                                                                                                                                                                                                                                    |
+| Dòng bị bỏ qua          | `HẾT`, `THE END`, dòng toàn `---` hoặc `===`, số trang (`Trang 1/2`, `Page 1 of 2`): bỏ qua, không báo                                                                                                                                                                                                                           |
+
+- Không có đáp án hợp lệ thì mọi lựa chọn đều `isCorrect: false` và có cảnh báo; người dùng phải tự chọn đáp án đúng trước khi lưu.
+- Khoảng trắng đầu và cuối mỗi dòng bị bỏ (thụt lề của đoạn mã không được giữ). Ký tự toàn chiều rộng (`：`, `．`, `Ａ`...) được đổi về ký tự thường trước khi tách.
 
 **Body**
 
@@ -724,29 +738,58 @@ D. Mã hóa
 | ------ | ------ | -------- | ------------- |
 | text   | string | có       | 1–50000 ký tự |
 
-**200 OK** (rút gọn: chỉ hiện 1 câu, 2 lựa chọn)
+**200 OK**
+
+Ví dụ: văn bản bắt đầu từ câu 5, có một dòng tiêu đề ở đầu, câu hỏi nhiều dòng, có giải thích nhưng không có dòng đáp án.
+
+```
+ĐỀ THI THỬ MÔN LẬP TRÌNH
+Câu 5: Cho đoạn mã sau
+for i in range(3):
+    print(i)
+Kết quả in ra là gì?
+A. 0 1 2
+B. 1 2 3
+Giải thích: range(3) sinh 0, 1, 2.
+```
+
+Kết quả:
 
 ```json
 {
   "data": {
     "questions": [
       {
-        "content": "TCP là giao thức thuộc loại nào?",
+        "content": "Cho đoạn mã sau\nfor i in range(3):\nprint(i)\nKết quả in ra là gì?",
+        "explanation": "range(3) sinh 0, 1, 2.",
         "options": [
-          { "content": "Không kết nối", "isCorrect": false },
-          { "content": "Hướng kết nối", "isCorrect": true }
+          { "content": "0 1 2", "isCorrect": false },
+          { "content": "1 2 3", "isCorrect": false }
         ]
       }
     ],
-    "warnings": [{ "index": 4, "message": "Không có dòng 'Đáp án' hợp lệ" }]
+    "warnings": [
+      { "index": 0, "number": 5, "message": "Không có dòng 'Đáp án' hợp lệ" }
+    ],
+    "skippedLines": [{ "line": 1, "text": "ĐỀ THI THỬ MÔN LẬP TRÌNH" }],
+    "sourceRanges": [{ "startLine": 2, "endLine": 8 }]
   }
 }
 ```
 
-- `questions` theo dạng `QuestionInput`, chưa được lưu.
-- `warnings[].index` là vị trí câu trong mảng `questions`, tính từ 0 (nên `index: 4` là "Câu 5").
-- `warnings[].message` chỉ có nội dung cảnh báo, không kèm số câu; frontend tự ghi "Câu N:" từ `index`.
-- Không tìm thấy câu nào thì trả `200` với `questions: []`, `warnings: []`.
+| Trường                    | Ý nghĩa                                                                                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `questions`               | Theo dạng `QuestionInput` (`content`, `options`), chưa được lưu                                                                                                                       |
+| `questions[].explanation` | Nội dung các dòng giải thích của câu. **Không có trường này** khi câu không có giải thích                                                                                             |
+| `warnings[].index`        | Vị trí câu trong mảng `questions`, tính từ 0. Dùng để gắn cảnh báo vào đúng câu                                                                                                       |
+| `warnings[].number`       | Số thứ tự câu **như ghi trong văn bản**. Khác `index` khi văn bản không bắt đầu từ câu 1 hoặc có số trùng: ví dụ văn bản bắt đầu từ "Câu 5" thì câu đầu có `index: 0`, `number: 5`    |
+| `warnings[].message`      | Chỉ có nội dung cảnh báo, không kèm số câu. Một câu có thể có nhiều cảnh báo                                                                                                          |
+| `skippedLines`            | Các dòng có chữ nhưng không thuộc câu nào, hoặc là mục không hợp lệ trong bảng đáp án. `line` là số dòng tính từ 1, `text` là nội dung dòng. Frontend hiện để người dùng kiểm tra lại |
+| `sourceRanges`            | Mỗi câu một phần tử, cùng thứ tự với `questions`: dòng bắt đầu và kết thúc (tính từ 1, gồm cả hai đầu) của câu trong văn bản gửi lên. Frontend dùng để đối chiếu câu với văn bản gốc  |
+
+Các cảnh báo có thể gặp: không có dòng đáp án hợp lệ; dòng đáp án hoặc bảng đáp án không hợp lệ; nhiều đáp án khác nhau; đáp án không khớp duy nhất một lựa chọn; nội dung sau đáp án khác lựa chọn; số thứ tự câu bị trùng (khi đó không dùng bảng đáp án cho các câu trùng số); không đủ 2–6 lựa chọn; nhãn lựa chọn trùng, không liên tục hoặc sai thứ tự; thiếu nội dung câu hoặc lựa chọn; vượt giới hạn độ dài (nội dung câu và giải thích 5000 ký tự, lựa chọn 1000 ký tự).
+
+Không tìm thấy câu nào thì trả `200` với `questions: []` và các mảng còn lại rỗng (`skippedLines` có thể chứa các dòng đã đọc).
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401`
 
