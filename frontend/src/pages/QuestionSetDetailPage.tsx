@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 
 import { questionSetsApi } from '../api/questionSets'
 import type { QuestionSet } from '../api/types'
+import QuestionImages from '../components/QuestionImages'
 
 export default function QuestionSetDetailPage() {
   const { setId } = useParams<{ setId: string }>()
@@ -98,6 +99,11 @@ export default function QuestionSetDetailPage() {
             </p>
 
             {question.topic && <p>Chủ đề: {question.topic}</p>}
+
+            <QuestionImages
+              images={question.images}
+              questionLabel={`câu ${index + 1}`}
+            />
 
             <ul>
               {[...question.options]

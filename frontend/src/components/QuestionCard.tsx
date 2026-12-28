@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveQuestionResult } from '../api/ai'
 import type { Question } from '../api/types'
+import QuestionImages from './QuestionImages'
 
 interface QuestionCardProps {
   question: Question
@@ -64,9 +65,17 @@ export default function QuestionCard({
             <span>{difficultyLabels[question.difficulty]}</span>
             <span>{question.source === 'manual' ? 'Nhập thủ công' : 'AI'}</span>
             {question.topic && <span>{question.topic}</span>}
+            {question.images && question.images.length > 0 && (
+              <span>{question.images.length} ảnh</span>
+            )}
           </div>
         </div>
       </div>
+
+      <QuestionImages
+        images={question.images}
+        questionLabel={`câu hỏi #${question.id}`}
+      />
 
       <div className="question-options">
         {[...question.options]

@@ -3,7 +3,7 @@ import type { Question, Difficulty } from '../api/types'
 import { questionsApi } from '../api/questions'
 import { ApiError } from '../api/client'
 import type { QuestionInput } from '../api/types'
-
+import QuestionImages from './QuestionImages'
 interface QuestionFormProps {
   subjectId: number
   question?: Question | null
@@ -237,6 +237,19 @@ export default function QuestionForm({
           </p>
         )}
       </div>
+
+      {!draftQuestion && question?.images && question.images.length > 0 && (
+        <div className="question-form-existing-images">
+          <p className="question-form-existing-images-note">
+            Hình minh họa hiện có ({question.images.length} ảnh — sẽ được giữ
+            nguyên khi lưu thay đổi):
+          </p>
+          <QuestionImages
+            images={question.images}
+            questionLabel={`câu hỏi #${question.id}`}
+          />
+        </div>
+      )}
 
       <div>
         <label htmlFor="question-topic">Chủ đề</label>
