@@ -14,9 +14,10 @@ import type {
 import './PdfTextInput.css'
 
 interface PdfTextInputProps {
+  /** Nhận cả file để form nhập giữ lại, mở trang gốc khi kiểm tra từng câu. */
   onExtract: (
     result: PdfTextResult,
-    fileName: string,
+    file: File,
     signal: AbortSignal,
   ) => Promise<boolean>
 
@@ -99,7 +100,7 @@ export default function PdfTextInput({
       setPdfResult(result)
       setFileName(file.name)
 
-      const accepted = await onExtract(result, file.name, controller.signal)
+      const accepted = await onExtract(result, file, controller.signal)
 
       controller.signal.throwIfAborted()
 

@@ -1,19 +1,38 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { questionsApi } from '../api/questions'
 import type { QuestionInput } from '../api/types'
 import { questionSetsApi } from '../api/questionSets'
+import DraftSourceDialog from './DraftSourceDialog'
 import PdfTextInput from './PdfTextInput'
 import QuestionDraftReview from './QuestionDraftReview'
+import { createPdfPreviewSource } from '../lib/pdf/pdf.preview'
+import type { PdfPreviewSource } from '../lib/pdf/pdf.preview'
 import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
 import type { QuestionDraft } from '../lib/questionDraft'
 import {
+  countDraftImages,
   createQuestionDrafts,
   getDraftErrors,
+  getTotalImageBytes,
+  MAX_TOTAL_IMAGE_BYTES,
   removeQuestionDraft,
   toImportQuestion,
+  updateDraftImages,
   updateDraftQuestion,
 } from '../lib/questionDraft'
+
+function formatMegabytes(bytes: number): string {
+  return (bytes / 1024 / 1024).toLocaleString('vi-VN', {
+    maximumFractionDigits: 1,
+  })
+}
+
+function withImageWarning(message: string, imageCount: number): string {
+  return imageCount > 0
+    ? `${message}\n${imageCount} ảnh đã cắt cũng sẽ bị xóa.`
+    : message
+}
 
 interface QuestionImportFormProps {
   subjectId: number
@@ -41,6 +60,10 @@ export default function QuestionImportForm({
   const [readingPdf, setReadingPdf] = useState(false)
   const [sourceLines, setSourceLines] = useState<PdfSourceLine[]>([])
 
+  // File PDF của bản nháp hiện tại, giữ trong phiên nhập để mở lại trang gốc.
+  const [pdfSource, setPdfSource] = useState<PdfPreviewSource | null>(null)
+  const [sourceDraftId, setSourceDraftId] = useState<string | null>(null)
+
   const [skippedLines, setSkippedLines] = useState<
     { line: number; text: string }[]
   >([])
@@ -49,11 +72,33 @@ export default function QuestionImportForm({
 
   const navigate = useNavigate()
 
+  const imageCount = countDraftImages(drafts)
+
+  // Đổi file hoặc rời form thì đóng tài liệu PDF cũ để giải phóng bộ nhớ.
+  useEffect(() => {
+    return () => {
+      void pdfSource?.destroy()
+    }
+  }, [pdfSource])
+
+  // Ảnh đã cắt chỉ nằm trong trình duyệt, tải lại trang là mất.
+  useEffect(() => {
+    if (imageCount === 0) return
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [imageCount])
+
   async function parseSource(
     input: string,
     pdf?: {
       result: PdfTextResult
-      fileName: string
+      file: File
       signal: AbortSignal
     },
   ): Promise<boolean> {
@@ -83,7 +128,10 @@ export default function QuestionImportForm({
     if (
       drafts.length > 0 &&
       !window.confirm(
-        'Phân tích thành công sẽ thay thế bản nháp hiện tại. Bạn có muốn tiếp tục?',
+        withImageWarning(
+          'Phân tích thành công sẽ thay thế bản nháp hiện tại. Bạn có muốn tiếp tục?',
+          imageCount,
+        ),
       )
     ) {
       return false
@@ -129,10 +177,12 @@ export default function QuestionImportForm({
       setSourceLines(lines)
       setFoundNothing(false)
       setEditingId(null)
+      setSourceDraftId(null)
+      setPdfSource(pdf ? createPdfPreviewSource(pdf.file) : null)
 
       if (pdf) {
         setTitle(
-          pdf.fileName
+          pdf.file.name
             .replace(/\.pdf$/i, '')
             .trim()
             .slice(0, 200),
@@ -157,12 +207,12 @@ export default function QuestionImportForm({
 
   async function handlePdfExtract(
     result: PdfTextResult,
-    fileName: string,
+    file: File,
     signal: AbortSignal,
   ): Promise<boolean> {
     return parseSource(result.text, {
       result,
-      fileName,
+      file,
       signal,
     })
   }
@@ -187,20 +237,36 @@ export default function QuestionImportForm({
     setSaveError('')
   }
 
+  // Ảnh gắn theo id của bản nháp nên sửa hoặc xóa câu khác không làm lệch ảnh.
+  function handleChangeImages(id: string, images: string[]) {
+    setDrafts((current) => updateDraftImages(current, id, images))
+
+    setSaveError('')
+  }
+
   const sourceChanged =
     parsedText !== null &&
     (importMode !== parsedMode ||
       (importMode === 'text' && text !== parsedText))
 
-  const hasImages = drafts.some((draft) => draft.images.length > 0)
+  const hasImages = imageCount > 0
+  const totalImageBytes = getTotalImageBytes(drafts)
+  const imagesTooLarge = totalImageBytes > MAX_TOTAL_IMAGE_BYTES
   const busy = readingPdf || parsing || saving
 
   const canSave =
     !foundNothing &&
     !sourceChanged &&
+    !imagesTooLarge &&
     drafts.length >= 1 &&
     drafts.length <= 100 &&
     drafts.every((draft) => getDraftErrors(draft).length === 0)
+
+  const sourceDraftIndex = drafts.findIndex(
+    (draft) => draft.id === sourceDraftId,
+  )
+
+  const sourceDraft = sourceDraftIndex >= 0 ? drafts[sourceDraftIndex] : null
 
   async function handleBulkSave() {
     if (!canSave || busy || savingRef.current || editingId !== null) {
@@ -376,7 +442,12 @@ D. Mã hóa
           onClick={() => {
             if (
               (drafts.length > 0 || text.trim()) &&
-              !window.confirm('Bạn muốn hủy và bỏ nội dung đang nhập?')
+              !window.confirm(
+                withImageWarning(
+                  'Bạn muốn hủy và bỏ nội dung đang nhập?',
+                  imageCount,
+                ),
+              )
             ) {
               return
             }
@@ -447,7 +518,30 @@ D. Mã hóa
             onEdit={setEditingId}
             onUpdate={handleSaveDraft}
             onDelete={handleDeleteDraft}
+            onOpenSource={pdfSource ? setSourceDraftId : undefined}
           />
+
+          {pdfSource && sourceDraft && (
+            <DraftSourceDialog
+              key={sourceDraft.id}
+              source={pdfSource}
+              draft={sourceDraft}
+              number={sourceDraftIndex + 1}
+              documentLines={sourceLines}
+              onChangeImages={(images) =>
+                handleChangeImages(sourceDraft.id, images)
+              }
+              onClose={() => setSourceDraftId(null)}
+            />
+          )}
+
+          {imagesTooLarge && (
+            <p className="status-error" role="alert">
+              Tổng dung lượng ảnh là {formatMegabytes(totalImageBytes)} MB, vượt
+              quá {formatMegabytes(MAX_TOTAL_IMAGE_BYTES)} MB. Hãy xóa bớt ảnh
+              hoặc chọn vùng nhỏ hơn.
+            </p>
+          )}
 
           {sourceChanged && (
             <p className="status-error" role="alert">
