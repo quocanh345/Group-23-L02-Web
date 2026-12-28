@@ -92,6 +92,8 @@ export const createReviewSetSchema = z.object({
 
   title: z.string().trim().min(1).max(200).optional(),
 
+  topic: z.string().trim().min(1).max(100).optional(),
+
   wrongQuestionCount: z.number().int().min(1).max(30),
 
   newQuestionCount: z.number().int().min(0).max(20).default(0),

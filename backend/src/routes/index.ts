@@ -8,6 +8,7 @@ import attemptRouter from '../modules/attempts/attempt.routes.js'
 import adminRouter from '../modules/admin/admin.routes.js'
 import statRouter from '../modules/stats/stat.routes.js'
 import aiRouter from '../modules/ai/ai.routes.js'
+import studyTaskRouter from '../modules/study-tasks/study-task.routes.js'
 
 const indexRouter = Router()
 
@@ -28,5 +29,7 @@ indexRouter.use('/stats', statRouter)
 indexRouter.use('/admin', adminRouter)
 
 indexRouter.use('/ai', aiRouter)
+
+indexRouter.use('/study-tasks', studyTaskRouter)
 
 export default indexRouter

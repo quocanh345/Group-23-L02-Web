@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import DashboardTodo from '../components/DashboardTodo'
-import type { TodoTask } from '../components/DashboardTodo'
 import { useAuth } from '../context/auth-context'
+import { useToast } from '../context/toast-context'
 import { statsApi } from '../api/stats'
-import type { StatsToday } from '../api/types'
+import { studyTasksApi } from '../api/studyTasks'
+import type { StatsToday, StudyTask } from '../api/types'
 import {
   Sunrise,
   Sun,
@@ -23,6 +24,16 @@ const WEEK_DAYS = [
   'Thứ 7',
   'Chủ Nhật',
 ]
+
+const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+interface LegacyLocalTask {
+  date: string
+  title: string
+  time: string
+  completed: boolean
+}
 
 function addDays(date: Date, days: number) {
   const result = new Date(date)
@@ -75,6 +86,30 @@ function getGreetingInfo(hour: number) {
   }
 }
 
+function readLegacyLocalTasks(storageKey: string): LegacyLocalTask[] {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (!saved) return []
+    const parsed: unknown = JSON.parse(saved)
+    if (!Array.isArray(parsed)) return []
+
+    return parsed.filter(
+      (task): task is LegacyLocalTask =>
+        task !== null &&
+        typeof task === 'object' &&
+        typeof (task as Record<string, unknown>).date === 'string' &&
+        DATE_PATTERN.test(String((task as Record<string, unknown>).date)) &&
+        typeof (task as Record<string, unknown>).title === 'string' &&
+        String((task as Record<string, unknown>).title).trim().length > 0 &&
+        typeof (task as Record<string, unknown>).time === 'string' &&
+        TIME_PATTERN.test(String((task as Record<string, unknown>).time)) &&
+        typeof (task as Record<string, unknown>).completed === 'boolean',
+    )
+  } catch {
+    return []
+  }
+}
+
 function DashboardContent({
   userId,
   fullName,
@@ -82,43 +117,20 @@ function DashboardContent({
   userId: number
   fullName: string
 }) {
+  const toast = useToast()
   const [now, setNow] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(() => new Date())
   const [todayStats, setTodayStats] = useState<StatsToday | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
   const [statsError, setStatsError] = useState('')
   const [statsRetryKey, setStatsRetryKey] = useState(0)
-  const storageKey = `eduquiz-dashboard-tasks-user-${userId}`
 
-  const [tasks, setTasks] = useState<TodoTask[]>(() => {
-    try {
-      const saved = localStorage.getItem(storageKey)
-      const parsed: unknown = saved ? JSON.parse(saved) : []
+  const [tasks, setTasks] = useState<StudyTask[]>([])
+  const [tasksLoading, setTasksLoading] = useState(true)
+  const [tasksError, setTasksError] = useState('')
+  const [tasksRetryKey, setTasksRetryKey] = useState(0)
 
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (task): task is TodoTask =>
-              task !== null &&
-              typeof task === 'object' &&
-              typeof task.id === 'string' &&
-              typeof task.date === 'string' &&
-              typeof task.title === 'string' &&
-              typeof task.time === 'string' &&
-              typeof task.completed === 'boolean',
-          )
-        : []
-    } catch {
-      return []
-    }
-  })
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(tasks))
-    } catch (error) {
-      console.error('Không thể lưu danh sách công việc:', error)
-    }
-  }, [storageKey, tasks])
+  const legacyStorageKey = `eduquiz-dashboard-tasks-user-${userId}`
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -157,6 +169,139 @@ function DashboardContent({
     }
   }, [statsRetryKey])
 
+  // Tải danh sách công việc từ backend và tự chuyển dữ liệu cũ từ localStorage (nếu có)
+  useEffect(() => {
+    let active = true
+
+    async function loadTasks() {
+      setTasksLoading(true)
+      setTasksError('')
+
+      try {
+        const response = await studyTasksApi.list()
+        if (!active) return
+
+        let serverTasks = response.data
+        const legacyTasks = readLegacyLocalTasks(legacyStorageKey)
+
+        if (legacyTasks.length > 0 && serverTasks.length === 0) {
+          const migrated: StudyTask[] = []
+
+          for (const item of legacyTasks) {
+            try {
+              const created = await studyTasksApi.create({
+                date: item.date,
+                title: item.title.trim().slice(0, 300),
+                time: item.time,
+                completed: item.completed,
+              })
+              migrated.push(created.data)
+            } catch {
+              // Bỏ qua bản ghi cũ bị lỗi định dạng
+            }
+          }
+
+          if (!active) return
+
+          if (migrated.length > 0) {
+            serverTasks = migrated
+            try {
+              localStorage.removeItem(legacyStorageKey)
+            } catch {
+              // Bỏ qua lỗi xóa localStorage
+            }
+            toast.info(
+              `Đã đồng bộ ${migrated.length} công việc cũ lên tài khoản của bạn.`,
+            )
+          }
+        }
+
+        setTasks(serverTasks)
+      } catch (error: unknown) {
+        if (!active) return
+
+        setTasksError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể tải danh sách công việc.',
+        )
+      } finally {
+        if (active) setTasksLoading(false)
+      }
+    }
+
+    void loadTasks()
+
+    return () => {
+      active = false
+    }
+  }, [legacyStorageKey, tasksRetryKey, toast])
+
+  const handleCreateTask = useCallback(
+    async (input: { date: string; title: string; time: string }) => {
+      try {
+        const response = await studyTasksApi.create(input)
+        setTasks((current) => [...current, response.data])
+        toast.success('Đã thêm công việc vào thời gian biểu.')
+        return true
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : 'Không thể thêm công việc.',
+        )
+        return false
+      }
+    },
+    [toast],
+  )
+
+  const handleUpdateTask = useCallback(
+    async (
+      id: number,
+      input: { title?: string; time?: string; completed?: boolean },
+    ) => {
+      const previous = tasks
+      // Cập nhật giao diện tức thì (optimistic)
+      setTasks((current) =>
+        current.map((task) => (task.id === id ? { ...task, ...input } : task)),
+      )
+
+      try {
+        const response = await studyTasksApi.update(id, input)
+        setTasks((current) =>
+          current.map((task) => (task.id === id ? response.data : task)),
+        )
+        if (input.title !== undefined || input.time !== undefined) {
+          toast.success('Đã cập nhật công việc.')
+        }
+        return true
+      } catch (err) {
+        setTasks(previous)
+        toast.error(
+          err instanceof Error ? err.message : 'Không thể cập nhật công việc.',
+        )
+        return false
+      }
+    },
+    [tasks, toast],
+  )
+
+  const handleDeleteTask = useCallback(
+    async (id: number) => {
+      try {
+        await studyTasksApi.remove(id)
+        setTasks((current) => current.filter((task) => task.id !== id))
+        toast.info('Đã xóa công việc.')
+        return true
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : 'Không thể xóa công việc.',
+        )
+        return false
+      }
+    },
+    [toast],
+  )
+
   const monday = getMonday(selectedDate)
   const week = WEEK_DAYS.map((label, index) => ({
     label,
@@ -187,6 +332,14 @@ function DashboardContent({
 
   const greeting = getGreetingInfo(now.getHours())
   const GreetingIcon = greeting.icon
+
+  const taskCountByDate = new Map<string, { total: number; pending: number }>()
+  for (const task of tasks) {
+    const entry = taskCountByDate.get(task.date) ?? { total: 0, pending: 0 }
+    entry.total += 1
+    if (!task.completed) entry.pending += 1
+    taskCountByDate.set(task.date, entry)
+  }
 
   return (
     <section className="dashboard-page">
@@ -272,10 +425,21 @@ function DashboardContent({
         <div className="dashboard-section-heading">
           <div>
             <h2>Thời gian biểu của tôi</h2>
-            <p>Chọn một ngày để xem kế hoạch học tập.</p>
+            <p>
+              Chọn một ngày để xem và quản lý kế hoạch học tập được lưu trên tài
+              khoản.
+            </p>
           </div>
 
           <div className="dashboard-week-controls">
+            <button
+              type="button"
+              className="ux-today-jump-btn"
+              onClick={() => setSelectedDate(new Date())}
+            >
+              Hôm nay
+            </button>
+
             <button
               type="button"
               aria-label="Tuần trước"
@@ -303,12 +467,14 @@ function DashboardContent({
 
         <div className="dashboard-week">
           {week.map(({ label, date }) => {
-            const selected = dateKey(date) === dateKey(selectedDate)
-            const today = dateKey(date) === dateKey(now)
+            const key = dateKey(date)
+            const selected = key === dateKey(selectedDate)
+            const today = key === dateKey(now)
+            const daySummary = taskCountByDate.get(key)
 
             return (
               <button
-                key={dateKey(date)}
+                key={key}
                 type="button"
                 className={[
                   'dashboard-day',
@@ -324,11 +490,35 @@ function DashboardContent({
                 <span>
                   {date.getDate()}/{date.getMonth() + 1}
                 </span>
+                {daySummary && daySummary.total > 0 && (
+                  <span
+                    className={
+                      daySummary.pending > 0
+                        ? 'ux-day-task-badge'
+                        : 'ux-day-task-badge done'
+                    }
+                    title={`${daySummary.total} công việc`}
+                  >
+                    {daySummary.total} việc
+                  </span>
+                )}
                 {today && <span className="dashboard-today-dot" />}
               </button>
             )
           })}
         </div>
+
+        {tasksError && (
+          <div className="ai-review-note" role="alert">
+            <span>{tasksError}</span>{' '}
+            <button
+              type="button"
+              onClick={() => setTasksRetryKey((key) => key + 1)}
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
 
         <div className="dashboard-tasks">
           <DashboardTodo
@@ -336,7 +526,10 @@ function DashboardContent({
             selectedDateKey={dateKey(selectedDate)}
             selectedDateLabel={selectedDateLabel}
             tasks={tasks}
-            setTasks={setTasks}
+            loading={tasksLoading}
+            onCreateTask={handleCreateTask}
+            onUpdateTask={handleUpdateTask}
+            onDeleteTask={handleDeleteTask}
           />
         </div>
       </section>

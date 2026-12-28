@@ -139,6 +139,11 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | POST          | `/api/ai/solve-drafts`                    | Đăng nhập            | AI đề xuất đáp án cho nhóm 1–10 câu hỏi nháp chưa lưu |
 | POST          | `/api/ai/review-sets`                     | Chủ sở hữu (của môn) | Tạo đề ôn từ câu sai, có thể kèm câu mới do AI sinh   |
 | GET | /api/ai/solutions | Chủ sở hữu | Lấy lời giải AI đã lưu còn khớp phiên bản câu hỏi (theo đề hoặc danh sách câu) |
+| **Kế hoạch học tập** |                                           |                      |                                                       |
+| GET           | `/api/study-tasks`                        | Đăng nhập            | Danh sách công việc trong thời gian biểu              |
+| POST          | `/api/study-tasks`                        | Đăng nhập            | Tạo công việc học tập mới                             |
+| PATCH         | `/api/study-tasks/:id`                    | Chủ sở hữu           | Cập nhật nội dung, giờ hoặc trạng thái hoàn thành     |
+| DELETE        | `/api/study-tasks/:id`                    | Chủ sở hữu           | Xóa công việc học tập                                 |
 | **Quản trị**  |                                           |                      |                                                       |
 | GET           | `/api/admin/users`                        | Admin                | Danh sách người dùng                                  |
 | PATCH         | `/api/admin/users/:id`                    | Admin                | Đổi vai trò người dùng                                |
@@ -234,7 +239,7 @@ Dùng khi gửi câu hỏi lên (tạo, tạo nhiều, sửa) và khi server tr�
 | Trường       | Kiểu                             | Ghi chú                                           |
 | ------------ | -------------------------------- | ------------------------------------------------- |
 | id           | number                           |                                                   |
-| set          | `{ id, title, type }`            |                                                   |
+| set          | `{ id, subjectId, title, type }` |                                                   |
 | mode         | `"practice"` \| `"exam"`         |                                                   |
 | status       | `"in_progress"` \| `"submitted"` | Server tính từ `submittedAt`                      |
 | timeLimitSec | number \| null                   | `null` với `practice`                             |
@@ -1487,6 +1492,7 @@ Các bước lưu trong **cùng một giao dịch**.
 | ------------------ | ------ | -------- | ------------------------------------------------- |
 | subjectId          | number | có       |                                                   |
 | title              | string | không    | 1–200 ký tự. Mặc định `"Ôn tập câu sai – <ngày>"` |
+| topic              | string | không    | 1–100 ký tự. Nếu có, chỉ lấy các câu sai thuộc chủ đề này |
 | wrongQuestionCount | number | có       | Số nguyên 1–30                                    |
 | newQuestionCount   | number | không    | Số nguyên 0–20, mặc định 0                        |
 
@@ -1621,6 +1627,42 @@ Quy tắc:
 
 ---
 
+## 11. Kế hoạch học tập (Thời gian biểu)
+
+### Danh sách công việc học tập
+
+`GET /api/study-tasks` · Quyền: **Đăng nhập**
+
+**Query:** `from` (`YYYY-MM-DD`, tùy chọn), `to` (`YYYY-MM-DD`, tùy chọn). Trả về danh sách công việc của tài khoản hiện tại sắp theo `date`, `time`, `id` tăng dần.
+
+**200 OK**: `{ "data": StudyTask[] }`
+
+### Tạo công việc học tập
+
+`POST /api/study-tasks` · Quyền: **Đăng nhập**
+
+**Body:** `date` (`YYYY-MM-DD`, bắt buộc), `title` (1–300 ký tự, bắt buộc), `time` (`HH:mm`, bắt buộc), `completed` (boolean, mặc định `false`).
+
+**201 Created**: `{ "data": StudyTask }`
+
+### Cập nhật công việc học tập
+
+`PATCH /api/study-tasks/:id` · Quyền: **Chủ sở hữu**
+
+**Body:** Ít nhất một trường trong `date`, `title`, `time`, `completed`.
+
+**200 OK**: `{ "data": StudyTask }`
+
+### Xóa công việc học tập
+
+`DELETE /api/study-tasks/:id` · Quyền: **Chủ sở hữu**
+
+**204 No Content**
+
+**Lỗi chung:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`
+
+---
+
 ### Thống kê lượt sử dụng AI
 
 `GET /api/admin/stats/ai-usage` · Quyền: **Admin**
@@ -1685,3 +1727,39 @@ Quy tắc:
 - Không trả thông tin định danh cá nhân người học, prompt, nội dung đề hay khóa API.
 
 **Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`
+
+---
+
+## 11. Kế hoạch học tập (Thời gian biểu)
+
+### Danh sách công việc học tập
+
+`GET /api/study-tasks` · Quyền: **Đăng nhập**
+
+**Query:** `from` (`YYYY-MM-DD`, tùy chọn), `to` (`YYYY-MM-DD`, tùy chọn). Trả về danh sách công việc của tài khoản hiện tại sắp theo `date`, `time`, `id` tăng dần.
+
+**200 OK**: `{ "data": StudyTask[] }`
+
+### Tạo công việc học tập
+
+`POST /api/study-tasks` · Quyền: **Đăng nhập**
+
+**Body:** `date` (`YYYY-MM-DD`, bắt buộc), `title` (1–300 ký tự, bắt buộc), `time` (`HH:mm`, bắt buộc), `completed` (boolean, mặc định `false`).
+
+**201 Created**: `{ "data": StudyTask }`
+
+### Cập nhật công việc học tập
+
+`PATCH /api/study-tasks/:id` · Quyền: **Chủ sở hữu**
+
+**Body:** Ít nhất một trường trong `date`, `title`, `time`, `completed`.
+
+**200 OK**: `{ "data": StudyTask }`
+
+### Xóa công việc học tập
+
+`DELETE /api/study-tasks/:id` · Quyền: **Chủ sở hữu**
+
+**204 No Content**
+
+**Lỗi chung:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`

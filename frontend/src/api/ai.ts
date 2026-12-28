@@ -1,6 +1,8 @@
 import { apiRequest } from './client'
 import type {
   AiQuota,
+  AiSolutionDetailLevel,
+  AiSolutionStatus,
   ApiRespone,
   Difficulty,
   QuestionInput,
@@ -10,6 +12,7 @@ import type {
 export interface CreateReviewSetInput {
   subjectId: number
   title?: string
+  topic?: string
   wrongQuestionCount: number
   newQuestionCount: number
 }
@@ -30,12 +33,26 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
-export interface SolveQuestionResult {
+export interface SavedAiSolution {
   questionId: number
-  suggestedOptionId: number
+  status: AiSolutionStatus
+  suggestedOptionId: number | null
   explanation: string
-  matchesSavedAnswer: boolean
+  matchesSavedAnswer: boolean | null
+  detailLevel: AiSolutionDetailLevel
+  model: string
+  cached: boolean
+  updatedAt: string
+}
+
+export interface SolveQuestionResult extends SavedAiSolution {
   quota: AiQuota
+}
+
+export interface GetSavedSolutionsParams {
+  setId?: number
+  questionIds?: number[]
+  detailLevel?: AiSolutionDetailLevel
 }
 
 export const aiApi = {
@@ -43,11 +60,34 @@ export const aiApi = {
     return apiRequest<ApiRespone<AiQuota>>('/api/ai/quota')
   },
 
-  solveQuestion(questionId: number) {
+  solveQuestion(
+    questionId: number,
+    detailLevel: AiSolutionDetailLevel = 'concise',
+  ) {
     return apiRequest<ApiRespone<SolveQuestionResult>>('/api/ai/solve', {
       method: 'POST',
-      body: { questionId },
+      body: { questionId, detailLevel },
     })
+  },
+
+  getSavedSolutions(params: GetSavedSolutionsParams) {
+    const query = new URLSearchParams()
+
+    if (params.setId !== undefined) {
+      query.set('setId', String(params.setId))
+    }
+
+    if (params.questionIds && params.questionIds.length > 0) {
+      query.set('questionIds', params.questionIds.join(','))
+    }
+
+    if (params.detailLevel) {
+      query.set('detailLevel', params.detailLevel)
+    }
+
+    return apiRequest<ApiRespone<{ results: SavedAiSolution[] }>>(
+      `/api/ai/solutions?${query.toString()}`,
+    )
   },
 
   createReviewSet(data: CreateReviewSetInput) {

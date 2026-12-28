@@ -17,7 +17,7 @@ import {
 
 const questionSetRepository = new QuestionSetRepository()
 
-function createDefaultTitle(): string {
+function createDefaultTitle(topic?: string): string {
   const date = new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
@@ -25,14 +25,17 @@ function createDefaultTitle(): string {
     year: 'numeric',
   }).format(new Date())
 
-  return `Ôn tập câu sai - ${date}`
+  return topic
+    ? `Ôn tập ${topic} - ${date}`.slice(0, 200)
+    : `Ôn tập câu sai - ${date}`
 }
 
 async function createReviewSet(userId: number, input: CreateReviewSetInput) {
-  const { subjectId, wrongQuestionCount, newQuestionCount } = input
+  const { subjectId, topic, wrongQuestionCount, newQuestionCount } = input
 
   const { rows } = await statService.findWrongQuestions(userId, {
     subjectId,
+    topic,
     minWrong: 1,
     sort: '-wrongCount',
     page: 1,
@@ -42,7 +45,9 @@ async function createReviewSet(userId: number, input: CreateReviewSetInput) {
   if (rows.length === 0) {
     throw new AppError(
       'NO_WRONG_QUESTIONS',
-      'Bạn chưa có câu trả lời sai trong môn học này',
+      topic
+        ? `Bạn chưa có câu trả lời sai thuộc chủ đề "${topic}" trong môn học này`
+        : 'Bạn chưa có câu trả lời sai trong môn học này',
     )
   }
 
@@ -50,7 +55,7 @@ async function createReviewSet(userId: number, input: CreateReviewSetInput) {
 
   const wrongQuestionIds = wrongQuestions.map((question) => question.id)
 
-  const title = input.title ?? createDefaultTitle()
+  const title = input.title ?? createDefaultTitle(topic)
 
   async function saveReviewSet(
     tx: Prisma.TransactionClient,

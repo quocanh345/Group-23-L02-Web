@@ -1,12 +1,21 @@
-// Cài đặt giao diện (cỡ chữ, màu nền) chỉ lưu trong trình duyệt, không gửi lên server.
-// Áp dụng bằng hai biến CSS trên thẻ <html>, App.css đọc lại:
+// Cài đặt giao diện (chủ đề sáng/tối, cỡ chữ, màu nền) lưu trong trình duyệt.
+// Áp dụng bằng thuộc tính data-theme và hai biến CSS trên thẻ <html>:
+//   data-theme="dark" (khi dùng chế độ tối)
 //   --app-zoom: phóng to/thu nhỏ menu, header và nội dung trang
-//   --app-bg:   màu nền của khung chính
+//   --app-bg:   màu nền của khung chính (chế độ sáng)
 
 const STORAGE_KEY = 'eduquiz.appearance'
+export const APPEARANCE_CHANGE_EVENT = 'eduquiz:appearance-change'
 
 // Cỡ chữ tính theo phần trăm
 export const FONT_SCALE = { min: 80, max: 130, step: 10, default: 100 }
+
+export const THEMES = [
+  { id: 'light', label: 'Sáng' },
+  { id: 'dark', label: 'Tối' },
+] as const
+
+export type ThemeId = (typeof THEMES)[number]['id']
 
 export const BACKGROUNDS = [
   { id: 'default', label: 'Mặc định', color: '#f6f7ff' },
@@ -19,13 +28,19 @@ export const BACKGROUNDS = [
 export type BackgroundId = (typeof BACKGROUNDS)[number]['id']
 
 export interface Appearance {
+  theme: ThemeId
   fontScale: number
   background: BackgroundId
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  theme: 'light',
   fontScale: FONT_SCALE.default,
   background: 'default',
+}
+
+function isThemeId(value: unknown): value is ThemeId {
+  return value === 'light' || value === 'dark'
 }
 
 function isFontScale(value: unknown): value is number {
@@ -51,9 +66,10 @@ export function loadAppearance(): Appearance {
     const value: unknown = JSON.parse(raw)
     if (typeof value !== 'object' || value === null) return DEFAULT_APPEARANCE
 
-    const { fontScale, background } = value as Record<string, unknown>
+    const { theme, fontScale, background } = value as Record<string, unknown>
 
     return {
+      theme: isThemeId(theme) ? theme : DEFAULT_APPEARANCE.theme,
       fontScale: isFontScale(fontScale)
         ? fontScale
         : DEFAULT_APPEARANCE.fontScale,
@@ -86,7 +102,14 @@ export function clearAppearance(): boolean {
 }
 
 export function applyAppearance(appearance: Appearance) {
-  const style = document.documentElement.style
+  const root = document.documentElement
+  const style = root.style
+
+  if (appearance.theme === 'dark') {
+    root.setAttribute('data-theme', 'dark')
+  } else {
+    root.removeAttribute('data-theme')
+  }
 
   if (appearance.fontScale === FONT_SCALE.default) {
     style.removeProperty('--app-zoom')
@@ -98,9 +121,30 @@ export function applyAppearance(appearance: Appearance) {
     (item) => item.id === appearance.background,
   )
 
-  if (!background || background.id === 'default') {
+  if (
+    appearance.theme === 'dark' ||
+    !background ||
+    background.id === 'default'
+  ) {
     style.removeProperty('--app-bg')
   } else {
     style.setProperty('--app-bg', background.color)
   }
+
+  window.dispatchEvent(
+    new CustomEvent<Appearance>(APPEARANCE_CHANGE_EVENT, {
+      detail: appearance,
+    }),
+  )
+}
+
+export function toggleThemeMode(): Appearance {
+  const current = loadAppearance()
+  const next: Appearance = {
+    ...current,
+    theme: current.theme === 'dark' ? 'light' : 'dark',
+  }
+  applyAppearance(next)
+  saveAppearance(next)
+  return next
 }

@@ -31,7 +31,7 @@ import ResetPasswordPage from '../pages/ResetPasswordPage'
 export default function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/subjects" replace />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
       {/* Trang công khai */}
       <Route element={<AuthLayout />}>

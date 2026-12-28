@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { Sparkles } from 'lucide-react'
 import { aiApi } from '../api/ai'
 import { ApiError } from '../api/client'
 import { subjectsApi } from '../api/subjects'
 import type { AiQuota, Subject } from '../api/types'
 import { attemptsApi } from '../api/attempts'
+import { useToast } from '../context/toast-context'
 
 export default function AiReviewSetPage() {
   const navigate = useNavigate()
+  const toast = useToast()
   const [searchParams] = useSearchParams()
 
   const initialSubjectId = Number(searchParams.get('subjectId'))
+  const initialTopic = searchParams.get('topic') ?? ''
 
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [subjectId, setSubjectId] = useState(
@@ -20,7 +24,8 @@ export default function AiReviewSetPage() {
   )
 
   const [title, setTitle] = useState('')
-  const [wrongCount, setWrongCount] = useState(3)
+  const [topic, setTopic] = useState(initialTopic.slice(0, 100))
+  const [wrongCount, setWrongCount] = useState(5)
   const [newCount, setNewCount] = useState(0)
 
   const [quota, setQuota] = useState<AiQuota | null>(null)
@@ -85,6 +90,11 @@ export default function AiReviewSetPage() {
       return
     }
 
+    if (topic.trim().length > 100) {
+      setError('Chủ đề không được vượt quá 100 ký tự.')
+      return
+    }
+
     if (newCount > 0 && quota?.remaining === 0) {
       setError('Bạn đã hết lượt AI. Hãy chọn 0 câu AI để ôn tập miễn phí.')
       return
@@ -97,12 +107,14 @@ export default function AiReviewSetPage() {
       const response = await aiApi.createReviewSet({
         subjectId,
         ...(title.trim() ? { title: title.trim() } : {}),
+        ...(topic.trim() ? { topic: topic.trim() } : {}),
         wrongQuestionCount: wrongCount,
         newQuestionCount: newCount,
       })
 
       const setId = response.data.id
       setCreatedSetId(setId)
+      toast.success('Đã tạo đề ôn tập thành công! Đang mở bài làm...')
 
       try {
         const attemptResponse = await attemptsApi.start({
@@ -122,7 +134,11 @@ export default function AiReviewSetPage() {
       if (err instanceof ApiError) {
         switch (err.code) {
           case 'NO_WRONG_QUESTIONS':
-            setError('Môn học này chưa có câu sai để tạo đề ôn tập.')
+            setError(
+              topic.trim()
+                ? `Môn học này chưa có câu sai thuộc chủ đề "${topic.trim()}".`
+                : 'Môn học này chưa có câu sai để tạo đề ôn tập.',
+            )
             break
           case 'AI_QUOTA_EXCEEDED':
             setError('Bạn đã hết lượt AI. Hãy chọn 0 câu AI và thử lại.')
@@ -141,18 +157,42 @@ export default function AiReviewSetPage() {
     }
   }
 
+  const quotaPercent =
+    quota && quota.limit > 0
+      ? Math.round((quota.remaining / quota.limit) * 100)
+      : 0
+
   return (
     <section className="subjects-page ai-review-page">
       <header className="subjects-heading">
         <div>
           <h1>Tạo đề tự động</h1>
-          <p>Ôn tập từ những câu hỏi bạn thường làm sai.</p>
+          <p>Ôn tập tập trung từ những câu hỏi bạn thường làm sai.</p>
         </div>
       </header>
 
       <div className="ai-review-card">
         <h2>Tạo đề ôn tập từ câu sai</h2>
-        <p>Chọn số câu sai muốn ôn tập và tạo thêm câu hỏi liên quan.</p>
+        <p>Chọn số câu sai muốn ôn tập và tạo thêm câu hỏi tương tự bằng AI.</p>
+
+        {quota && (
+          <div className="ux-quota-bar-box" aria-label="Hạn mức AI hôm nay">
+            <div className="ux-quota-bar-head">
+              <span>
+                <Sparkles size={14} aria-hidden="true" /> Hạn mức AI hôm nay
+              </span>
+              <strong>
+                Còn {quota.remaining}/{quota.limit} lượt
+              </strong>
+            </div>
+            <div className="ux-quota-track">
+              <div
+                className="ux-quota-fill"
+                style={{ width: `${quotaPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={(event) => void handleCreate(event)}>
           <div className="ai-review-field">
@@ -173,16 +213,32 @@ export default function AiReviewSetPage() {
             </select>
           </div>
 
-          <div className="ai-review-field">
-            <label htmlFor="review-title">Tên đề (không bắt buộc)</label>
-            <input
-              id="review-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Ví dụ: Ôn tập Mạng máy tính"
-              maxLength={200}
-              disabled={loading}
-            />
+          <div className="ai-review-grid">
+            <div className="ai-review-field">
+              <label htmlFor="review-topic">
+                Chủ đề tập trung (không bắt buộc)
+              </label>
+              <input
+                id="review-topic"
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                placeholder="Để trống để ôn toàn môn"
+                maxLength={100}
+                disabled={loading}
+              />
+            </div>
+
+            <div className="ai-review-field">
+              <label htmlFor="review-title">Tên đề (không bắt buộc)</label>
+              <input
+                id="review-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Ví dụ: Ôn tập Mạng máy tính"
+                maxLength={200}
+                disabled={loading}
+              />
+            </div>
           </div>
 
           <div className="ai-review-grid">
@@ -205,7 +261,7 @@ export default function AiReviewSetPage() {
 
             <div className="ai-review-field">
               <label htmlFor="review-new-count">
-                Số câu AI tạo thêm (0–20, tốn 1 lượt AI nếu lớn hơn 0)
+                Số câu AI tạo thêm (0–20, tốn 1 lượt AI nếu &gt; 0)
               </label>
               <input
                 id="review-new-count"
@@ -240,8 +296,10 @@ export default function AiReviewSetPage() {
           )}
 
           {loading && (
-            <p role="status" className="ai-review-note">
-              Đang tạo đề ôn tập, vui lòng không gửi lại yêu cầu...
+            <p role="status" className="ai-generate-loading">
+              Đang tổng hợp câu sai
+              {newCount > 0 ? ' và sinh thêm câu hỏi AI' : ''}, vui lòng chờ
+              trong giây lát...
             </p>
           )}
 
@@ -264,7 +322,7 @@ export default function AiReviewSetPage() {
                 createdSetId !== null
               }
             >
-              {loading ? 'Đang tạo đề...' : 'Tạo đề ôn tập'}
+              {loading ? 'Đang tạo đề...' : 'Tạo đề & Bắt đầu ôn'}
             </button>
           </div>
         </form>

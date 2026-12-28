@@ -102,6 +102,7 @@ model User {
   attempts            Attempt[]
   aiUsages            AiUsage[]
   passwordResetTokens PasswordResetToken[]
+  studyTasks          StudyTask[]
 
   @@map("users")
 }
@@ -295,4 +296,24 @@ model QuestionAiSolution {
   @@unique([questionId, detailLevel])
   @@index([suggestedOptionId])
   @@map("question_ai_solutions")
+}
+
+// ---------- Kế hoạch học tập ----------
+
+model StudyTask {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  // Ngày kế hoạch dạng YYYY-MM-DD (theo ngày học của người dùng)
+  date      String   @db.VarChar(10)
+  title     String   @db.VarChar(300)
+  // Giờ thực hiện dạng HH:mm
+  time      String   @db.VarChar(5)
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("study_tasks")
 }
