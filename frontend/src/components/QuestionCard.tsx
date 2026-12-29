@@ -1,3 +1,4 @@
+import { useAiQuota } from '../context/ai-quota'
 import { useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveQuestionResult } from '../api/ai'
@@ -27,6 +28,7 @@ export default function QuestionCard({
   deleting = false,
   deleteDisabled = false,
 }: QuestionCardProps) {
+  const { setQuota } = useAiQuota()
   const [solving, setSolving] = useState(false)
   const [solveResult, setSolveResult] = useState<SolveQuestionResult | null>(
     null,
@@ -44,6 +46,7 @@ export default function QuestionCard({
 
     try {
       const response = await aiApi.solveQuestion(question.id)
+      setQuota(response.data.quota)
       setSolveResult(response.data)
     } catch (err) {
       setSolveError(

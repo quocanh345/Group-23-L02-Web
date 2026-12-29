@@ -1,8 +1,8 @@
+import { useAiQuota } from '../context/ai-quota'
 import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useRef, useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveDraftItem } from '../api/ai'
-import type { AiQuota } from '../api/types'
 import type { QuestionDraft } from '../lib/questionDraft'
 import { countCorrectAnswers } from '../lib/questionDraft'
 import { draftSignature } from '../lib/draftSignature'
@@ -59,7 +59,7 @@ export default function AiSolveDraftPanel({
   disabled,
   onApply,
 }: Props) {
-  const [quota, setQuota] = useState<AiQuota | null>(null)
+  const { setQuota } = useAiQuota()
   const [results, setResults] = useState<Record<string, StoredResult>>({})
   const [running, setRunning] = useState(false)
   const [stopping, setStopping] = useState(false)
@@ -216,9 +216,6 @@ export default function AiSolveDraftPanel({
         <p>Có thể gửi AI: {candidates.length} câu</p>
         <p>Còn cần giải: {unresolved.length} câu</p>
         <p>Số nhóm dự kiến: {groups.length}</p>
-        <p>
-          Quota: {quota ? `${quota.remaining}/${quota.limit}` : 'Chưa kiểm tra'}
-        </p>
       </div>
 
       {missing.length > candidates.length && (
@@ -230,14 +227,6 @@ export default function AiSolveDraftPanel({
       )}
 
       <div className="ai-draft-actions">
-        <button
-          type="button"
-          disabled={running || disabled}
-          onClick={() => void refreshQuota()}
-        >
-          Kiểm tra quota
-        </button>
-
         <button
           type="button"
           disabled={running || disabled || groups.length === 0}

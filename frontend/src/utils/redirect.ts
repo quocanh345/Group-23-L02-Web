@@ -1,4 +1,4 @@
-export const DEFAULT_REDIRECT = '/subjects'
+export const DEFAULT_REDIRECT = '/dashboard'
 
 // Trang cần quay lại sau khi đăng nhập (do ProtectedRoute lưu vào state).
 // Chỉ nhận đường dẫn nội bộ dạng "/..." để không chuyển ra trang ngoài.

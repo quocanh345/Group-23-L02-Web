@@ -1,10 +1,11 @@
+import { useAiQuota } from '../context/ai-quota'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { aiApi, type AiGeneratedQuestion } from '../api/ai'
 import { ApiError } from '../api/client'
 import { questionsApi } from '../api/questions'
 import { subjectsApi } from '../api/subjects'
-import type { AiQuota, Difficulty, Subject } from '../api/types'
+import type { Difficulty, Subject } from '../api/types'
 import QuestionForm from '../components/QuestionForm'
 
 function isValidQuestion(question: AiGeneratedQuestion): boolean {
@@ -69,7 +70,7 @@ export default function AiGenerateQuestionsPage() {
   } | null>(null)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
 
-  const [quota, setQuota] = useState<AiQuota | null>(null)
+  const { quota, setQuota } = useAiQuota()
   const [loadingSubjects, setLoadingSubjects] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -91,15 +92,6 @@ export default function AiGenerateQuestionsPage() {
       })
       .finally(() => {
         if (active) setLoadingSubjects(false)
-      })
-
-    aiApi
-      .getQuota()
-      .then((response) => {
-        if (active) setQuota(response.data)
-      })
-      .catch(() => {
-        // API sinh câu hỏi vẫn tự kiểm tra quota ở backend.
       })
 
     return () => {
@@ -230,13 +222,6 @@ export default function AiGenerateQuestionsPage() {
           Dán tài liệu, chọn số câu hỏi và xem trước kết quả trước khi lưu vào
           Ngân hàng câu hỏi.
         </p>
-
-        {quota && (
-          <p className="ai-review-note" role="status">
-            Lượt AI còn lại hôm nay: <strong>{quota.remaining}</strong> /{' '}
-            {quota.limit}
-          </p>
-        )}
 
         <form onSubmit={(event) => void handleGenerate(event)}>
           <div className="ai-review-field">
