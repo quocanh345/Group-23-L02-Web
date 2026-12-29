@@ -10,4 +10,14 @@ export const PDF_CONFIG = {
   lineTolerance: 3,
 
   wordGap: 1.5,
+
+  ocrRenderScale: 2.5,
+
+  ocrMaxRenderPixels: 4_000_000,
+
+  ocrLowConfidenceThreshold: 75,
+
+  ocrMinUsableChars: 25,
+
+  ocrDefaultLangPath: 'https://tessdata.projectnaptha.com/4.0.0',
 } as const

@@ -105,7 +105,7 @@ export default function PracticeAttemptPage({
     let active = true
 
     aiApi
-      .getSavedSolutions({ setId: initialAttempt.set.id })
+      .getSavedSolutions(initialAttempt.set.id)
       .then((response) => {
         if (!active) return
         const map: Record<number, SavedAiSolution> = {}

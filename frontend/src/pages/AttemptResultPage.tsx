@@ -68,7 +68,7 @@ export default function AttemptResultPage() {
         // Tải sẵn các lời giải AI đã lưu trong cache (không trừ quota)
         if (response.data.status === 'submitted') {
           aiApi
-            .getSavedSolutions({ setId: response.data.set.id })
+            .getSavedSolutions(response.data.set.id)
             .then((solResponse) => {
               if (cancelled) return
               const map: Record<number, SavedAiSolution> = {}

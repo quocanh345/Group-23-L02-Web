@@ -11,6 +11,8 @@ import {
   unionRect,
 } from '../lib/pdf/pdf.crop'
 import type { PdfPoint, PdfRect } from '../lib/pdf/pdf.crop'
+import { detectQuestionImageRegions } from '../lib/pdf/pdf.detect'
+import type { PdfImageSuggestion } from '../lib/pdf/pdf.detect'
 import { releaseCanvas } from '../lib/pdf/pdf.preview'
 import type { PdfPreviewSource } from '../lib/pdf/pdf.preview'
 import type { PdfSourceLine } from '../lib/pdf/pdf.types'
@@ -24,7 +26,7 @@ interface DraftSourceDialogProps {
   draft: QuestionDraft
   /** Số thứ tự câu đang hiện trong danh sách bản nháp. */
   number: number
-  /** Toàn bộ dòng chữ của file, dùng để phát hiện vùng cắt chứa đáp án. */
+  /** Toàn bộ dòng chữ của file, dùng để phát hiện vùng cắt chứa đáp án và ranh giới câu cạnh. */
   documentLines: PdfSourceLine[]
   onChangeImages: (images: string[]) => void
   onClose: () => void
@@ -67,6 +69,11 @@ export default function DraftSourceDialog({
   const [loading, setLoading] = useState(true)
   const [renderError, setRenderError] = useState('')
 
+  const [suggestions, setSuggestions] = useState<PdfImageSuggestion[]>([])
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(
+    null,
+  )
+
   const [selection, setSelection] = useState<PdfRect | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [cropping, setCropping] = useState(false)
@@ -80,6 +87,11 @@ export default function DraftSourceDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const dragStartRef = useRef<PdfPoint | null>(null)
   const previewRequestRef = useRef(0)
+  const imagesCountRef = useRef(draft.images.length)
+
+  useEffect(() => {
+    imagesCountRef.current = draft.images.length
+  }, [draft.images.length])
 
   const images = draft.images
   const isFull = images.length >= MAX_IMAGES_PER_QUESTION
@@ -113,7 +125,35 @@ export default function DraftSourceDialog({
     }
   }, [source])
 
-  // Chỉ vẽ trang đang xem. Đổi trang thì hủy lượt vẽ cũ và giải phóng canvas cũ.
+  async function makePreviewForCanvas(
+    canvas: HTMLCanvasElement,
+    rect: PdfRect,
+    scale: number,
+  ) {
+    const requestId = ++previewRequestRef.current
+
+    setCropping(true)
+    setPreviewError('')
+
+    try {
+      const url = await cropCanvasToWebp(canvas, rect, scale)
+
+      if (requestId === previewRequestRef.current) setPreview(url)
+    } catch (error) {
+      if (requestId === previewRequestRef.current) {
+        setPreviewError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể tạo ảnh từ vùng này.',
+        )
+      }
+    } finally {
+      if (requestId === previewRequestRef.current) setCropping(false)
+    }
+  }
+
+  // Chỉ vẽ trang đang xem. Đổi trang thì hủy lượt vẽ cũ, giải phóng canvas cũ
+  // và tự động phát hiện vùng hình minh họa của câu hỏi trên trang mới.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -133,12 +173,38 @@ export default function DraftSourceDialog({
         canvasRef.current = result.canvas
         canvasHostRef.current?.replaceChildren(result.canvas)
 
-        setPageSize({
+        const nextPageSize: PageSize = {
           width: result.width,
           height: result.height,
           scale: result.scale,
-        })
+        }
+
+        setPageSize(nextPageSize)
         setLoading(false)
+
+        const detected = detectQuestionImageRegions({
+          canvas: result.canvas,
+          pageSize: nextPageSize,
+          page,
+          draftLines: draft.sourceLines,
+          documentLines,
+          maxSuggestions: MAX_IMAGES_PER_QUESTION,
+        })
+
+        setSuggestions(detected)
+
+        // Tự chọn trước đề xuất đầu tiên khi câu chưa có ảnh để người dùng xem trước và xác nhận ngay
+        if (detected.length > 0 && imagesCountRef.current === 0) {
+          setActiveSuggestionId(detected[0].id)
+          setSelection(detected[0].rect)
+          void makePreviewForCanvas(
+            result.canvas,
+            detected[0].rect,
+            nextPageSize.scale,
+          )
+        } else {
+          setActiveSuggestionId(null)
+        }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -152,7 +218,7 @@ export default function DraftSourceDialog({
       })
 
     return () => controller.abort()
-  }, [source, page])
+  }, [source, page, draft.sourceLines, documentLines])
 
   const highlights = useMemo(() => {
     if (!pageSize) return []
@@ -177,6 +243,7 @@ export default function DraftSourceDialog({
   function resetSelection() {
     previewRequestRef.current++
     dragStartRef.current = null
+    setActiveSuggestionId(null)
     setSelection(null)
     setPreview(null)
     setPreviewError('')
@@ -189,10 +256,21 @@ export default function DraftSourceDialog({
     }
 
     resetSelection()
+    setSuggestions([])
     setNotice('')
     setRenderError('')
     setLoading(true)
     setPage(next)
+  }
+
+  function selectSuggestion(suggestion: PdfImageSuggestion) {
+    const canvas = canvasRef.current
+    if (!canvas || !pageSize) return
+
+    setNotice('')
+    setActiveSuggestionId(suggestion.id)
+    setSelection(suggestion.rect)
+    void makePreviewForCanvas(canvas, suggestion.rect, pageSize.scale)
   }
 
   function toPagePoint(event: PointerEvent<HTMLDivElement>): PdfPoint | null {
@@ -205,33 +283,6 @@ export default function DraftSourceDialog({
     return {
       x: ((event.clientX - box.left) / box.width) * pageSize.width,
       y: ((event.clientY - box.top) / box.height) * pageSize.height,
-    }
-  }
-
-  async function makePreview(rect: PdfRect) {
-    const canvas = canvasRef.current
-
-    if (!canvas || !pageSize) return
-
-    const requestId = ++previewRequestRef.current
-
-    setCropping(true)
-    setPreviewError('')
-
-    try {
-      const url = await cropCanvasToWebp(canvas, rect, pageSize.scale)
-
-      if (requestId === previewRequestRef.current) setPreview(url)
-    } catch (error) {
-      if (requestId === previewRequestRef.current) {
-        setPreviewError(
-          error instanceof Error
-            ? error.message
-            : 'Không thể tạo ảnh từ vùng này.',
-        )
-      }
-    } finally {
-      if (requestId === previewRequestRef.current) setCropping(false)
     }
   }
 
@@ -274,8 +325,13 @@ export default function DraftSourceDialog({
       return
     }
 
+    setActiveSuggestionId(null)
     setSelection(rect)
-    void makePreview(rect)
+
+    const canvas = canvasRef.current
+    if (canvas) {
+      void makePreviewForCanvas(canvas, rect, pageSize.scale)
+    }
   }
 
   function applyPreview() {
@@ -384,8 +440,9 @@ export default function DraftSourceDialog({
           </nav>
 
           <p className="draft-source-hint">
-            Kéo chuột trên trang để chọn vùng hình minh họa. Khung tím là vị trí
-            của câu hỏi.
+            Khung tím là vùng câu hỏi, khung cam nét đứt là vùng ảnh đề xuất.
+            Bấm xác nhận ở cột phải hoặc kéo chuột trên trang để cắt lại thủ
+            công.
           </p>
 
           {questionPages.length === 0 && (
@@ -425,6 +482,20 @@ export default function DraftSourceDialog({
                   />
                 ))}
 
+                {suggestions.map((suggestion) => (
+                  <div
+                    key={suggestion.id}
+                    className={
+                      activeSuggestionId === suggestion.id
+                        ? 'draft-source-suggestion is-active'
+                        : 'draft-source-suggestion'
+                    }
+                    style={toPercentStyle(suggestion.rect, pageSize)}
+                  >
+                    <span>{suggestion.label}</span>
+                  </div>
+                ))}
+
                 {selection && (
                   <div
                     className={
@@ -453,7 +524,41 @@ export default function DraftSourceDialog({
         </section>
 
         <aside className="draft-source-sidebar">
-          <h3>Vùng đã chọn</h3>
+          {!loading && suggestions.length > 0 && (
+            <div className="draft-source-suggestions-panel">
+              <h3>Vùng ảnh đề xuất ({suggestions.length})</h3>
+              <p className="draft-source-muted">
+                Hệ thống tự gợi ý vùng hình trong phạm vi câu hỏi. Kiểm tra bản
+                xem trước rồi xác nhận hoặc kéo chuột trên trang để cắt lại.
+              </p>
+
+              <div className="draft-source-suggestion-list">
+                {suggestions.map((suggestion) => (
+                  <button
+                    key={suggestion.id}
+                    type="button"
+                    aria-pressed={activeSuggestionId === suggestion.id}
+                    onClick={() => selectSuggestion(suggestion)}
+                  >
+                    {suggestion.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!loading &&
+            suggestions.length === 0 &&
+            questionPages.includes(page) && (
+              <p className="draft-source-muted">
+                Không phát hiện vùng hình minh họa rõ ràng ở trang này. Bạn có
+                thể kéo chuột trên trang để cắt thủ công.
+              </p>
+            )}
+
+          <h3>
+            {activeSuggestionId ? 'Xem trước vùng đề xuất' : 'Vùng đã chọn'}
+          </h3>
 
           {!selection && !cropping && (
             <p className="draft-source-muted">Chưa chọn vùng nào.</p>
@@ -490,7 +595,9 @@ export default function DraftSourceDialog({
                 disabled={!preview || cropping || isFull}
                 onClick={applyPreview}
               >
-                Thêm vào câu ({images.length}/{MAX_IMAGES_PER_QUESTION})
+                {activeSuggestionId
+                  ? `Xác nhận vùng đề xuất (${images.length}/${MAX_IMAGES_PER_QUESTION})`
+                  : `Thêm vào câu (${images.length}/${MAX_IMAGES_PER_QUESTION})`}
               </button>
             ) : (
               <>
@@ -507,6 +614,19 @@ export default function DraftSourceDialog({
                   Hủy thay
                 </button>
               </>
+            )}
+
+            {selection && (
+              <button
+                type="button"
+                disabled={cropping}
+                onClick={() => {
+                  resetSelection()
+                  setNotice('Kéo chuột trên trang PDF để cắt lại vùng ảnh.')
+                }}
+              >
+                Cắt lại thủ công
+              </button>
             )}
           </div>
 
@@ -558,7 +678,8 @@ export default function DraftSourceDialog({
 
           {replaceIndex !== null && (
             <p className="draft-source-muted">
-              Chọn vùng mới trên trang rồi bấm “Thay ảnh {replaceIndex + 1}”.
+              Chọn một vùng đề xuất hoặc kéo chuột trên trang rồi bấm “Thay ảnh{' '}
+              {replaceIndex + 1}”.
             </p>
           )}
 

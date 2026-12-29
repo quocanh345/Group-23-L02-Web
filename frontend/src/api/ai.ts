@@ -33,6 +33,8 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
+export type { AiSolutionDetailLevel, AiSolutionStatus }
+
 export interface SavedAiSolution {
   questionId: number
   status: AiSolutionStatus
@@ -40,19 +42,51 @@ export interface SavedAiSolution {
   explanation: string
   matchesSavedAnswer: boolean | null
   detailLevel: AiSolutionDetailLevel
-  model: string
+  model: string | null
   cached: boolean
-  updatedAt: string
+  updatedAt: string | null
 }
 
 export interface SolveQuestionResult extends SavedAiSolution {
   quota: AiQuota
 }
 
-export interface GetSavedSolutionsParams {
-  setId?: number
-  questionIds?: number[]
-  detailLevel?: AiSolutionDetailLevel
+export interface SolveBatchItem {
+  questionId: number
+  status: AiSolutionStatus
+  suggestedOptionId: number | null
+  explanation: string
+  matchesSavedAnswer: boolean | null
+}
+
+export interface SolveBatchResult {
+  results: SolveBatchItem[]
+  quota: AiQuota
+}
+
+export interface SolveDraftInput {
+  draftId: string
+  content: string
+  options: { content: string }[]
+  hasImage?: boolean
+  images?: string[]
+}
+
+export interface SolveDraftItem {
+  draftId: string
+  status: AiSolutionStatus
+  suggestedOptionIndex: number | null
+  suggestedLabel: string | null
+  explanation: string
+}
+
+export interface SolveDraftsResult {
+  results: SolveDraftItem[]
+  quota: AiQuota
+}
+
+export interface SavedAiSolutionsResult {
+  results: SavedAiSolution[]
 }
 
 export const aiApi = {
@@ -70,26 +104,6 @@ export const aiApi = {
     })
   },
 
-  getSavedSolutions(params: GetSavedSolutionsParams) {
-    const query = new URLSearchParams()
-
-    if (params.setId !== undefined) {
-      query.set('setId', String(params.setId))
-    }
-
-    if (params.questionIds && params.questionIds.length > 0) {
-      query.set('questionIds', params.questionIds.join(','))
-    }
-
-    if (params.detailLevel) {
-      query.set('detailLevel', params.detailLevel)
-    }
-
-    return apiRequest<ApiRespone<{ results: SavedAiSolution[] }>>(
-      `/api/ai/solutions?${query.toString()}`,
-    )
-  },
-
   createReviewSet(data: CreateReviewSetInput) {
     return apiRequest<ApiRespone<QuestionSet>>('/api/ai/review-sets', {
       method: 'POST',
@@ -104,6 +118,37 @@ export const aiApi = {
         method: 'POST',
         body: data,
       },
+    )
+  },
+
+  solveBatch(
+    questionIds: number[],
+    detailLevel: AiSolutionDetailLevel = 'concise',
+  ) {
+    return apiRequest<ApiRespone<SolveBatchResult>>('/api/ai/solve-batch', {
+      method: 'POST',
+      body: { questionIds, detailLevel },
+    })
+  },
+
+  solveDrafts(drafts: SolveDraftInput[]) {
+    return apiRequest<ApiRespone<SolveDraftsResult>>('/api/ai/solve-drafts', {
+      method: 'POST',
+      body: { drafts },
+    })
+  },
+
+  getSavedSolutions(
+    setId: number,
+    detailLevel: AiSolutionDetailLevel = 'concise',
+  ) {
+    const query = new URLSearchParams({
+      setId: String(setId),
+      detailLevel,
+    })
+
+    return apiRequest<ApiRespone<SavedAiSolutionsResult>>(
+      `/api/ai/solutions?${query.toString()}`,
     )
   },
 }

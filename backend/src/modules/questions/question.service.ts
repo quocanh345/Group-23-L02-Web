@@ -8,6 +8,7 @@ import type {
   ListQuestionsQuery,
   UpdateQuestion,
 } from './question.schema.js'
+import { normalizeQuestionImageList } from '../../lib/question-image.js'
 
 class QuestionService {
   constructor(private readonly questionRepository: QuestionRepository) {}
@@ -94,9 +95,17 @@ class QuestionService {
 
   async update(userId: number, questionId: number, data: UpdateQuestion) {
     await this.findById(userId, questionId)
+
+    const { images, ...rest } = data
+    const processedImages =
+      images !== undefined
+        ? await normalizeQuestionImageList(images)
+        : undefined
+
     const updatedQuestion = await this.questionRepository.update(
       questionId,
-      data,
+      rest,
+      processedImages,
     )
     return this.toQuestion(updatedQuestion)
   }

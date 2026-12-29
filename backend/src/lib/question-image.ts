@@ -1,17 +1,41 @@
 import sharp from 'sharp'
 import { AppError } from './errors.js'
 
-const IMAGE_PREFIX = 'data:image/webp;base64,'
+export const IMAGE_PREFIX = 'data:image/webp;base64,'
 
-const MAX_IMAGE_BYTES = 512 * 1024
+export const MAX_IMAGES_PER_QUESTION = 3
 
-const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024
+export const MAX_IMAGE_BYTES = 512 * 1024
+
+export const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024
 
 const MAX_IMAGE_PIXELS = 2_560_000
 
 const MAX_IMAGE_DIMENSION = 1600
 
 export type QuestionImageData = Uint8Array<ArrayBuffer>
+
+export function isValidWebpBytes(data: Uint8Array): boolean {
+  if (data.byteLength <= 12 || data.byteLength > MAX_IMAGE_BYTES) {
+    return false
+  }
+
+  // Kiểm tra chữ ký file WebP: "RIFF" (byte 0..3) và "WEBP" (byte 8..11)
+  return (
+    data[0] === 0x52 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x46 &&
+    data[8] === 0x57 &&
+    data[9] === 0x45 &&
+    data[10] === 0x42 &&
+    data[11] === 0x50
+  )
+}
+
+export function toWebpDataUrl(data: Uint8Array): string {
+  return `${IMAGE_PREFIX}${Buffer.from(data).toString('base64')}`
+}
 
 export async function normalizeQuestionImage(
   dataUrl: string,
@@ -82,6 +106,25 @@ export async function normalizeQuestionImage(
       'Không thể xử lý hình ảnh. Hãy chọn vùng ảnh nhỏ hơn.',
     )
   }
+}
+
+export async function normalizeQuestionImageList(
+  images: readonly string[],
+): Promise<QuestionImageData[]> {
+  if (images.length > MAX_IMAGES_PER_QUESTION) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `Mỗi câu hỏi chỉ được có tối đa ${MAX_IMAGES_PER_QUESTION} hình ảnh`,
+    )
+  }
+
+  const normalized: QuestionImageData[] = []
+
+  for (const dataUrl of images) {
+    normalized.push(await normalizeQuestionImage(dataUrl))
+  }
+
+  return normalized
 }
 
 export async function prepareQuestionImages(

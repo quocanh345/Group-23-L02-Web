@@ -151,7 +151,7 @@ export default function QuestionCard({
           <div className="ux-ai-explain-header">
             <h4>
               ✨ Kết quả AI giải
-              {solveResult.cached ? ' (đã lưu cache)' : ''}
+              {solveResult.cached ? ' (đã lưu)' : ''}
             </h4>
 
             <div
@@ -177,7 +177,6 @@ export default function QuestionCard({
               </button>
             </div>
           </div>
-
           {solveResult.status === 'insufficient_context' ||
           solveResult.suggestedOptionId === null ? (
             <div className="question-ai-mismatch" role="status">

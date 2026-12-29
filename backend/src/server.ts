@@ -34,6 +34,20 @@ app.post(
 
 app.post('/api/subjects/:subjectId/questions/bulk', largeJsonParser)
 
+app.patch(
+  '/api/questions/:id',
+  express.json({
+    limit: '3mb',
+  }),
+)
+
+app.post(
+  '/api/ai/solve-drafts',
+  express.json({
+    limit: '6mb',
+  }),
+)
+
 app.use(express.json())
 
 //Đọc Cookie

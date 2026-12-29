@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-
 import { questionSetsApi } from '../api/questionSets'
 import type { QuestionSet } from '../api/types'
 import QuestionImages from '../components/QuestionImages'
+import AiSolveBatchPanel from '../components/AiSolveBatchPanel'
 
 export default function QuestionSetDetailPage() {
   const { setId } = useParams<{ setId: string }>()
@@ -81,6 +81,44 @@ export default function QuestionSetDetailPage() {
 
         <p>Số câu hỏi: {set.questionCount}</p>
       </header>
+
+      <AiSolveBatchPanel
+        key={set.id}
+        setId={set.id}
+        questions={questions}
+        onExplanationSaved={(questionId, explanation) => {
+          setSet((current) => {
+            if (!current) return current
+
+            return {
+              ...current,
+              questions: current.questions.map((question) =>
+                question.id === questionId
+                  ? { ...question, explanation }
+                  : question,
+              ),
+            }
+          })
+        }}
+
+        onQuestionUpdated={(updatedQuestion) => {
+          setSet((current) => {
+            if (!current) return current
+
+            return {
+              ...current,
+              questions: current.questions.map((question) =>
+                question.id === updatedQuestion.id
+                  ? {
+                      ...updatedQuestion,
+                      position: question.position,
+                    }
+                  : question,
+              ),
+            }
+          })
+        }}
+      />
 
       <div className="question-set-detail-list">
         {questions.map((question, index) => (

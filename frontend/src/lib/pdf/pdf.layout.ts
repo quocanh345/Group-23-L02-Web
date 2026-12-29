@@ -4,6 +4,7 @@ import type {
   PdfColumn,
   PdfColumnCount,
   PdfPageResult,
+  PdfPageSource,
   PdfTextItem,
 } from './pdf.types'
 
@@ -137,6 +138,7 @@ export function layoutPage(
   width: number,
   page: number,
   forced?: PdfColumnCount,
+  source: PdfPageSource = 'text',
 ): PdfPageResult {
   const rows = groupIntoLines(items)
 
@@ -251,5 +253,6 @@ export function layoutPage(
     count,
     review,
     lines,
+    source,
   }
 }

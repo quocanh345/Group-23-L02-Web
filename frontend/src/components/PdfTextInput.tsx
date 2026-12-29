@@ -109,13 +109,25 @@ export default function PdfTextInput({
       }
 
       const reviewPages = result.pages
-        .filter((page) => page.review && page.lines.length > 0)
+        .filter(
+          (page) =>
+            page.review &&
+            !page.lowConfidence &&
+            !page.ocrError &&
+            page.lines.length > 0,
+        )
         .map((page) => page.page)
 
       const messages = [
         `Đã đọc ${result.pageCount} trang.`,
         `${result.text.length.toLocaleString('vi-VN')} ký tự.`,
       ]
+
+      if (result.ocrPages.length > 0) {
+        messages.push(
+          `Đã tự nhận dạng OCR cho ${result.ocrPages.length} trang (${result.ocrPages.join(', ')}).`,
+        )
+      }
 
       if (reviewPages.length > 0) {
         messages.push(`Nên kiểm tra bố cục trang ${reviewPages.join(', ')}.`)
@@ -208,10 +220,21 @@ export default function PdfTextInput({
             <div key={page.page}>
               <label>
                 Trang {page.page}
-                {page.lines.length === 0
-                  ? ' — Không có chữ'
-                  : ` — ${page.count} cột`}
-                {page.review && page.lines.length > 0 ? ' — Nên kiểm tra' : ''}
+                {page.ocrError
+                  ? ' — Lỗi OCR'
+                  : page.lines.length === 0
+                    ? ' — Không có chữ'
+                    : ` — ${page.count} cột`}
+                {page.source === 'ocr' && !page.ocrError
+                  ? ` — OCR${typeof page.ocrConfidence === 'number' ? ` (${page.ocrConfidence}%)` : ''}`
+                  : ''}
+                {page.lowConfidence ? ' — Độ tin cậy thấp' : ''}
+                {page.review &&
+                !page.lowConfidence &&
+                !page.ocrError &&
+                page.lines.length > 0
+                  ? ' — Nên kiểm tra'
+                  : ''}
                 <select
                   value={pageColumns[page.page] ?? 'default'}
                   disabled={disabled || reading || page.lines.length === 0}
@@ -332,9 +355,11 @@ export default function PdfTextInput({
             <span role="status">
               {progress?.percentage === 100
                 ? 'Đang phân tích câu hỏi...'
-                : progress
-                  ? `Đang đọc trang ${progress.currentPage}/${progress.totalPages}`
-                  : 'Đang mở tài liệu...'}
+                : progress?.detail
+                  ? progress.detail
+                  : progress
+                    ? `Đang đọc trang ${progress.currentPage}/${progress.totalPages}`
+                    : 'Đang mở tài liệu...'}
             </span>
 
             <strong>{progress?.percentage ?? 0}%</strong>
@@ -356,6 +381,21 @@ export default function PdfTextInput({
         <p className="pdf-input-message" role="status">
           Không có văn bản ở trang {pdfResult.emptyPages.join(', ')}. Vui lòng
           kiểm tra tài liệu gốc.
+        </p>
+      )}
+
+      {pdfResult && pdfResult.lowConfidencePages.length > 0 && (
+        <p className="pdf-input-warning" role="status">
+          Trang {pdfResult.lowConfidencePages.join(', ')} nhận dạng OCR có độ
+          tin cậy thấp. Hãy đối chiếu với trang gốc bên dưới trước khi lưu.
+        </p>
+      )}
+
+      {pdfResult && pdfResult.ocrErrorPages.length > 0 && (
+        <p className="pdf-input-warning" role="alert">
+          Không thể OCR trang{' '}
+          {pdfResult.ocrErrorPages.map((item) => item.page).join(', ')}. Hệ
+          thống vẫn giữ nguyên kết quả của các trang còn lại.
         </p>
       )}
 

@@ -1,0 +1,138 @@
+.pdf-compare-dialog {
+  width: min(1120px, 96vw);
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #fff;
+  color: #1e293b;
+  overflow: hidden;
+}
+
+.pdf-compare-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.pdf-compare-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pdf-compare-header h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.pdf-compare-subtitle {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pdf-compare-close {
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pdf-compare-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+  gap: 16px;
+  padding: 16px 20px;
+  max-height: calc(92vh - 84px);
+  overflow: auto;
+}
+
+.pdf-compare-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.pdf-compare-nav button {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pdf-compare-nav button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdf-compare-stage {
+  position: relative;
+  min-height: 240px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow: auto;
+}
+
+.pdf-compare-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pdf-compare-status {
+  padding: 16px;
+  text-align: center;
+  color: #64748b;
+}
+
+.pdf-compare-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdf-compare-text h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.pdf-compare-text pre {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 68vh;
+  overflow: auto;
+}
+
+.pdf-compare-empty {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 820px) {
+  .pdf-compare-body {
+    grid-template-columns: 1fr;
+  }
+}
