@@ -1,9 +1,10 @@
+import { useAiQuota } from '../context/ai-quota'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { aiApi } from '../api/ai'
 import { ApiError } from '../api/client'
 import { subjectsApi } from '../api/subjects'
-import type { AiQuota, Subject } from '../api/types'
+import type { Subject } from '../api/types'
 import { attemptsApi } from '../api/attempts'
 
 export default function AiReviewSetPage() {
@@ -23,7 +24,7 @@ export default function AiReviewSetPage() {
   const [wrongCount, setWrongCount] = useState(3)
   const [newCount, setNewCount] = useState(0)
 
-  const [quota, setQuota] = useState<AiQuota | null>(null)
+  const { quota, refresh } = useAiQuota()
   const [loading, setLoading] = useState(false)
   const [createdSetId, setCreatedSetId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -42,15 +43,6 @@ export default function AiReviewSetPage() {
       })
       .finally(() => {
         if (active) setLoadingSubjects(false)
-      })
-
-    aiApi
-      .getQuota()
-      .then((response) => {
-        if (active) setQuota(response.data)
-      })
-      .catch(() => {
-        // Không chặn chế độ ôn tập không sử dụng AI.
       })
 
     return () => {
@@ -101,6 +93,7 @@ export default function AiReviewSetPage() {
         newQuestionCount: newCount,
       })
 
+      if (newCount > 0) void refresh()
       const setId = response.data.id
       setCreatedSetId(setId)
 
