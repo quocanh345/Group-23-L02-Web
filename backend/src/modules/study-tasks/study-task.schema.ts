@@ -1,12 +1,11 @@
 import * as z from 'zod'
 
-const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const dateSchema = z
   .string()
   .trim()
-  .regex(DATE_PATTERN, 'Ngày phải theo định dạng YYYY-MM-DD')
+  .pipe(z.iso.date('Ngày phải hợp lệ theo định dạng YYYY-MM-DD'))
 
 const timeSchema = z
   .string()

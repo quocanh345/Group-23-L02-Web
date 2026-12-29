@@ -367,7 +367,10 @@ export default function AttemptResultPage() {
                   : isCorrect
                     ? 'Chính xác'
                     : 'Chưa chính xác'
-                const correctOption = question.options.find(
+                const sortedOptions = question.options
+                  .slice()
+                  .sort((a, b) => a.position - b.position)
+                const correctOption = sortedOptions.find(
                   (option) => option.id === question.correctOptionId,
                 )
 
@@ -390,36 +393,32 @@ export default function AttemptResultPage() {
                     />
 
                     <div className="attempt-result-options">
-                      {question.options
-                        .slice()
-                        .sort((a, b) => a.position - b.position)
-                        .map((option) => {
-                          const selected =
-                            option.id === question.selectedOptionId
+                      {sortedOptions.map((option, optIdx) => {
+                        const selected = option.id === question.selectedOptionId
 
-                          const correct = option.id === question.correctOptionId
+                        const correct = option.id === question.correctOptionId
 
-                          return (
-                            <div
-                              key={option.id}
-                              className={[
-                                'attempt-result-option',
-                                correct ? 'correct' : '',
-                                selected && !correct ? 'incorrect' : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' ')}
-                            >
-                              <span>
-                                {String.fromCharCode(64 + option.position)}.{' '}
-                                {option.content}
-                              </span>
+                        return (
+                          <div
+                            key={option.id}
+                            className={[
+                              'attempt-result-option',
+                              correct ? 'correct' : '',
+                              selected && !correct ? 'incorrect' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span>
+                              {String.fromCharCode(65 + optIdx)}.{' '}
+                              {option.content}
+                            </span>
 
-                              {correct && <span>✓ Đáp án đúng</span>}
-                              {selected && !correct && <span>✗ Bạn chọn</span>}
-                            </div>
-                          )
-                        })}
+                            {correct && <span>✓ Đáp án đúng</span>}
+                            {selected && !correct && <span>✗ Bạn chọn</span>}
+                          </div>
+                        )
+                      })}
                     </div>
 
                     <details
@@ -445,7 +444,7 @@ export default function AttemptResultPage() {
 
                         <AiExplainBox
                           questionId={question.id}
-                          options={question.options}
+                          options={sortedOptions}
                           initialSolution={savedSolutions[question.id] ?? null}
                           hasOfficialExplanation={Boolean(
                             question.explanation?.trim(),

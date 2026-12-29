@@ -69,10 +69,19 @@ export default function ExamAttemptPage({
   )
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  // Theo dõi các request lưu đáp án chạy nền (Optimistic UI)
+  // Theo dõi các request lưu đáp án chạy nền (Optimistic UI, tuần tự theo từng câu)
   const [pendingSaveCount, setPendingSaveCount] = useState(0)
   const [saveError, setSaveError] = useState('')
   const latestSaveTokenRef = useRef<Map<number, number>>(new Map())
+  const questionSaveChainRef = useRef<Map<number, Promise<void>>>(new Map())
+  const confirmedOptionRef = useRef<Map<number, number | null>>(
+    new Map(
+      initialAttempt.questions.map((question) => [
+        question.id,
+        question.selectedOptionId,
+      ]),
+    ),
+  )
   const pendingPromisesRef = useRef<Set<Promise<void>>>(new Set())
 
   const [submitting, setSubmitting] = useState(false)
@@ -149,6 +158,12 @@ export default function ExamAttemptPage({
         if (!active) return
 
         // Giữ nguyên đáp án đang chờ lưu nếu vừa chọn trước khi đồng bộ
+        for (const serverQ of response.data.questions) {
+          if (!latestSaveTokenRef.current.has(serverQ.id)) {
+            confirmedOptionRef.current.set(serverQ.id, serverQ.selectedOptionId)
+          }
+        }
+
         setAttempt((previous) => {
           if (pendingPromisesRef.current.size === 0) return response.data
           return {
@@ -268,49 +283,71 @@ export default function ExamAttemptPage({
       latestSaveTokenRef.current.set(questionId, token)
       setPendingSaveCount((count) => count + 1)
 
-      const savePromise = attemptsApi
-        .saveAnswer(attempt.id, {
-          questionId,
-          selectedOptionId: optionId,
+      const previousChain =
+        questionSaveChainRef.current.get(questionId) ?? Promise.resolve()
+
+      const savePromise = previousChain
+        .catch(() => {
+          // Tiếp tục chạy yêu cầu mới ngay cả khi yêu cầu trước thất bại
         })
-        .then((response) => {
+        .then(async () => {
+          // Nếu đã có thao tác chọn mới hơn cho cùng câu này đang chờ phía sau thì bỏ qua lượt trung gian
           if (latestSaveTokenRef.current.get(questionId) !== token) return
-          setAttempt((previous) => ({
-            ...previous,
-            questions: previous.questions.map((question) =>
-              question.id === questionId
-                ? {
-                    ...question,
-                    selectedOptionId: response.data.selectedOptionId,
-                  }
-                : question,
-            ),
-          }))
-        })
-        .catch((err: unknown) => {
-          if (latestSaveTokenRef.current.get(questionId) !== token) return
-          // Rollback về đáp án trước nếu server từ chối lưu
-          setAttempt((previous) => ({
-            ...previous,
-            questions: previous.questions.map((question) =>
-              question.id === questionId
-                ? { ...question, selectedOptionId: previousSelection }
-                : question,
-            ),
-          }))
-          const message =
-            err instanceof Error ? err.message : 'Không thể lưu câu trả lời.'
-          setSaveError(message)
-          toast.error(message)
+
+          try {
+            const response = await attemptsApi.saveAnswer(attempt.id, {
+              questionId,
+              selectedOptionId: optionId,
+            })
+
+            confirmedOptionRef.current.set(
+              questionId,
+              response.data.selectedOptionId,
+            )
+
+            if (latestSaveTokenRef.current.get(questionId) !== token) return
+            setAttempt((previous) => ({
+              ...previous,
+              questions: previous.questions.map((question) =>
+                question.id === questionId
+                  ? {
+                      ...question,
+                      selectedOptionId: response.data.selectedOptionId,
+                    }
+                  : question,
+              ),
+            }))
+          } catch (err: unknown) {
+            if (latestSaveTokenRef.current.get(questionId) !== token) return
+            // Rollback về đáp án gần nhất đã được server xác nhận
+            const fallbackOptionId =
+              confirmedOptionRef.current.get(questionId) ?? null
+            setAttempt((previous) => ({
+              ...previous,
+              questions: previous.questions.map((question) =>
+                question.id === questionId
+                  ? { ...question, selectedOptionId: fallbackOptionId }
+                  : question,
+              ),
+            }))
+            const message =
+              err instanceof Error ? err.message : 'Không thể lưu câu trả lời.'
+            setSaveError(message)
+            toast.error(message)
+          }
         })
         .finally(() => {
           if (latestSaveTokenRef.current.get(questionId) === token) {
             latestSaveTokenRef.current.delete(questionId)
           }
+          if (questionSaveChainRef.current.get(questionId) === savePromise) {
+            questionSaveChainRef.current.delete(questionId)
+          }
           pendingPromisesRef.current.delete(savePromise)
           setPendingSaveCount((count) => Math.max(0, count - 1))
         })
 
+      questionSaveChainRef.current.set(questionId, savePromise)
       pendingPromisesRef.current.add(savePromise)
     },
     [attempt, deadline, now, submitting, toast],

@@ -1619,8 +1619,59 @@
 [data-theme='dark'] .ux-attempt-title-block h1,
 [data-theme='dark'] .ux-resume-title,
 [data-theme='dark'] .ux-result-ring-label strong,
-[data-theme='dark'] .ux-mode-card-head {
+[data-theme='dark'] .ux-mode-card-head,
+[data-theme='dark'] .subject-card h2 a,
+[data-theme='dark'] .question-set-card h2 a,
+[data-theme='dark'] .admin-kpi-value,
+[data-theme='dark'] .draft-source-page-number {
   color: #f1f3fc !important;
+}
+
+[data-theme='dark'] .subject-card h2 a:hover,
+[data-theme='dark'] .question-set-card h2 a:hover {
+  color: #c4b5fd !important;
+}
+
+[data-theme='dark'] label,
+[data-theme='dark'] legend,
+[data-theme='dark'] summary,
+[data-theme='dark'] .settings-page .field label,
+[data-theme='dark'] .settings-choice legend,
+[data-theme='dark'] .ux-shuffle-heading,
+[data-theme='dark'] .ux-check-row,
+[data-theme='dark'] .ux-check-row span,
+[data-theme='dark'] .question-set-form label,
+[data-theme='dark'] .question-set-choice,
+[data-theme='dark'] .question-set-choice span,
+[data-theme='dark'] .question-set-selected-list li,
+[data-theme='dark'] .question-set-detail-card li,
+[data-theme='dark'] .question-option,
+[data-theme='dark'] .question-option span,
+[data-theme='dark'] .question-explanation,
+[data-theme='dark'] .question-set-explanation,
+[data-theme='dark'] .subject-form label,
+[data-theme='dark'] .question-form label,
+[data-theme='dark'] .start-attempt-form label,
+[data-theme='dark'] .start-attempt-form legend,
+[data-theme='dark'] .ai-batch-detail-field label,
+[data-theme='dark'] .ai-batch-scope-fieldset legend,
+[data-theme='dark'] .ai-batch-scope-options label,
+[data-theme='dark'] .ai-batch-selection label,
+[data-theme='dark'] .question-import-pdf-panel details label,
+[data-theme='dark'] .question-import-pdf-panel details summary,
+[data-theme='dark'] .pdf-progress-heading,
+[data-theme='dark'] .admin-chart-legend,
+[data-theme='dark'] .admin-breakdown-label,
+[data-theme='dark'] .subjects-pagination span,
+[data-theme='dark'] .settings-page .eye {
+  color: #e2e5f6;
+}
+
+[data-theme='dark'] .subjects-page > a,
+[data-theme='dark'] .ux-back-link,
+[data-theme='dark'] .admin-kpi-mini-link,
+[data-theme='dark'] .admin-chart-details summary {
+  color: #c4b5fd;
 }
 
 [data-theme='dark'] p,
@@ -1633,6 +1684,7 @@
 [data-theme='dark'] .home-result-facts dt,
 [data-theme='dark'] .home-score-text span,
 [data-theme='dark'] .settings-hint,
+[data-theme='dark'] .settings-page .field-hint,
 [data-theme='dark'] .stats-card span,
 [data-theme='dark'] .stats-card small,
 [data-theme='dark'] .stats-hint,
@@ -1644,8 +1696,17 @@
 [data-theme='dark'] .ux-modal-desc,
 [data-theme='dark'] .ux-attempt-meta-line,
 [data-theme='dark'] .ux-mode-card small,
-[data-theme='dark'] .ux-ai-placeholder {
-  color: #a1a7c4;
+[data-theme='dark'] .ux-ai-placeholder,
+[data-theme='dark'] .admin-kpi-label,
+[data-theme='dark'] .admin-chart-summary,
+[data-theme='dark'] .admin-breakdown-num small,
+[data-theme='dark'] .admin-unit-footnote,
+[data-theme='dark'] .draft-source,
+[data-theme='dark'] .draft-source-hint,
+[data-theme='dark'] .draft-source-muted,
+[data-theme='dark'] .draft-source-question,
+[data-theme='dark'] .pdf-compare-subtitle {
+  color: #b0b6d1;
 }
 
 /* Surfaces: Sidebar, Header, Cards, Panels */
@@ -1664,9 +1725,30 @@
 [data-theme='dark'] .exam-navigation,
 [data-theme='dark'] .start-attempt-form,
 [data-theme='dark'] .ai-review-card,
+[data-theme='dark'] .ai-generate-card,
+[data-theme='dark'] .ai-batch-panel,
+[data-theme='dark'] .ai-batch-panel .ai-batch-config,
+[data-theme='dark'] .ai-batch-confirm-dialog,
+[data-theme='dark'] .ai-draft-panel,
 [data-theme='dark'] .question-card,
+[data-theme='dark'] .question-form,
+[data-theme='dark'] .question-import-form,
+[data-theme='dark'] .question-bank-filters,
+[data-theme='dark'] .question-sets-filters,
+[data-theme='dark'] .question-set-form,
+[data-theme='dark'] .question-set-detail-card,
 [data-theme='dark'] .subject-card,
+[data-theme='dark'] .subject-form-wrapper,
+[data-theme='dark'] .subjects-empty,
 [data-theme='dark'] .question-set-card,
+[data-theme='dark'] .admin-users-panel,
+[data-theme='dark'] .admin-status-dialog,
+[data-theme='dark'] .admin-section,
+[data-theme='dark'] .admin-kpi-card,
+[data-theme='dark'] .admin-ai-breakdown-card,
+[data-theme='dark'] .admin-chart-card,
+[data-theme='dark'] .draft-source-dialog,
+[data-theme='dark'] .pdf-compare-dialog,
 [data-theme='dark'] .dashboard-stat,
 [data-theme='dark'] .dashboard-schedule,
 [data-theme='dark'] .server-status,
@@ -1706,8 +1788,36 @@
 [data-theme='dark'] .attempt-result-question,
 [data-theme='dark'] .attempt-result-option,
 [data-theme='dark'] .attempt-result-details,
+[data-theme='dark'] .attempt-result-explanation,
 [data-theme='dark'] .practice-feedback,
 [data-theme='dark'] .question-ai-result,
+[data-theme='dark'] .question-option,
+[data-theme='dark'] .question-explanation,
+[data-theme='dark'] .question-set-explanation,
+[data-theme='dark'] .question-set-choice,
+[data-theme='dark'] .question-set-selected-list li,
+[data-theme='dark'] .question-import-guide,
+[data-theme='dark'] .question-import-item,
+[data-theme='dark'] .question-import-pdf-panel details,
+[data-theme='dark'] .ai-batch-summary,
+[data-theme='dark'] .ai-batch-result,
+[data-theme='dark'] .ai-batch-confirm-comparison > div,
+[data-theme='dark'] .ai-draft-summary,
+[data-theme='dark'] .ai-draft-result,
+[data-theme='dark'] .ai-generate-excerpt,
+[data-theme='dark'] .ai-generate-loading,
+[data-theme='dark'] .ai-generate-result-note,
+[data-theme='dark'] .pdf-layout-option,
+[data-theme='dark'] .pdf-drop-zone,
+[data-theme='dark'] .draft-options li,
+[data-theme='dark'] .draft-source-viewer,
+[data-theme='dark'] .pdf-compare-stage,
+[data-theme='dark'] .pdf-compare-text pre,
+[data-theme='dark'] .admin-ai-stat-card:not(.highlight),
+[data-theme='dark'] .admin-breakdown-item,
+[data-theme='dark'] .admin-status-dialog .admin-status-dialog-user,
+[data-theme='dark'] .admin-subtle-tag,
+[data-theme='dark'] .admin-empty-banner,
 [data-theme='dark'] .ux-mode-card,
 [data-theme='dark'] .ux-shuffle-options,
 [data-theme='dark'] .ux-segmented,
@@ -1717,6 +1827,7 @@
 [data-theme='dark'] .ux-submit-stat,
 [data-theme='dark'] .ux-confirm-preview,
 [data-theme='dark'] .ux-quota-bar-box,
+[data-theme='dark'] .dashboard-empty,
 [data-theme='dark'] .dashboard-todo-item,
 [data-theme='dark'] .dashboard-todo-add-form,
 [data-theme='dark'] .dashboard-day,
@@ -1732,7 +1843,9 @@
 [data-theme='dark'] .settings-theme-grid label.selected,
 [data-theme='dark'] .settings-scale label.selected,
 [data-theme='dark'] .attempt-result-filters button.active,
-[data-theme='dark'] .ux-nav-filters button.active {
+[data-theme='dark'] .ux-nav-filters button.active,
+[data-theme='dark'] .dashboard-day.selected,
+[data-theme='dark'] .pdf-layout-option.is-selected {
   background: #2b2250 !important;
   border-color: #8b5cf6 !important;
   color: #ddd6fe !important;
@@ -1740,18 +1853,78 @@
 
 [data-theme='dark'] .practice-option.correct,
 [data-theme='dark'] .attempt-result-option.correct,
-[data-theme='dark'] .exam-question-number.answered {
+[data-theme='dark'] .exam-question-number.answered,
+[data-theme='dark'] .question-option-correct,
+[data-theme='dark'] .question-set-correct-option,
+[data-theme='dark'] .draft-options .draft-correct,
+[data-theme='dark'] .attempt-result-empty,
+[data-theme='dark'] .pdf-input-message,
+[data-theme='dark'] .status-success {
   background: #122b22 !important;
   border-color: #22c55e !important;
   color: #86efac !important;
 }
 
+[data-theme='dark'] .question-option-correct strong,
+[data-theme='dark'] .question-set-correct-option strong,
+[data-theme='dark'] .correct-label,
+[data-theme='dark'] .ai-batch-match,
+[data-theme='dark'] .draft-source-notice {
+  color: #86efac !important;
+}
+
 [data-theme='dark'] .practice-option.incorrect,
 [data-theme='dark'] .attempt-result-option.incorrect,
-[data-theme='dark'] .exam-question-number.incorrect {
+[data-theme='dark'] .exam-question-number.incorrect,
+[data-theme='dark'] .draft-review-blockers,
+[data-theme='dark'] .draft-errors,
+[data-theme='dark'] .pdf-input-error,
+[data-theme='dark'] .admin-error-box,
+[data-theme='dark'] .result-wrong {
   background: #33191d !important;
   border-color: #ef4444 !important;
   color: #fca5a5 !important;
+}
+
+[data-theme='dark'] .question-ai-mismatch,
+[data-theme='dark'] .ai-batch-mismatch,
+[data-theme='dark'] .question-import-warnings,
+[data-theme='dark'] .pdf-input-warning,
+[data-theme='dark'] .draft-warnings,
+[data-theme='dark'] .question-import-image-notice,
+[data-theme='dark'] .draft-scan-banner,
+[data-theme='dark'] .draft-suggested-summary,
+[data-theme='dark'] .draft-suggested-box,
+[data-theme='dark'] .draft-source-warning,
+[data-theme='dark'] .pdf-compare-empty {
+  background: #332512 !important;
+  border-color: #d97706 !important;
+  color: #fde68a !important;
+}
+
+[data-theme='dark'] .question-ai-mismatch p,
+[data-theme='dark'] .question-ai-mismatch strong,
+[data-theme='dark'] .draft-suggested-title,
+[data-theme='dark'] .ai-batch-confirm-warning {
+  color: #fde68a !important;
+}
+
+[data-theme='dark'] .question-tags span,
+[data-theme='dark'] .question-sets-empty-icon,
+[data-theme='dark'] .dashboard-empty-icon,
+[data-theme='dark'] .pdf-file-icon {
+  background: #2b2250 !important;
+  color: #c4b5fd !important;
+}
+
+[data-theme='dark'] .question-option strong {
+  color: #c4b5fd !important;
+}
+
+[data-theme='dark'] .result-unanswered,
+[data-theme='dark'] .admin-kpi-sub:not(.is-positive):not(.is-alert) {
+  background: #262b40 !important;
+  color: #cbd1ec !important;
 }
 
 [data-theme='dark'] .sidebar a {
@@ -1772,6 +1945,11 @@
   color: #f1f3fc !important;
 }
 
+[data-theme='dark'] .settings-page .field input[readonly] {
+  background: #1a1e2e !important;
+  color: #9ca3c0 !important;
+}
+
 [data-theme='dark'] .header-user button,
 [data-theme='dark'] .header-user a,
 [data-theme='dark'] .sidebar-toggle,
@@ -1783,14 +1961,64 @@
 [data-theme='dark'] .settings-scale label,
 [data-theme='dark'] .attempt-result-filters button,
 [data-theme='dark'] .attempt-result-pagination button,
+[data-theme='dark'] .attempt-leave-actions button,
 [data-theme='dark'] .stats-action,
+[data-theme='dark'] .stats-empty button,
 [data-theme='dark'] .history-action,
 [data-theme='dark'] .home-action,
 [data-theme='dark'] .home-block-error button,
+[data-theme='dark'] .subjects-pagination button,
+[data-theme='dark'] .subjects-page [role='alert'] button,
+[data-theme='dark'] .subject-card-actions button,
+[data-theme='dark'] .subject-form-actions button:not([type='submit']),
+[data-theme='dark'] .question-card-actions button,
+[data-theme='dark'] .question-ai-solve-button,
+[data-theme='dark'] .question-ai-mismatch button,
+[data-theme='dark'] .question-ai-save-actions button,
+[data-theme='dark'] .question-form-option button,
+[data-theme='dark'] .question-form-options > button,
+[data-theme='dark'] .question-form-actions button:not([type='submit']),
+[data-theme='dark'] .question-import-button,
+[data-theme='dark'] .question-import-item-actions button,
+[data-theme='dark'] .question-import-mode-tabs button:not(.active),
+[data-theme='dark'] .question-import-pdf-panel details button,
+[data-theme='dark'] .question-set-form button:not([type='submit']),
+[data-theme='dark'] .question-set-detail-link,
+[data-theme='dark'] .question-set-edit-button,
+[data-theme='dark'] .ai-batch-actions button + button,
+[data-theme='dark'] .ai-batch-confirm-cancel,
+[data-theme='dark'] .ai-draft-actions button:first-child,
+[data-theme='dark'] .pdf-cancel-button,
+[data-theme='dark'] .draft-review-filters button:not([aria-pressed='true']),
+[data-theme='dark'] .draft-review-blockers button,
+[data-theme='dark']
+  .draft-source-dialog
+  button:not([aria-pressed='true']):not(.draft-source-primary),
+[data-theme='dark'] .pdf-compare-close,
+[data-theme='dark'] .pdf-compare-nav button,
+[data-theme='dark'] .admin-change-role-button,
+[data-theme='dark'] .admin-status-button,
+[data-theme='dark'] .admin-status-dialog-actions button:not(.confirm),
+[data-theme='dark'] .admin-retry-button,
+[data-theme='dark'] .dashboard-week-controls button,
+[data-theme='dark'] .dashboard-todo-editor-bottom button:not([type='submit']),
+[data-theme='dark'] .dashboard-todo-add-button,
 [data-theme='dark'] .ai-exam-tabs button:not(.active) {
   background: #1f2334 !important;
   border-color: #343b57 !important;
   color: #dce0f5 !important;
+}
+
+[data-theme='dark'] .subject-card-actions .subject-delete-button,
+[data-theme='dark'] .question-card-actions .question-delete-button,
+[data-theme='dark'] .question-set-delete-button,
+[data-theme='dark']
+  .question-import-item-actions
+  .question-import-delete-button,
+[data-theme='dark'] .dashboard-todo-delete {
+  background: #33191d !important;
+  border-color: #7f1d1d !important;
+  color: #fca5a5 !important;
 }
 
 [data-theme='dark'] .ux-preset-chip.active {
@@ -1825,20 +2053,23 @@
 
 /* Tables & Chart */
 [data-theme='dark'] .history-table th,
-[data-theme='dark'] .stats-table th {
+[data-theme='dark'] .stats-table th,
+[data-theme='dark'] .admin-users-table th {
   background: #1f2334;
   color: #b4bad6;
   border-bottom-color: #2d334a;
 }
 
 [data-theme='dark'] .history-table td,
-[data-theme='dark'] .stats-table td {
+[data-theme='dark'] .stats-table td,
+[data-theme='dark'] .admin-users-table td {
   color: #e5e7f5;
   border-bottom-color: #262b40;
 }
 
 [data-theme='dark'] .history-table tbody tr:hover,
-[data-theme='dark'] .stats-table tbody tr:hover {
+[data-theme='dark'] .stats-table tbody tr:hover,
+[data-theme='dark'] .admin-users-table tbody tr:hover {
   background: #1e2233;
 }
 

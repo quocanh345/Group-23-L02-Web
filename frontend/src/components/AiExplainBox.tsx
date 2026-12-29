@@ -90,10 +90,9 @@ export default function AiExplainBox({
     }
   }
 
-  const sortedOptions = [...options].sort((a, b) => a.position - b.position)
   const suggestedIndex =
     activeSolution?.suggestedOptionId != null
-      ? sortedOptions.findIndex(
+      ? options.findIndex(
           (item) => item.id === activeSolution.suggestedOptionId,
         )
       : -1
@@ -188,7 +187,7 @@ export default function AiExplainBox({
                 <p className="ux-ai-suggested">
                   <strong>Đáp án AI phân tích:</strong>{' '}
                   {String.fromCharCode(65 + suggestedIndex)}.{' '}
-                  {sortedOptions[suggestedIndex].content}
+                  {options[suggestedIndex].content}
                 </p>
               )}
               <p className="ux-ai-text">{activeSolution.explanation}</p>

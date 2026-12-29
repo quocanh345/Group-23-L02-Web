@@ -4,6 +4,7 @@ import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
 import { statsApi } from '../api/stats'
 import { studyTasksApi } from '../api/studyTasks'
+import { ApiError } from '../api/client'
 import type { StatsToday, StudyTask } from '../api/types'
 import {
   Sunrise,
@@ -184,35 +185,75 @@ function DashboardContent({
         let serverTasks = response.data
         const legacyTasks = readLegacyLocalTasks(legacyStorageKey)
 
-        if (legacyTasks.length > 0 && serverTasks.length === 0) {
+        if (legacyTasks.length > 0) {
           const migrated: StudyTask[] = []
+          const remaining: LegacyLocalTask[] = [...legacyTasks]
+          const existingKeys = new Set(
+            serverTasks.map(
+              (task) => `${task.date}|${task.time}|${task.title.trim()}`,
+            ),
+          )
+
+          const persistRemaining = (items: LegacyLocalTask[]) => {
+            try {
+              if (items.length === 0) {
+                localStorage.removeItem(legacyStorageKey)
+              } else {
+                localStorage.setItem(legacyStorageKey, JSON.stringify(items))
+              }
+            } catch {
+              // Bỏ qua lỗi ghi localStorage
+            }
+          }
 
           for (const item of legacyTasks) {
+            const normalizedTitle = item.title.trim().slice(0, 300)
+            const key = `${item.date}|${item.time}|${normalizedTitle}`
+
+            if (existingKeys.has(key)) {
+              const idx = remaining.indexOf(item)
+              if (idx >= 0) remaining.splice(idx, 1)
+              persistRemaining(remaining)
+              continue
+            }
+
             try {
               const created = await studyTasksApi.create({
                 date: item.date,
-                title: item.title.trim().slice(0, 300),
+                title: normalizedTitle,
                 time: item.time,
                 completed: item.completed,
               })
               migrated.push(created.data)
-            } catch {
-              // Bỏ qua bản ghi cũ bị lỗi định dạng
+              existingKeys.add(key)
+
+              const idx = remaining.indexOf(item)
+              if (idx >= 0) remaining.splice(idx, 1)
+              persistRemaining(remaining)
+            } catch (err) {
+              // Chỉ bỏ khỏi localStorage nếu dữ liệu cũ vĩnh viễn không hợp lệ (400),
+              // còn lỗi mạng / máy chủ thì giữ lại để đồng bộ ở lần tải sau.
+              if (err instanceof ApiError && err.status === 400) {
+                const idx = remaining.indexOf(item)
+                if (idx >= 0) remaining.splice(idx, 1)
+                persistRemaining(remaining)
+              }
             }
           }
 
           if (!active) return
 
           if (migrated.length > 0) {
-            serverTasks = migrated
-            try {
-              localStorage.removeItem(legacyStorageKey)
-            } catch {
-              // Bỏ qua lỗi xóa localStorage
+            serverTasks = [...serverTasks, ...migrated]
+            if (remaining.length > 0) {
+              toast.info(
+                `Đã đồng bộ ${migrated.length} công việc cũ, còn ${remaining.length} công việc chưa gửi được sẽ giữ lại để thử lại sau.`,
+              )
+            } else {
+              toast.info(
+                `Đã đồng bộ ${migrated.length} công việc cũ lên tài khoản của bạn.`,
+              )
             }
-            toast.info(
-              `Đã đồng bộ ${migrated.length} công việc cũ lên tài khoản của bạn.`,
-            )
           }
         }
 

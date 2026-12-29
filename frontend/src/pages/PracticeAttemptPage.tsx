@@ -582,7 +582,7 @@ export default function PracticeAttemptPage({
 
                       <AiExplainBox
                         questionId={question.id}
-                        options={question.options}
+                        options={question.displayOptions}
                         initialSolution={savedSolutions[question.id] ?? null}
                         hasOfficialExplanation={Boolean(
                           question.explanation?.trim(),
