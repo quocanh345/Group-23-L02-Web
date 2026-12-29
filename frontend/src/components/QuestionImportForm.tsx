@@ -21,6 +21,7 @@ import {
   dismissAllSuggestedImages,
   dismissDraftSuggestedImages,
   getDraftErrors,
+  countCorrectAnswers,
   getTotalImageBytes,
   MAX_IMAGES_PER_QUESTION,
   MAX_TOTAL_IMAGE_BYTES,
@@ -29,6 +30,8 @@ import {
   updateDraftImages,
   updateDraftQuestion,
 } from '../lib/questionDraft'
+import AiSolveDraftPanel from './AiSolveDraftPanel'
+import { draftSignature } from '../lib/draftSignature'
 import { scanDraftImagesFromPdf } from '../lib/pdf/pdf.detect'
 import type { ScanDraftImagesProgress } from '../lib/pdf/pdf.detect'
 
@@ -308,6 +311,42 @@ export default function QuestionImportForm({
     setDrafts((current) => updateDraftQuestion(current, id, updated))
 
     setEditingId(null)
+    setSaveError('')
+  }
+
+  function handleApplyAiSuggestion(
+    id: string,
+    signature: string,
+    optionIndex: number,
+    explanation: string,
+  ) {
+    setDrafts((current) =>
+      current.map((draft) => {
+        if (
+          draft.id !== id ||
+          draftSignature(draft) !== signature ||
+          countCorrectAnswers(draft.question) !== 0 ||
+          draft.suggestedImages.length > 0 ||
+          optionIndex < 0 ||
+          optionIndex >= draft.question.options.length
+        ) {
+          return draft
+        }
+
+        return {
+          ...draft,
+          question: {
+            ...draft.question,
+            explanation: explanation.trim(),
+            options: draft.question.options.map((option, index) => ({
+              ...option,
+              isCorrect: index === optionIndex,
+            })),
+          },
+        }
+      }),
+    )
+
     setSaveError('')
   }
 
@@ -680,6 +719,18 @@ D. Mã hóa
             onOpenSource={pdfSource ? setSourceDraftId : undefined}
             onConfirmSuggestedImages={handleConfirmSuggestedImages}
             onDismissSuggestedImages={handleDismissSuggestedImages}
+          />
+
+          <AiSolveDraftPanel
+            key={drafts[0].id}
+            drafts={drafts}
+            disabled={
+              busy ||
+              sourceChanged ||
+              editingId !== null ||
+              sourceDraftId !== null
+            }
+            onApply={handleApplyAiSuggestion}
           />
 
           {pdfSource && sourceDraft && (
