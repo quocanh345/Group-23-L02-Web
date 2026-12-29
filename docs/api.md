@@ -384,6 +384,8 @@ Thất bại: `302` về `{CORS_ORIGIN}/login?oauthError=<mã>`:
 | `account_locked`   | Tài khoản bị khóa                                   |
 | `failed`           | Gọi Google lỗi, quá 10 giây, hoặc lỗi khác          |
 
+Khi `NODE_ENV=production`, nếu `CORS_ORIGIN` hoặc `GOOGLE_REDIRECT_URI` ghi `http://` với địa chỉ khác `localhost`, server tự dùng `https://` thay vào. Cách này áp dụng cho cả địa chỉ gửi Google, các lần chuyển trang ở trên và liên kết trong email quên mật khẩu. Lý do: ở production, cookie chỉ gửi qua `https://`.
+
 ---
 
 ### Đăng xuất

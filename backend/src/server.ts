@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser'
 import type { Request, Response } from 'express'
 
 import { errorHandler } from './middlewares/error.middleware.js'
+import { getFrontendOrigin } from './lib/frontend.js'
 
 const app = express()
 const port = Number(process.env.PORT) || 3000
@@ -14,7 +15,7 @@ const port = Number(process.env.PORT) || 3000
 //CORS: cho phép Frontend gọi Backend
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: getFrontendOrigin(),
     credentials: true,
   }),
 )

@@ -223,6 +223,29 @@ Lưu ý:
 - Đăng nhập xong, backend chuyển về địa chỉ trong `CORS_ORIGIN` (mặc định `http://localhost:5173`).
 - Client secret là bí mật như key AI: không commit, không dán lên issue hay PR.
 
+**Khi chạy trên tên miền** (bản demo ở `https://eduquiz.id.vn`, frontend và backend chung tên miền):
+
+1. Trên Google Cloud Console, thêm địa chỉ sau vào **Authorized redirect URIs** của cùng client. Giữ lại địa chỉ `localhost` để vẫn thử được trên máy.
+
+   ```text
+   https://eduquiz.id.vn/api/auth/google/callback
+   ```
+
+2. `backend/.env` trên máy chạy tên miền, rồi khởi động lại backend:
+
+   ```dotenv
+   NODE_ENV=production
+   CORS_ORIGIN=https://eduquiz.id.vn
+   GOOGLE_REDIRECT_URI=https://eduquiz.id.vn/api/auth/google/callback
+   ```
+
+   `frontend/.env` đặt `VITE_API_URL=/` để frontend gọi API trên cùng tên miền.
+
+3. Bật tự chuyển `http://` sang `https://` ở nơi quản lý tên miền (Cloudflare: **SSL/TLS** → **Edge Certificates** → **Always Use HTTPS**). Ở production, cookie đăng nhập chỉ gửi qua `https://`, nên ai mở bằng `http://` sẽ không đăng nhập được.
+4. Người dùng lúc demo phải có email trong **Test users**, hoặc bấm **Publish app** ở mục **Audience** để mọi tài khoản Google đều đăng nhập được.
+
+Ở production, nếu `CORS_ORIGIN` hoặc `GOOGLE_REDIRECT_URI` lỡ ghi `http://` (trừ `localhost`), backend tự dùng `https://` và in cảnh báo `[Cấu hình] ...` trong log. Thấy cảnh báo này thì sửa lại `.env`.
+
 **Chạy thử:** mở `http://localhost:5173/login`, bấm **Đăng nhập bằng Google**, chọn tài khoản. Vào được trang Danh sách môn là chạy được. Nếu không được:
 
 | Hiện tượng                                                               | Nguyên nhân                                                        |

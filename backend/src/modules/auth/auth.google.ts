@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import jwt from 'jsonwebtoken'
+import { toPublicUrl } from '../../lib/public-url.js'
 
 // Đăng nhập bằng Google theo OAuth 2.0 Authorization Code + PKCE.
 // Tài liệu: https://developers.google.com/identity/protocols/oauth2/web-server
@@ -52,7 +53,11 @@ export const getGoogleConfig = (): GoogleConfig | null => {
     return null
   }
 
-  return { clientId, clientSecret, redirectUri }
+  return {
+    clientId,
+    clientSecret,
+    redirectUri: toPublicUrl('GOOGLE_REDIRECT_URI', redirectUri),
+  }
 }
 
 // state chống giả mạo yêu cầu; codeVerifier/codeChallenge là cặp PKCE (S256)
