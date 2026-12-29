@@ -30,11 +30,19 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
+export type AiSolutionStatus = 'solved' | 'insufficient_context'
+export type AiSolutionDetailLevel = 'concise' | 'detailed'
+
 export interface SolveQuestionResult {
   questionId: number
-  suggestedOptionId: number
+  status: AiSolutionStatus
+  suggestedOptionId: number | null
   explanation: string
-  matchesSavedAnswer: boolean
+  matchesSavedAnswer: boolean | null
+  detailLevel: AiSolutionDetailLevel
+  model: string | null
+  cached: boolean
+  updatedAt: string | null
   quota: AiQuota
 }
 
@@ -56,6 +64,7 @@ export interface SolveDraftInput {
   content: string
   options: { content: string }[]
   hasImage?: boolean
+  images?: string[]
 }
 
 export interface SolveDraftItem {
@@ -70,8 +79,6 @@ export interface SolveDraftsResult {
   results: SolveDraftItem[]
   quota: AiQuota
 }
-
-export type AiSolutionDetailLevel = 'concise' | 'detailed'
 
 export interface SavedAiSolution {
   questionId: number

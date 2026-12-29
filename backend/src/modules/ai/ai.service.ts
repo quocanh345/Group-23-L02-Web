@@ -2,6 +2,21 @@ import * as z from 'zod'
 import { AppError } from '../../lib/errors.js'
 import { buildSystemPrompt } from './ai.prompt.js'
 
+export type AiMessageContentPart =
+  | { type: 'text'; text: string }
+  | {
+      type: 'image_url'
+      image_url: {
+        url: string
+      }
+    }
+
+export type AiUserInput = string | AiMessageContentPart[]
+
+export type CallAiOptions = {
+  requireVision?: boolean
+}
+
 const envelope = z.object({
   choices: z
     .array(
@@ -19,16 +34,90 @@ const providerError = () =>
 class InvalidOutput extends Error {}
 class Unavailable extends Error {}
 
+type ProviderName = 'Gemini' | 'Groq'
+
 type Provider = {
+  name: ProviderName
   url: string
   key?: string
   model?: string
+  supportsVision: boolean
+  maxImagesPerCall: number
 }
 
-async function requestText(
+function parseOptionalBoolean(value?: string): boolean | undefined {
+  const normalized = value?.trim().toLowerCase()
+  if (normalized === 'true' || normalized === '1') return true
+  if (normalized === 'false' || normalized === '0') return false
+  return undefined
+}
+
+function detectGeminiVision(model?: string): boolean {
+  const override = parseOptionalBoolean(process.env.GEMINI_VISION_ENABLED)
+  if (override !== undefined) return override
+
+  const trimmed = model?.trim()
+  if (!trimmed) return false
+
+  return /^(?:models\/)?(?:gemini-(?:1\.5|2|2\.5|3)|gemma-3)/i.test(trimmed)
+}
+
+function detectGroqVision(model?: string): boolean {
+  const override = parseOptionalBoolean(process.env.GROQ_VISION_ENABLED)
+  if (override !== undefined) return override
+
+  const trimmed = model?.trim()
+  if (!trimmed) return false
+
+  return /(?:vision|llama-4-(?:scout|maverick))/i.test(trimmed)
+}
+
+function getAllProviders(): Provider[] {
+  return [
+    {
+      name: 'Gemini',
+      url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+      key: process.env.AI_API_KEY,
+      model: process.env.GEMINI_MODEL,
+      supportsVision: detectGeminiVision(process.env.GEMINI_MODEL),
+      maxImagesPerCall: 6,
+    },
+    {
+      name: 'Groq',
+      url: 'https://api.groq.com/openai/v1/chat/completions',
+      key: process.env.GROQ_API_KEY,
+      model: process.env.GROQ_MODEL,
+      supportsVision: detectGroqVision(process.env.GROQ_MODEL),
+      maxImagesPerCall: 3,
+    },
+  ]
+}
+
+function getEligibleProviders(requireVision: boolean): Provider[] {
+  return getAllProviders().filter((provider) => {
+    const configured = Boolean(provider.key?.trim() && provider.model?.trim())
+    if (!configured) return false
+    return requireVision ? provider.supportsVision : true
+  })
+}
+
+export function hasVisionProvider(): boolean {
+  return getEligibleProviders(true).length > 0
+}
+
+export function getVisionMaxImagesPerCall(): number {
+  const visionProviders = getEligibleProviders(true)
+  if (visionProviders.length === 0) return 0
+  // Lấy mức an toàn nhỏ nhất trong các provider Vision đang bật để fallback không vượt giới hạn
+  return Math.min(
+    ...visionProviders.map((provider) => provider.maxImagesPerCall),
+  )
+}
+
+async function requestCompletion(
   provider: Provider,
   system: string,
-  input: string,
+  input: AiUserInput,
   signal: AbortSignal,
 ) {
   if (!provider.key?.trim() || !provider.model?.trim()) {
@@ -103,93 +192,91 @@ async function requestText(
 
 export async function callAiJsonWithMeta<T>(
   task: string,
-  input: string,
+  input: AiUserInput,
   schema: z.ZodType<T>,
+  options: CallAiOptions = {},
 ): Promise<{ data: T; model: string }> {
-  const gemini: Provider = {
-    url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    key: process.env.AI_API_KEY,
-    model: process.env.GEMINI_MODEL,
-  }
+  const requireVision = options.requireVision ?? false
+  const providers = getEligibleProviders(requireVision)
 
-  const groq: Provider = {
-    url: 'https://api.groq.com/openai/v1/chat/completions',
-    key: process.env.GROQ_API_KEY,
-    model: process.env.GROQ_MODEL,
+  if (providers.length === 0) {
+    console.error(
+      '[AI]',
+      requireVision ? 'NO_VISION_PROVIDER' : 'NO_CONFIGURED_PROVIDER',
+    )
+    throw providerError()
   }
 
   const deadline = AbortSignal.timeout(60_000)
-  const hasGroq = Boolean(groq.key?.trim() && groq.model?.trim())
 
-  const geminiSignal = hasGroq
-    ? AbortSignal.any([deadline, AbortSignal.timeout(40_000)])
-    : deadline
+  for (let index = 0; index < providers.length && !deadline.aborted; index++) {
+    const provider = providers[index]
+    const hasFallback = index < providers.length - 1
+    const providerSignal = hasFallback
+      ? AbortSignal.any([deadline, AbortSignal.timeout(40_000)])
+      : deadline
 
-  let provider = gemini
-  let retry = false
+    let retry = false
 
-  while (!deadline.aborted) {
-    const signal = provider === gemini ? geminiSignal : deadline
-
-    try {
-      const raw = await requestText(
-        provider,
-        buildSystemPrompt(task, retry),
-        input,
-        signal,
-      )
-
-      let json: unknown
+    while (!deadline.aborted) {
       try {
-        json = JSON.parse(raw)
-      } catch {
-        throw new InvalidOutput()
+        const raw = await requestCompletion(
+          provider,
+          buildSystemPrompt(task, retry),
+          input,
+          providerSignal,
+        )
+
+        let json: unknown
+        try {
+          json = JSON.parse(raw)
+        } catch {
+          throw new InvalidOutput()
+        }
+
+        const result = schema.safeParse(json)
+        if (!result.success) throw new InvalidOutput()
+
+        return {
+          data: result.data,
+          model: (provider.model ?? 'unknown').trim().slice(0, 100),
+        }
+      } catch (error) {
+        if (providerSignal.aborted) {
+          console.error('[AI]', provider.name, 'TIMEOUT')
+        } else if (error instanceof InvalidOutput) {
+          console.error('[AI]', provider.name, 'INVALID_OUTPUT', retry ? 2 : 1)
+        } else if (error instanceof Unavailable) {
+          console.error('[AI]', provider.name, error.message || 'UNAVAILABLE')
+        } else {
+          console.error('[AI]', provider.name, 'REQUEST_FAILED')
+        }
+
+        if (deadline.aborted) throw providerError()
+
+        if (error instanceof InvalidOutput && !retry) {
+          retry = true
+          continue
+        }
+
+        if (error instanceof Unavailable && hasFallback) {
+          break
+        }
+
+        throw providerError()
       }
-
-      const result = schema.safeParse(json)
-      if (!result.success) throw new InvalidOutput()
-
-      return {
-        data: result.data,
-        model: (provider.model ?? 'unknown').trim().slice(0, 100),
-      }
-    } catch (error) {
-      const name = provider === gemini ? 'Gemini' : 'Groq'
-
-      if (signal.aborted) {
-        console.error('[AI]', name, 'TIMEOUT')
-      } else if (error instanceof InvalidOutput) {
-        console.error('[AI]', name, 'INVALID_OUTPUT', retry ? 2 : 1)
-      } else if (error instanceof Unavailable) {
-        console.error('[AI]', name, error.message || 'UNAVAILABLE')
-      } else {
-        console.error('[AI]', name, 'REQUEST_FAILED')
-      }
-
-      if (deadline.aborted) throw providerError()
-
-      if (error instanceof InvalidOutput && !retry) {
-        retry = true
-        continue
-      }
-
-      if (error instanceof Unavailable && provider === gemini && hasGroq) {
-        provider = groq
-        retry = false
-        continue
-      }
-
-      throw providerError()
     }
   }
+
   throw providerError()
 }
 
 export async function callAiJson<T>(
   task: string,
-  input: string,
+  input: AiUserInput,
   schema: z.ZodType<T>,
+  options: CallAiOptions = {},
 ): Promise<T> {
-  const { data } = await callAiJsonWithMeta(task, input, schema)
+  const { data } = await callAiJsonWithMeta(task, input, schema, options)
   return data
 }

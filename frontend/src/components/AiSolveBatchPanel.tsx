@@ -1,3 +1,4 @@
+import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useEffect, useRef, useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveBatchItem } from '../api/ai'
@@ -16,43 +17,11 @@ interface Props {
 
 type Scope = 'selected' | 'missing' | 'all'
 
-const MAX_BATCH_SIZE = 10
-const MAX_BATCH_CHARS = 20000
-
 function questionLength(question: Question): number {
   return (
     question.content.length +
     question.options.reduce((total, option) => total + option.content.length, 0)
   )
-}
-
-function createBatches(questions: SetQuestion[]): SetQuestion[][] {
-  const batches: SetQuestion[][] = []
-  let current: SetQuestion[] = []
-  let currentChars = 0
-
-  for (const question of questions) {
-    const chars = questionLength(question)
-
-    if (
-      current.length > 0 &&
-      (current.length >= MAX_BATCH_SIZE ||
-        currentChars + chars > MAX_BATCH_CHARS)
-    ) {
-      batches.push(current)
-      current = []
-      currentChars = 0
-    }
-
-    current.push(question)
-    currentChars += chars
-  }
-
-  if (current.length > 0) {
-    batches.push(current)
-  }
-
-  return batches
 }
 
 export default function AiSolveBatchPanel({
@@ -183,9 +152,11 @@ export default function AiSolveBatchPanel({
           (question) =>
             selectedIds.includes(question.id) && canSendToAi(question),
         )
-      : eligible
+      : scope === 'all'
+        ? questions.filter(canSendToAi)
+        : eligible
 
-  const batches = createBatches(targetQuestions)
+  const batches = createAiBatches(targetQuestions, questionLength)
 
   function toggleSelected(id: number) {
     setSelectedIds((current) =>
@@ -422,7 +393,7 @@ export default function AiSolveBatchPanel({
         questionLength(question) <= MAX_BATCH_CHARS,
     )
 
-    const retryBatches = createBatches(failedQuestions)
+    const retryBatches = createAiBatches(failedQuestions, questionLength)
 
     if (retryBatches.length === 0) return
 
@@ -438,17 +409,7 @@ export default function AiSolveBatchPanel({
   }
 
   const sortedResults = questions
-    .filter((question) => {
-      const result = results[question.id]
-
-      if (!result) return false
-
-      // Luôn hiển thị đề xuất sai khác để người dùng xem xét.
-      if (result.matchesSavedAnswer === false) return true
-
-      // Các kết quả đã có giải thích chính thức thì không cần hiện lại.
-      return !question.explanation?.trim()
-    })
+    .filter((question) => !!results[question.id])
     .map((question) => ({
       question,
       result: results[question.id],
@@ -540,7 +501,7 @@ export default function AiSolveBatchPanel({
                 checked={scope === 'all'}
                 onChange={() => setScope('all')}
               />
-              Toàn đề (bỏ qua câu đã có lời giải)
+              Toàn đề (dùng lại kết quả AI đã có ở mức này)
             </label>
           </div>
         </fieldset>

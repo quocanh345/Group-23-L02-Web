@@ -1,3 +1,4 @@
+import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useRef, useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveDraftItem } from '../api/ai'
@@ -23,9 +24,6 @@ type StoredResult = {
   result: SolveDraftItem
 }
 
-const MAX_COUNT = 10
-const MAX_CHARS = 20000
-
 function getLength(draft: QuestionDraft): number {
   return (
     draft.question.content.length +
@@ -38,7 +36,7 @@ function canSend(draft: QuestionDraft): boolean {
 
   return (
     countCorrectAnswers(question) === 0 &&
-    draft.images.length === 0 &&
+    draft.suggestedImages.length === 0 &&
     question.content.trim().length >= 1 &&
     question.content.trim().length <= 5000 &&
     question.options.length >= 2 &&
@@ -48,34 +46,12 @@ function canSend(draft: QuestionDraft): boolean {
         option.content.trim().length >= 1 &&
         option.content.trim().length <= 1000,
     ) &&
-    getLength(draft) <= MAX_CHARS
+    getLength(draft) <= MAX_BATCH_CHARS
   )
 }
 
-function createGroups(drafts: QuestionDraft[]): QuestionDraft[][] {
-  const groups: QuestionDraft[][] = []
-  let group: QuestionDraft[] = []
-  let chars = 0
-
-  for (const draft of drafts) {
-    const nextLength = getLength(draft)
-
-    if (
-      group.length > 0 &&
-      (group.length >= MAX_COUNT || chars + nextLength > MAX_CHARS)
-    ) {
-      groups.push(group)
-      group = []
-      chars = 0
-    }
-
-    group.push(draft)
-    chars += nextLength
-  }
-
-  if (group.length > 0) groups.push(group)
-
-  return groups
+function createGroups(drafts: QuestionDraft[]) {
+  return createAiBatches(drafts, getLength)
 }
 
 export default function AiSolveDraftPanel({
@@ -168,6 +144,7 @@ export default function AiSolveDraftPanel({
                 content: option.content,
               })),
               hasImage: draft.images.length > 0,
+              images: draft.images,
             })),
           )
 
@@ -247,8 +224,8 @@ export default function AiSolveDraftPanel({
       {missing.length > candidates.length && (
         <p role="status">
           Có {missing.length - candidates.length} câu chưa đủ điều kiện gửi AI
-          (ví dụ: có ảnh, thiếu nội dung hoặc lựa chọn không hợp lệ). Vui lòng
-          chỉnh sửa thủ công.
+          (ví dụ: ảnh chưa duyệt, thiếu nội dung hoặc lựa chọn không hợp lệ).
+          Vui lòng chỉnh sửa thủ công.
         </p>
       )}
 

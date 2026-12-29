@@ -19,6 +19,8 @@ interface QuestionDraftReviewProps {
   onDelete: (id: string) => void
   /** Có khi bản nháp được tạo từ PDF: mở trang gốc để đối chiếu và cắt ảnh. */
   onOpenSource?: (id: string) => void
+  onConfirmSuggestedImages?: (id: string) => void
+  onDismissSuggestedImages?: (id: string) => void
 }
 
 const filters: {
@@ -41,6 +43,8 @@ export default function QuestionDraftReview({
   onUpdate,
   onDelete,
   onOpenSource,
+  onConfirmSuggestedImages,
+  onDismissSuggestedImages,
 }: QuestionDraftReviewProps) {
   const [filter, setFilter] = useState<DraftFilter>('all')
 
@@ -159,6 +163,59 @@ export default function QuestionDraftReview({
                     loading="lazy"
                   />
                 ))}
+              </div>
+            )}
+
+            {draft.suggestedImages.length > 0 && (
+              <div className="draft-suggested-box" role="region">
+                <p className="draft-suggested-title">
+                  Ảnh tự phát hiện từ PDF ({draft.suggestedImages.length}) — chờ
+                  xác nhận
+                </p>
+
+                <div className="draft-images">
+                  {draft.suggestedImages.map((image, imageIndex) => (
+                    <img
+                      key={imageIndex}
+                      src={image}
+                      alt={`Ảnh đề xuất ${imageIndex + 1} của câu ${number}`}
+                      loading="lazy"
+                    />
+                  ))}
+                </div>
+
+                <div className="draft-suggested-actions">
+                  {onConfirmSuggestedImages && (
+                    <button
+                      type="button"
+                      className="draft-suggested-confirm"
+                      disabled={disabled || editingId !== null}
+                      onClick={() => onConfirmSuggestedImages(draft.id)}
+                    >
+                      ✓ Xác nhận ảnh
+                    </button>
+                  )}
+
+                  {onOpenSource && (
+                    <button
+                      type="button"
+                      disabled={disabled || editingId !== null}
+                      onClick={() => onOpenSource(draft.id)}
+                    >
+                      ✂ Cắt lại
+                    </button>
+                  )}
+
+                  {onDismissSuggestedImages && (
+                    <button
+                      type="button"
+                      disabled={disabled || editingId !== null}
+                      onClick={() => onDismissSuggestedImages(draft.id)}
+                    >
+                      ✕ Bỏ đề xuất
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
