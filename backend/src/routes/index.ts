@@ -4,6 +4,7 @@ import authRouter from '../modules/auth/auth.routes.js'
 import subjectRouter from '../modules/subjects/subject.routes.js'
 import questionRouter from '../modules/questions/question.routes.js'
 import questionSetRouter from '../modules/question-sets/question-set.routes.js'
+import sharedSetRouter from '../modules/question-sets/shared-set.routes.js'
 import attemptRouter from '../modules/attempts/attempt.routes.js'
 import adminRouter from '../modules/admin/admin.routes.js'
 import statRouter from '../modules/stats/stat.routes.js'
@@ -20,6 +21,8 @@ indexRouter.use('/subjects', subjectRouter)
 indexRouter.use('/questions', questionRouter)
 
 indexRouter.use('/question-sets', questionSetRouter)
+
+indexRouter.use('/shared-sets', sharedSetRouter)
 
 indexRouter.use('/attempts', attemptRouter)
 

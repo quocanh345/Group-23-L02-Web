@@ -13,6 +13,7 @@ import SubjectDetailPage from '../pages/SubjectDetailPage'
 import QuestionBankPage from '../pages/QuestionBankPage'
 import QuestionSetsPage from '../pages/QuestionSetsPage'
 import QuestionSetDetailPage from '../pages/QuestionSetDetailPage'
+import SharedQuestionSetPage from '../pages/SharedQuestionSetPage'
 import AdminUsersPage from '../pages/AdminUsersPage'
 import AdminDashboardPage from '../pages/AdminDashboardPage'
 import StartAttemptPage from '../pages/StartAttemptPage'
@@ -66,6 +67,8 @@ export default function AppRouter() {
             path="/question-sets/:setId"
             element={<QuestionSetDetailPage />}
           />
+
+          <Route path="/shared/:code" element={<SharedQuestionSetPage />} />
 
           <Route path="/exams/manual" element={<ManualExamPage />} />
 

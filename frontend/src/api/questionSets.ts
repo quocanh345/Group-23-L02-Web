@@ -4,8 +4,10 @@ import type {
   PaginatedRespone,
   QuestionSet,
   QuestionSetSummary,
+  QuestionSetShareInfo,
   QuestionSetType,
   QuestionInput,
+  SharedQuestionSetPreview,
 } from './types'
 
 export type QuestionSetSort = 'title' | '-title' | 'createdAt' | '-createdAt'
@@ -31,6 +33,12 @@ export interface ImportQuestionInput extends QuestionInput {
 export interface ImportQuestionSetInput {
   title: string
   questions: ImportQuestionInput[]
+}
+
+export interface CloneSharedSetInput {
+  subjectId?: number
+  newSubjectName?: string
+  title?: string
 }
 
 export const questionSetsApi = {
@@ -90,5 +98,41 @@ export const questionSetsApi = {
     return apiRequest<void>(`/api/question-sets/${id}`, {
       method: 'DELETE',
     })
+  },
+
+  // POST /api/question-sets/:id/share
+  share(id: number, options: { regenerate?: boolean } = {}) {
+    return apiRequest<ApiRespone<QuestionSetShareInfo>>(
+      `/api/question-sets/${id}/share`,
+      {
+        method: 'POST',
+        body: options,
+      },
+    )
+  },
+
+  // DELETE /api/question-sets/:id/share
+  unshare(id: number) {
+    return apiRequest<void>(`/api/question-sets/${id}/share`, {
+      method: 'DELETE',
+    })
+  },
+
+  // GET /api/shared-sets/:code
+  getShared(code: string) {
+    return apiRequest<ApiRespone<SharedQuestionSetPreview>>(
+      `/api/shared-sets/${encodeURIComponent(code)}`,
+    )
+  },
+
+  // POST /api/shared-sets/:code/clone
+  cloneShared(code: string, data: CloneSharedSetInput) {
+    return apiRequest<ApiRespone<QuestionSet>>(
+      `/api/shared-sets/${encodeURIComponent(code)}/clone`,
+      {
+        method: 'POST',
+        body: data,
+      },
+    )
   },
 }
