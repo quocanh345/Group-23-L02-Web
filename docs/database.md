@@ -14,6 +14,7 @@ erDiagram
     users ||--o{ attempts : "làm bài"
     users ||--o{ ai_usage : "gọi AI"
     users ||--o{ password_reset_tokens : "xin đặt lại mật khẩu"
+    users ||--o{ study_tasks : "lập kế hoạch"
     subjects ||--o{ questions : "chứa"
     subjects ||--o{ question_sets : "chứa"
     question_sets ||--o{ set_questions : "gồm"
@@ -125,6 +126,16 @@ answer_options |o--o{ question_ai_solutions : "được AI đề xuất"
     timestamptz created_at
     timestamptz updated_at
 }
+    study_tasks {
+        int id PK
+        int user_id FK "users.id"
+        varchar date "YYYY-MM-DD, tối đa 10"
+        varchar title "tối đa 300"
+        varchar time "HH:mm, tối đa 5"
+        boolean completed "mặc định false"
+        timestamptz created_at
+        timestamptz updated_at
+    }
 ```
 
 Ký hiệu quan hệ: `||` đúng 1, `|o` 0 hoặc 1, `o{` 0 hoặc nhiều, `|{` 1 hoặc nhiều.
@@ -145,6 +156,7 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 | `attempt_answers`       | `AttemptAnswer`      | Một câu đã trả lời trong một lần làm bài                   |
 | `ai_usage`              | `AiUsage`            | Một lần gọi AI thành công, dùng để giới hạn lượt theo ngày |
 | `password_reset_tokens` | `PasswordResetToken` | Một mã đặt lại mật khẩu đã cấp cho một tài khoản           |
+| `study_tasks`           | `StudyTask`          | Một công việc trong thời gian biểu học tập của người dùng  |
 
 ## Kiểu dữ liệu
 
@@ -168,6 +180,9 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 | `question_sets.share_code`         | `varchar(32)`  |
 | `questions.topic`                  | `varchar(100)` |
 | `password_reset_tokens.token_hash` | `char(64)`     |
+| `study_tasks.date`                 | `varchar(10)`  |
+| `study_tasks.title`                | `varchar(300)` |
+| `study_tasks.time`                 | `varchar(5)`   |
 
 Các cột chuỗi còn lại dùng `text`. Giới hạn độ dài khi nhận dữ liệu từ người dùng (ví dụ nội dung câu hỏi tối đa 5000 ký tự) do API kiểm tra, ghi ở `docs/api.md`.
 
@@ -237,6 +252,7 @@ Hệ quả cần nhớ khi viết code:
 | `ai_usage`              | `(user_id, created_at)` | Đếm lượt AI trong ngày              |
 | `password_reset_tokens` | `user_id`               | Vô hiệu các mã cũ của một người     |
 | `password_reset_tokens` | `expires_at`            | Dọn các mã hết hạn                  |
+| `study_tasks`           | `(user_id, date)`       | Lấy danh sách công việc theo ngày   |
 
 Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo chỉ mục.
 

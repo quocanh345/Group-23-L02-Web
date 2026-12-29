@@ -1,12 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { ArrowLeft, RotateCcw, Sparkles } from 'lucide-react'
+import { aiApi, type SavedAiSolution } from '../api/ai'
 import { attemptsApi } from '../api/attempts'
 import type { AttemptDetails } from '../api/types'
+import AiExplainBox from '../components/AiExplainBox'
 import QuestionImages from '../components/QuestionImages'
 
-type ReviewFilter = 'all' | 'wrong'
+type ReviewFilter = 'all' | 'wrong' | 'correct'
 
 const PAGE_SIZE = 5
+
+const scoreFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
+
+function formatDuration(startedAt: string, submittedAt: string | null): string {
+  if (!submittedAt) return '—'
+  const totalSec = Math.max(
+    0,
+    Math.round(
+      (new Date(submittedAt).getTime() - new Date(startedAt).getTime()) / 1000,
+    ),
+  )
+  const hours = Math.floor(totalSec / 3600)
+  const minutes = Math.floor((totalSec % 3600) / 60)
+  const seconds = totalSec % 60
+  if (hours > 0) return `${hours}g ${minutes}p ${seconds}s`
+  if (minutes > 0) return `${minutes} phút ${seconds} giây`
+  return `${seconds} giây`
+}
 
 export default function AttemptResultPage() {
   const { id } = useParams<{ id: string }>()
@@ -17,6 +38,9 @@ export default function AttemptResultPage() {
   const attemptId = validId ? Number(id) : null
 
   const [attempt, setAttempt] = useState<AttemptDetails | null>(null)
+  const [savedSolutions, setSavedSolutions] = useState<
+    Record<number, SavedAiSolution>
+  >({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<ReviewFilter>('all')
@@ -32,6 +56,7 @@ export default function AttemptResultPage() {
       setLoading(true)
       setError('')
       setAttempt(null)
+      setSavedSolutions({})
 
       try {
         const response = await attemptsApi.getById(attemptId!)
@@ -39,6 +64,23 @@ export default function AttemptResultPage() {
         if (cancelled) return
 
         setAttempt(response.data)
+
+        // Tải sẵn các lời giải AI đã lưu trong cache (không trừ quota)
+        if (response.data.status === 'submitted') {
+          aiApi
+            .getSavedSolutions(response.data.set.id)
+            .then((solResponse) => {
+              if (cancelled) return
+              const map: Record<number, SavedAiSolution> = {}
+              for (const item of solResponse.data.results) {
+                map[item.questionId] = item
+              }
+              setSavedSolutions(map)
+            })
+            .catch(() => {
+              // Không cản trở xem kết quả nếu lỗi đọc cache AI
+            })
+        }
       } catch (err) {
         if (cancelled) return
 
@@ -67,7 +109,15 @@ export default function AttemptResultPage() {
   }
 
   if (loading) {
-    return <p role="status">Đang tải kết quả bài làm...</p>
+    return (
+      <section className="attempt-result-page" role="status">
+        <div className="ux-skeleton-card">
+          <div className="ux-skeleton-line w-60" />
+          <div className="ux-skeleton-line w-100" />
+          <div className="ux-skeleton-line w-75" />
+        </div>
+      </section>
+    )
   }
 
   if (error) {
@@ -78,6 +128,7 @@ export default function AttemptResultPage() {
         </p>
         <button
           type="button"
+          className="ux-btn-secondary"
           onClick={() => setRefreshKey((value) => value + 1)}
         >
           Thử lại
@@ -95,7 +146,9 @@ export default function AttemptResultPage() {
       <section className="attempt-result-page">
         <h1>Bài làm chưa được nộp</h1>
         <p>Bạn cần hoàn thành bài trước khi xem kết quả.</p>
-        <Link to={`/attempts/${attempt.id}`}>Tiếp tục làm bài</Link>
+        <Link to={`/attempts/${attempt.id}`} className="ux-btn-primary">
+          Tiếp tục làm bài
+        </Link>
       </section>
     )
   }
@@ -107,10 +160,17 @@ export default function AttemptResultPage() {
   const wrongQuestions = questions.filter(
     (question) => question.isCorrect !== true,
   )
+  const correctQuestions = questions.filter(
+    (question) => question.isCorrect === true,
+  )
 
-  const displayedQuestions = filter === 'wrong' ? wrongQuestions : questions
+  const displayedQuestions =
+    filter === 'wrong'
+      ? wrongQuestions
+      : filter === 'correct'
+        ? correctQuestions
+        : questions
 
-  // Phân trang sau khi lọc câu hỏi
   const totalPages = Math.max(
     1,
     Math.ceil(displayedQuestions.length / PAGE_SIZE),
@@ -123,48 +183,122 @@ export default function AttemptResultPage() {
     safePage * PAGE_SIZE,
   )
 
+  const correctTotal = attempt.correctCount ?? correctQuestions.length
+  const accuracyPercent =
+    attempt.totalQuestions > 0
+      ? Math.round((correctTotal / attempt.totalQuestions) * 100)
+      : 0
+  const ringRadius = 46
+  const ringCircumference = 2 * Math.PI * ringRadius
+
   return (
     <section className="attempt-result-page">
-      <header className="attempt-result-header">
-        <div>
-          <h1>Kết quả bài làm</h1>
-          <p>{attempt.set.title}</p>
-          <p>Chế độ: {attempt.mode === 'practice' ? 'Ôn tập' : 'Thi thử'}</p>
+      <div className="ux-result-top-nav">
+        <Link to="/history" className="ux-back-link">
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Về lịch sử làm bài</span>
+        </Link>
+      </div>
+
+      <header className="attempt-result-header ux-result-hero">
+        <div className="ux-result-hero-left">
+          <div className="ux-result-ring" aria-hidden="true">
+            <svg viewBox="0 0 108 108">
+              <circle
+                className="home-score-track"
+                cx="54"
+                cy="54"
+                r={ringRadius}
+              />
+              <circle
+                className="home-score-value"
+                cx="54"
+                cy="54"
+                r={ringRadius}
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={
+                  ringCircumference * (1 - accuracyPercent / 100)
+                }
+              />
+            </svg>
+            <div className="ux-result-ring-label">
+              <strong>
+                {attempt.score !== null
+                  ? scoreFormat.format(attempt.score)
+                  : '—'}
+              </strong>
+              <span>/10</span>
+            </div>
+          </div>
+
+          <div>
+            <div className="ux-result-badges">
+              <span className="attempt-result-status">Đã nộp bài</span>
+              <span className="ux-pill ux-pill-neutral">
+                {attempt.mode === 'practice' ? 'Ôn tập' : 'Thi thử'}
+              </span>
+            </div>
+            <h1>{attempt.set.title}</h1>
+            <p>
+              Đúng <strong>{correctTotal}</strong>/{attempt.totalQuestions} câu
+              ({accuracyPercent}%) • Thời gian:{' '}
+              <strong>
+                {formatDuration(attempt.startedAt, attempt.submittedAt)}
+              </strong>
+            </p>
+          </div>
         </div>
 
-        <span className="attempt-result-status">Đã nộp bài</span>
+        <div className="ux-result-actions">
+          {wrongQuestions.length > 0 && (
+            <Link
+              to={`/exams/ai?mode=review&subjectId=${attempt.set.subjectId}`}
+              className="ux-btn-primary"
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              <span>Ôn lại câu sai ({wrongQuestions.length})</span>
+            </Link>
+          )}
+
+          <Link
+            to={`/exams/start?subjectId=${attempt.set.subjectId}&setId=${attempt.set.id}`}
+            className="ux-btn-secondary"
+          >
+            <RotateCcw size={16} aria-hidden="true" />
+            <span>Làm lại đề</span>
+          </Link>
+        </div>
       </header>
 
       <div className="attempt-result-summary">
         <div className="attempt-result-stat">
           <span>Điểm số</span>
           <strong>
-            {attempt.score !== null
-              ? attempt.score.toLocaleString('vi-VN', {
-                  maximumFractionDigits: 2,
-                })
-              : '—'}
+            {attempt.score !== null ? scoreFormat.format(attempt.score) : '—'}
             /10
           </strong>
         </div>
 
         <div className="attempt-result-stat">
           <span>Số câu đúng</span>
-          <strong>{attempt.correctCount ?? '—'}</strong>
+          <strong>
+            {correctTotal}/{attempt.totalQuestions}
+          </strong>
         </div>
 
         <div className="attempt-result-stat">
-          <span>Tổng số câu</span>
-          <strong>{attempt.totalQuestions}</strong>
+          <span>Câu sai / chưa làm</span>
+          <strong>{wrongQuestions.length}</strong>
         </div>
       </div>
 
       <div className="attempt-result-review">
         <div className="attempt-result-review-heading">
-          <h2>Xem lại bài làm</h2>
+          <h2>Xem lại bài làm &amp; Trợ lý AI</h2>
           <p>
-            Xem đáp án đúng và mở phần Chi tiết để đọc lời giải thích của từng
-            câu hỏi.
+            So sánh đáp án của bạn với đáp án đúng và bấm{' '}
+            <strong>&ldquo;Hỏi AI giải thích&rdquo;</strong> ngay trên từng câu
+            nếu cần phân tích sâu hơn.
           </p>
         </div>
 
@@ -186,12 +320,29 @@ export default function AttemptResultPage() {
           >
             Câu sai / chưa làm ({wrongQuestions.length})
           </button>
+
+          <button
+            type="button"
+            aria-pressed={filter === 'correct'}
+            className={filter === 'correct' ? 'active' : ''}
+            onClick={() => handleFilterChange('correct')}
+          >
+            Câu đúng ({correctQuestions.length})
+          </button>
         </div>
 
         {displayedQuestions.length === 0 ? (
           <div className="attempt-result-empty">
-            <h3>Không có câu sai hoặc chưa làm!</h3>
-            <p>Bạn đã trả lời đúng tất cả câu hỏi.</p>
+            <h3>
+              {filter === 'wrong'
+                ? 'Không có câu sai hoặc chưa làm!'
+                : 'Không có câu hỏi nào khớp bộ lọc này.'}
+            </h3>
+            <p>
+              {filter === 'wrong'
+                ? 'Xuất sắc! Bạn đã trả lời đúng toàn bộ câu hỏi.'
+                : 'Hãy chọn bộ lọc khác để xem lại bài làm.'}
+            </p>
           </div>
         ) : (
           <>
@@ -216,7 +367,10 @@ export default function AttemptResultPage() {
                   : isCorrect
                     ? 'Chính xác'
                     : 'Chưa chính xác'
-                const correctOption = question.options.find(
+                const sortedOptions = question.options
+                  .slice()
+                  .sort((a, b) => a.position - b.position)
+                const correctOption = sortedOptions.find(
                   (option) => option.id === question.correctOptionId,
                 )
 
@@ -239,39 +393,39 @@ export default function AttemptResultPage() {
                     />
 
                     <div className="attempt-result-options">
-                      {question.options
-                        .slice()
-                        .sort((a, b) => a.position - b.position)
-                        .map((option) => {
-                          const selected =
-                            option.id === question.selectedOptionId
+                      {sortedOptions.map((option, optIdx) => {
+                        const selected = option.id === question.selectedOptionId
 
-                          const correct = option.id === question.correctOptionId
+                        const correct = option.id === question.correctOptionId
 
-                          return (
-                            <div
-                              key={option.id}
-                              className={[
-                                'attempt-result-option',
-                                correct ? 'correct' : '',
-                                selected && !correct ? 'incorrect' : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' ')}
-                            >
-                              <span>
-                                {String.fromCharCode(64 + option.position)}.{' '}
-                                {option.content}
-                              </span>
+                        return (
+                          <div
+                            key={option.id}
+                            className={[
+                              'attempt-result-option',
+                              correct ? 'correct' : '',
+                              selected && !correct ? 'incorrect' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span>
+                              {String.fromCharCode(65 + optIdx)}.{' '}
+                              {option.content}
+                            </span>
 
-                              {correct && <span>Đáp án đúng</span>}
-                            </div>
-                          )
-                        })}
+                            {correct && <span>✓ Đáp án đúng</span>}
+                            {selected && !correct && <span>✗ Bạn chọn</span>}
+                          </div>
+                        )
+                      })}
                     </div>
 
-                    <details className="attempt-result-details">
-                      <summary>Chi tiết</summary>
+                    <details
+                      className="attempt-result-details"
+                      open={!isCorrect}
+                    >
+                      <summary>Chi tiết &amp; Giải thích</summary>
 
                       <div className="attempt-result-details-content">
                         <p>
@@ -281,10 +435,21 @@ export default function AttemptResultPage() {
                             : 'Chưa có dữ liệu'}
                         </p>
 
-                        <p>
-                          <strong>Giải thích: </strong>
-                          {question.explanation || 'Chưa có giải thích.'}
-                        </p>
+                        {question.explanation && (
+                          <p>
+                            <strong>Giải thích sẵn có: </strong>
+                            {question.explanation}
+                          </p>
+                        )}
+
+                        <AiExplainBox
+                          questionId={question.id}
+                          options={sortedOptions}
+                          initialSolution={savedSolutions[question.id] ?? null}
+                          hasOfficialExplanation={Boolean(
+                            question.explanation?.trim(),
+                          )}
+                        />
                       </div>
                     </details>
                   </article>

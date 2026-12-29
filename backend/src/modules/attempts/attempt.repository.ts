@@ -105,7 +105,9 @@ export class AttemptRepository {
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
-          set: { select: { id: true, title: true, type: true } },
+          set: {
+            select: { id: true, subjectId: true, title: true, type: true },
+          },
         },
       })
       const total = await tx.attempt.count({ where })

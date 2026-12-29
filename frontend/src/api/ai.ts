@@ -1,6 +1,8 @@
 import { apiRequest } from './client'
 import type {
   AiQuota,
+  AiSolutionDetailLevel,
+  AiSolutionStatus,
   ApiRespone,
   Difficulty,
   QuestionInput,
@@ -10,6 +12,7 @@ import type {
 export interface CreateReviewSetInput {
   subjectId: number
   title?: string
+  topic?: string
   wrongQuestionCount: number
   newQuestionCount: number
 }
@@ -30,10 +33,9 @@ export interface GenerateQuestionsResult {
   quota: AiQuota
 }
 
-export type AiSolutionStatus = 'solved' | 'insufficient_context'
-export type AiSolutionDetailLevel = 'concise' | 'detailed'
+export type { AiSolutionDetailLevel, AiSolutionStatus }
 
-export interface SolveQuestionResult {
+export interface SavedAiSolution {
   questionId: number
   status: AiSolutionStatus
   suggestedOptionId: number | null
@@ -43,12 +45,15 @@ export interface SolveQuestionResult {
   model: string | null
   cached: boolean
   updatedAt: string | null
+}
+
+export interface SolveQuestionResult extends SavedAiSolution {
   quota: AiQuota
 }
 
 export interface SolveBatchItem {
   questionId: number
-  status: 'solved' | 'insufficient_context'
+  status: AiSolutionStatus
   suggestedOptionId: number | null
   explanation: string
   matchesSavedAnswer: boolean | null
@@ -69,7 +74,7 @@ export interface SolveDraftInput {
 
 export interface SolveDraftItem {
   draftId: string
-  status: 'solved' | 'insufficient_context'
+  status: AiSolutionStatus
   suggestedOptionIndex: number | null
   suggestedLabel: string | null
   explanation: string
@@ -78,18 +83,6 @@ export interface SolveDraftItem {
 export interface SolveDraftsResult {
   results: SolveDraftItem[]
   quota: AiQuota
-}
-
-export interface SavedAiSolution {
-  questionId: number
-  status: 'solved' | 'insufficient_context'
-  suggestedOptionId: number | null
-  explanation: string
-  matchesSavedAnswer: boolean | null
-  detailLevel: AiSolutionDetailLevel
-  model: string
-  cached: boolean
-  updatedAt: string
 }
 
 export interface SavedAiSolutionsResult {
@@ -101,10 +94,13 @@ export const aiApi = {
     return apiRequest<ApiRespone<AiQuota>>('/api/ai/quota')
   },
 
-  solveQuestion(questionId: number) {
+  solveQuestion(
+    questionId: number,
+    detailLevel: AiSolutionDetailLevel = 'concise',
+  ) {
     return apiRequest<ApiRespone<SolveQuestionResult>>('/api/ai/solve', {
       method: 'POST',
-      body: { questionId },
+      body: { questionId, detailLevel },
     })
   },
 
@@ -127,7 +123,7 @@ export const aiApi = {
 
   solveBatch(
     questionIds: number[],
-    detailLevel: 'concise' | 'detailed' = 'concise',
+    detailLevel: AiSolutionDetailLevel = 'concise',
   ) {
     return apiRequest<ApiRespone<SolveBatchResult>>('/api/ai/solve-batch', {
       method: 'POST',

@@ -5,6 +5,18 @@ export type QuestionSource = 'manual' | 'ai'
 export type QuestionSetType = 'manual' | 'ai' | 'review'
 export type AttemptMode = 'practice' | 'exam'
 export type AttemptStatus = 'in_progress' | 'submitted'
+export type AiSolutionDetailLevel = 'concise' | 'detailed'
+export type AiSolutionStatus = 'solved' | 'insufficient_context'
+
+export interface StudyTask {
+  id: number
+  date: string
+  title: string
+  time: string
+  completed: boolean
+  createdAt: string
+  updatedAt: string
+}
 
 export interface User {
   id: number
@@ -113,6 +125,7 @@ export interface AttemptSummary {
   id: number
   set: {
     id: number
+    subjectId: number
     title: string
     type: QuestionSetType
   }
