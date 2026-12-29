@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
-import AiQuotaProvider from '../context/AiQuotaProvider'
-import AiQuotaRing from '../components/AiQuotaRing'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import {
   Activity,
   BarChart3,
   BookOpen,
   CalendarDays,
+  ChevronRight,
   FilePenLine,
   GraduationCap,
   History,
@@ -22,13 +21,59 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import AiQuotaProvider from '../context/AiQuotaProvider'
+import AiQuotaRing from '../components/AiQuotaRing'
 import { useAuth } from '../context/auth-context'
 import {
   APPEARANCE_CHANGE_EVENT,
   loadAppearance,
   toggleThemeMode,
-  type ThemeId,
+  type Appearance,
 } from '../utils/appearance'
+import './MainLayout.css'
+
+const groups = [
+  {
+    title: 'Học tập',
+    items: [
+      { to: '/dashboard', label: 'Trang chủ', icon: Home },
+      { to: '/schedule', label: 'Lịch học', icon: CalendarDays },
+      { to: '/subjects', label: 'Danh sách môn', icon: BookOpen },
+    ],
+  },
+  {
+    title: 'Đề thi',
+    items: [
+      {
+        to: '/exams/ai?mode=document',
+        label: 'Tạo đề bằng AI',
+        icon: Sparkles,
+      },
+      { to: '/exams/manual', label: 'Tạo đề thủ công', icon: FilePenLine },
+      { to: '/exams/start', label: 'Chế độ làm bài', icon: PlayCircle },
+    ],
+  },
+  {
+    title: 'Tiến độ',
+    items: [
+      { to: '/history', label: 'Lịch sử làm bài', icon: History },
+      { to: '/stats', label: 'Thống kê', icon: BarChart3 },
+    ],
+  },
+  {
+    title: 'Quản trị',
+    admin: true,
+    items: [
+      {
+        to: '/admin/dashboard',
+        label: 'Tổng quan quản trị',
+        icon: ShieldCheck,
+      },
+      { to: '/admin', label: 'Quản trị người dùng', icon: Users },
+      { to: '/system-status', label: 'Trạng thái hệ thống', icon: Activity },
+    ],
+  },
+]
 
 function getInitials(name?: string): string {
   if (!name?.trim()) return 'U'
@@ -40,213 +85,206 @@ function getInitials(name?: string): string {
   )
 }
 
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <Link className="sidebar-brand" to="/dashboard" onClick={onNavigate}>
+      <span>
+        <GraduationCap size={24} aria-hidden="true" />
+      </span>
+      EduQuiz
+    </Link>
+  )
+}
+
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, logout, loading } = useAuth()
+  return (
+    <nav className="app-nav" aria-label="Điều hướng chính">
+      {groups.map((group) =>
+        group.admin && user?.role !== 'admin' ? null : (
+          <div key={group.title} className="sidebar-group">
+            <span>{group.title}</span>
+            {group.items.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/admin'}
+                onClick={onNavigate}
+              >
+                <Icon size={19} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </div>
+        ),
+      )}
+      <div className="sidebar-account">
+        <NavLink to="/settings" onClick={onNavigate}>
+          <Settings size={19} aria-hidden="true" />
+          Cài đặt
+        </NavLink>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            onNavigate?.()
+            void logout()
+          }}
+        >
+          <LogOut size={19} aria-hidden="true" />
+          {loading ? 'Đang đăng xuất…' : 'Đăng xuất'}
+        </button>
+      </div>
+    </nav>
+  )
+}
+
+function PageTitle() {
+  const { pathname } = useLocation()
+  const current = groups.find((group) =>
+    group.items.some((item) => item.to.split('?')[0] === pathname),
+  )
+  const title = current?.items.find(
+    (item) => item.to.split('?')[0] === pathname,
+  )?.label
+  const section =
+    current?.title ?? (pathname === '/settings' ? 'Tài khoản' : 'Học tập')
+  const detail = pathname.endsWith('/questions')
+    ? 'Ngân hàng câu hỏi'
+    : pathname.endsWith('/question-sets')
+      ? 'Danh sách đề'
+      : pathname.startsWith('/shared/')
+        ? 'Đề chia sẻ'
+        : pathname.startsWith('/subjects/')
+          ? 'Môn học'
+          : pathname.startsWith('/attempts/')
+            ? pathname.endsWith('/result')
+              ? 'Kết quả'
+              : 'Làm bài'
+            : pathname === '/settings'
+              ? 'Cài đặt'
+              : 'Đề kiểm tra'
+
+  return (
+    <div className="header-path">
+      <span>{section}</span>
+      <ChevronRight size={16} aria-hidden="true" />
+      <b>{title ?? detail}</b>
+    </div>
+  )
+}
+
 export default function MainLayout() {
-  const { user, logout, loading, alert } = useAuth()
-  // Chỉ dùng trên điện thoại: menu ẩn, bấm nút "Menu" mới hiện
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [theme, setTheme] = useState<ThemeId>(() => loadAppearance().theme)
+  const { user, alert } = useAuth()
+  const { pathname } = useLocation()
+  const drawer = useRef<HTMLDialogElement>(null)
+  const [theme, setTheme] = useState(() => loadAppearance().theme)
+  const dark = theme === 'dark'
+  const ThemeIcon = dark ? Sun : Moon
+  const themeLabel = dark
+    ? 'Chuyển sang giao diện sáng'
+    : 'Chuyển sang giao diện tối'
 
   useEffect(() => {
-    function handleAppearanceChange(event: Event) {
-      const custom = event as CustomEvent<{ theme?: ThemeId }>
-      if (custom.detail?.theme) {
-        setTheme(custom.detail.theme)
-      } else {
-        setTheme(loadAppearance().theme)
-      }
-    }
-
-    window.addEventListener(APPEARANCE_CHANGE_EVENT, handleAppearanceChange)
+    const sync = (event: Event) =>
+      setTheme((event as CustomEvent<Appearance>).detail.theme)
+    const desktop = window.matchMedia('(min-width: 901px)')
+    const closeMenu = () => drawer.current?.close()
+    desktop.addEventListener('change', closeMenu)
+    window.addEventListener(APPEARANCE_CHANGE_EVENT, sync)
     return () => {
-      window.removeEventListener(
-        APPEARANCE_CHANGE_EVENT,
-        handleAppearanceChange,
-      )
+      desktop.removeEventListener('change', closeMenu)
+      window.removeEventListener(APPEARANCE_CHANGE_EVENT, sync)
     }
   }, [])
 
-  function handleToggleTheme() {
-    const next = toggleThemeMode()
-    setTheme(next.theme)
+  useEffect(() => {
+    drawer.current?.close()
+  }, [pathname])
+
+  function closeMenu() {
+    drawer.current?.close()
   }
 
   return (
     <AiQuotaProvider key={user?.id}>
       <div className="app-layout">
+        <a className="app-skip" href="#main-content">
+          Đến nội dung chính
+        </a>
         <aside className="sidebar">
-          <div className="sidebar-top">
-            <NavLink
-              to="/dashboard"
-              className="sidebar-brand"
-              onClick={() => setMenuOpen(false)}
-            >
-              <span className="sidebar-brand-mark" aria-hidden="true">
-                <GraduationCap size={20} />
-              </span>
-              <span>EduQuiz</span>
-            </NavLink>
-
-            <button
-              type="button"
-              className="sidebar-toggle"
-              aria-expanded={menuOpen}
-              aria-controls="main-nav"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? (
-                <>
-                  <X size={16} aria-hidden="true" />
-                  <span>Đóng</span>
-                </>
-              ) : (
-                <>
-                  <Menu size={16} aria-hidden="true" />
-                  <span>Menu</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <nav
-            id="main-nav"
-            className={menuOpen ? 'open' : undefined}
-            onClick={() => setMenuOpen(false)}
-          >
-            <div className="sidebar-group">
-              <span className="sidebar-group-label">Tổng quan</span>
-
-              <NavLink to="/dashboard">
-                <Home size={18} aria-hidden="true" />
-                <span>Trang chủ</span>
-              </NavLink>
-
-              <NavLink to="/schedule">
-                <CalendarDays size={18} aria-hidden="true" />
-                <span>Thời gian biểu</span>
-              </NavLink>
-            </div>
-
-            <div className="sidebar-group">
-              <span className="sidebar-group-label">Học tập &amp; Đề thi</span>
-
-              <NavLink to="/subjects">
-                <BookOpen size={18} aria-hidden="true" />
-                <span>Danh sách môn</span>
-              </NavLink>
-
-              <NavLink to="/exams/manual">
-                <FilePenLine size={18} aria-hidden="true" />
-                <span>Tạo đề thủ công</span>
-              </NavLink>
-
-              <NavLink to="/exams/ai?mode=document">
-                <Sparkles size={18} aria-hidden="true" />
-                <span>Tạo đề tự động</span>
-              </NavLink>
-
-              <NavLink to="/exams/start">
-                <PlayCircle size={18} aria-hidden="true" />
-                <span>Chế độ làm bài</span>
-              </NavLink>
-            </div>
-
-            <div className="sidebar-group">
-              <span className="sidebar-group-label">Tiến độ</span>
-
-              <NavLink to="/history">
-                <History size={18} aria-hidden="true" />
-                <span>Lịch sử làm bài</span>
-              </NavLink>
-
-              <NavLink to="/stats">
-                <BarChart3 size={18} aria-hidden="true" />
-                <span>Thống kê</span>
-              </NavLink>
-            </div>
-
-            {user?.role === 'admin' && (
-              <div className="sidebar-group">
-                <span className="sidebar-group-label">Quản trị</span>
-
-                <NavLink to="/admin/dashboard">
-                  <ShieldCheck size={18} aria-hidden="true" />
-                  <span>Tổng quan quản trị</span>
-                </NavLink>
-
-                <NavLink to="/admin" end>
-                  <Users size={18} aria-hidden="true" />
-                  <span>Quản trị người dùng</span>
-                </NavLink>
-
-                <NavLink to="/system-status">
-                  <Activity size={18} aria-hidden="true" />
-                  <span>Trạng thái hệ thống</span>
-                </NavLink>
-              </div>
-            )}
-          </nav>
+          <Brand />
+          <Navigation />
         </aside>
-        <AiQuotaRing />
-
+        <dialog
+          ref={drawer}
+          className="app-drawer"
+          aria-label="Menu"
+          onKeyDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeMenu()
+          }}
+        >
+          <div className="drawer-content">
+            <div className="drawer-heading">
+              <Brand onNavigate={closeMenu} />
+              <button
+                className="app-icon-btn"
+                type="button"
+                aria-label="Đóng menu"
+                onClick={closeMenu}
+              >
+                <X size={22} aria-hidden="true" />
+              </button>
+            </div>
+            <Navigation onNavigate={closeMenu} />
+          </div>
+        </dialog>
         <div className="main-area">
           <header className="app-header">
-            <span className="header-tagline">Hệ thống học tập EduQuiz</span>
-
-            <div className="header-user">
+            <div className="header-mobile">
               <button
                 type="button"
-                className="header-icon-btn"
-                onClick={handleToggleTheme}
-                aria-label={
-                  theme === 'dark'
-                    ? 'Chuyển sang giao diện sáng'
-                    : 'Chuyển sang giao diện tối'
-                }
-                title={
-                  theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chế độ tối'
-                }
+                className="app-icon-btn"
+                aria-haspopup="dialog"
+                aria-label="Mở menu"
+                onClick={() => drawer.current?.showModal()}
               >
-                {theme === 'dark' ? (
-                  <Sun size={16} aria-hidden="true" />
-                ) : (
-                  <Moon size={16} aria-hidden="true" />
-                )}
-                <span className="header-btn-label">
-                  {theme === 'dark' ? 'Sáng' : 'Tối'}
-                </span>
+                <Menu size={22} aria-hidden="true" />
               </button>
-
-              <span className="header-user-chip">
+              <Link to="/dashboard">EduQuiz</Link>
+            </div>
+            <PageTitle />
+            <div className="header-user">
+              <AiQuotaRing />
+              <button
+                type="button"
+                className="app-icon-btn"
+                aria-label={themeLabel}
+                title={themeLabel}
+                onClick={() => toggleThemeMode()}
+              >
+                <ThemeIcon size={20} aria-hidden="true" />
+              </button>
+              <Link
+                to="/settings"
+                className="header-profile"
+                aria-label={`Cài đặt tài khoản của ${user?.fullName}`}
+                title={user?.fullName}
+              >
                 <span className="header-avatar" aria-hidden="true">
                   {getInitials(user?.fullName)}
                 </span>
                 <span className="header-user-name">{user?.fullName}</span>
-              </span>
-
-              <NavLink to="/settings" className="header-icon-link">
-                <Settings size={16} aria-hidden="true" />
-                <span>Cài đặt</span>
-              </NavLink>
-
-              <button
-                type="button"
-                className="header-icon-btn"
-                onClick={logout}
-                disabled={loading}
-              >
-                <LogOut size={16} aria-hidden="true" />
-                <span>{loading ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>
-              </button>
+              </Link>
             </div>
           </header>
-
           {alert && (
             <p className="header-alert-banner" role="alert">
               {alert}
             </p>
           )}
-
-          <main className="page-content">
+          <main id="main-content" tabIndex={-1} className="page-content">
             <Outlet />
           </main>
         </div>

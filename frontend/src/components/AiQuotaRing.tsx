@@ -1,11 +1,16 @@
 import { useRef } from 'react'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { useAiQuota } from '../context/ai-quota'
 
 export default function AiQuotaRing() {
   const { quota, refresh, failed } = useAiQuota()
   const ratio = quota?.limit ? quota.remaining / quota.limit : 0
-  const color = ratio > 0.5 ? '#129465' : ratio > 0.2 ? '#e4a000' : '#dc3545'
+  const color =
+    ratio > 0.2
+      ? 'var(--color-accent)'
+      : ratio > 0
+        ? 'var(--color-warning)'
+        : 'var(--color-destructive)'
   const label = failed
     ? 'Không cập nhật được lượt AI. Bấm để thử lại.'
     : quota
@@ -22,37 +27,41 @@ export default function AiQuotaRing() {
           void refresh()
         }}
         aria-label={label + ' Xem chi tiết lượt AI.'}
+        title={label}
         aria-haspopup="dialog"
       >
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <circle
-            cx="24"
-            cy="24"
-            r="21"
-            fill="none"
-            stroke={quota?.remaining === 0 ? '#fecaca' : '#e7e8f1'}
-            strokeWidth="4"
-          />
-          <circle
-            cx="24"
-            cy="24"
-            r="21"
-            fill="none"
-            stroke={color}
-            strokeWidth="4"
-            pathLength="100"
-            strokeDasharray={ratio * 100 + ' 100'}
-            transform="rotate(-90 24 24)"
-          />
-        </svg>
-        <strong aria-live="polite">
-          {failed ? '!' : (quota?.remaining ?? '…')}
-        </strong>
-        <small>AI</small>
-        <span>{label}</span>
+        <span className="quota-gauge" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <circle
+              cx="24"
+              cy="24"
+              r="21"
+              fill="none"
+              stroke="var(--app-line)"
+              strokeWidth="4"
+            />
+            <circle
+              cx="24"
+              cy="24"
+              r="21"
+              fill="none"
+              stroke={color}
+              strokeWidth="4"
+              pathLength="100"
+              strokeDasharray={ratio * 100 + ' 100'}
+              transform="rotate(-90 24 24)"
+            />
+          </svg>
+          <Sparkles size={14} />
+        </span>
+        <span aria-live="polite" aria-atomic="true">
+          {failed ? '!' : (quota?.remaining ?? '…')}{' '}
+          <span className="quota-unit">lượt </span>AI
+        </span>
       </button>
       <dialog
         ref={dialog}
+        onKeyDown={(event) => event.stopPropagation()}
         className="ai-quota-dialog"
         aria-labelledby="ai-quota-title"
       >
@@ -60,6 +69,7 @@ export default function AiQuotaRing() {
           <h2 id="ai-quota-title">Lượt sử dụng AI</h2>
           <button
             type="button"
+            className="app-icon-btn"
             aria-label="Đóng"
             onClick={() => dialog.current?.close()}
           >
@@ -69,7 +79,11 @@ export default function AiQuotaRing() {
         {failed ? (
           <div role="alert">
             <p>Không thể cập nhật lượt AI.</p>
-            <button type="button" onClick={() => void refresh()}>
+            <button
+              type="button"
+              className="ui-button ui-button-secondary"
+              onClick={() => void refresh()}
+            >
               Thử lại
             </button>
           </div>

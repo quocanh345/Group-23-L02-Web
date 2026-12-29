@@ -1,0 +1,353 @@
+.schedule-clock,
+.schedule-week h2,
+.schedule-progress h2,
+.schedule-controls,
+.task-edit time,
+.schedule-count {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.schedule-clock {
+  font-size: 0.93rem;
+  font-weight: 550;
+  color: var(--color-muted-foreground);
+}
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.schedule-week {
+  grid-column: 1/-1;
+}
+.schedule-week h2 svg,
+.schedule-progress h2 svg {
+  flex: none;
+  color: var(--color-primary);
+}
+.schedule-controls {
+  gap: 6px;
+}
+.schedule-controls .ui-button {
+  margin-right: 6px;
+}
+.schedule-controls .app-icon-btn {
+  border: 1px solid var(--app-line);
+}
+.schedule-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.schedule-days button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 10px 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+  font-weight: 600;
+  font-size: 0.855rem;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    color var(--motion-fast);
+}
+.schedule-days time {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--color-foreground);
+  line-height: 1.35;
+}
+.schedule-days button[aria-current='date'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.schedule-days button:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  border-color: var(--color-secondary);
+}
+.schedule-days button[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: var(--shadow-sm);
+}
+.schedule-count {
+  gap: 3px;
+  min-height: 20px;
+  font-size: 0.8rem;
+  color: var(--color-primary-hover);
+  font-weight: 650;
+}
+.schedule-count.done {
+  color: var(--positive);
+}
+.schedule-days button[aria-pressed='true'] :is(time, .schedule-count) {
+  color: inherit;
+}
+.schedule-day {
+  grid-column: span 8;
+}
+.schedule-aside {
+  grid-column: span 4;
+  display: grid;
+  gap: var(--panel-gap);
+  min-width: 0;
+}
+.schedule-aside .today-stats dl {
+  gap: 20px;
+}
+.schedule-aside .schedule-progress {
+  background: linear-gradient(
+    110deg,
+    var(--color-card),
+    var(--color-primary-soft)
+  );
+  border-color: var(--color-border);
+}
+.schedule-progress > div,
+.schedule-progress p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 20px 0 0;
+  font-size: 0.94rem;
+  color: var(--color-muted-foreground);
+}
+.schedule-progress b {
+  color: var(--color-primary-hover);
+}
+.schedule-progress progress {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.schedule-summary,
+.schedule-empty p {
+  margin: 5px 0 0;
+  font-size: 0.9rem;
+  color: var(--color-muted-foreground);
+}
+.schedule-empty {
+  text-align: center;
+  padding: 48px 0 28px;
+}
+.schedule-empty svg {
+  color: var(--color-primary);
+}
+.schedule-empty h3 {
+  margin: 10px 0 0;
+  font-size: 1.07rem;
+}
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.task-list:not(:empty) {
+  margin-top: 18px;
+}
+.task-list li {
+  border-top: 1px solid var(--app-line);
+  padding-block: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.task-list li:last-child {
+  padding-bottom: 0;
+}
+.task-list .is-done .task-check {
+  color: var(--positive);
+}
+.task-list .is-done .task-edit span {
+  text-decoration: line-through;
+  color: var(--color-muted-foreground);
+}
+.task-edit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  min-height: var(--app-target);
+  padding: 6px 10px 6px 0;
+  text-align: left;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-foreground);
+  font-size: 0.96rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  transition: color var(--motion-fast);
+}
+.task-edit time {
+  font-size: 0.875rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
+.task-edit > svg {
+  color: var(--color-muted-foreground);
+}
+.task-edit:hover:not(:disabled),
+.task-edit:hover:not(:disabled) > svg {
+  color: var(--color-primary-hover);
+}
+.task-delete:hover {
+  color: var(--negative);
+  background: var(--color-destructive-soft);
+}
+.task-list button:is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.task-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 16px;
+  background: color-mix(
+    in srgb,
+    var(--color-primary-soft) 50%,
+    var(--color-card)
+  );
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.task-editor label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.task-editor .ui-input {
+  margin-top: 6px;
+  font-weight: 400;
+}
+.task-editor > div,
+.task-editor p {
+  grid-column: 1/-1;
+}
+.task-editor > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@container (max-width:980px) {
+  .schedule-aside {
+    grid-column: span 5;
+  }
+  .schedule-day {
+    grid-column: span 7;
+  }
+}
+@container (max-width:860px) {
+  .schedule-day,
+  .schedule-aside {
+    grid-column: 1/-1;
+  }
+  .schedule-aside .today-stats dl {
+    gap: 0;
+  }
+  .schedule-aside {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@container (max-width:650px) {
+  .schedule-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schedule-days {
+    gap: 4px;
+  }
+  .schedule-controls {
+    margin-top: 6px;
+  }
+  .schedule-week .study-card-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .schedule-controls {
+    width: 100%;
+  }
+  .schedule-controls .ui-button {
+    margin-right: auto;
+  }
+  .schedule-days button {
+    gap: 4px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+  }
+  .schedule-days time {
+    font-size: 1.15rem;
+  }
+  .schedule-count {
+    font-size: 0.75rem;
+  }
+  .schedule-count span {
+    display: none;
+  }
+  .schedule-day .study-card-heading {
+    gap: 14px;
+  }
+}
+@container (max-width:510px) {
+  .schedule-clock {
+    font-size: 0.85rem;
+  }
+  .schedule-days {
+    gap: 2px;
+    margin: 12px -10px 0;
+  }
+  .schedule-days button {
+    padding: 8px 0;
+  }
+  .schedule-day .study-card-heading .ui-button {
+    width: 100%;
+  }
+  .task-list li {
+    gap: 0;
+    margin-inline: -10px;
+    padding-block: 10px;
+  }
+  .task-edit {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 4px 10px 4px 4px;
+    gap: 4px 8px;
+  }
+  .task-edit time {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 0.8rem;
+  }
+  .task-edit > svg {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .task-editor {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .task-editor [type='time'] {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+}
+@container (max-width:310px) {
+  .schedule-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-inline: 0;
+  }
+}

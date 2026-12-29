@@ -1,56 +1,57 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import {
   ArrowRight,
   BookOpen,
+  CalendarDays,
+  ChevronRight,
   Clock,
   FilePenLine,
   PlayCircle,
   Sparkles,
 } from 'lucide-react'
 import { attemptsApi } from '../api/attempts'
-import { statsApi } from '../api/stats'
 import { subjectsApi } from '../api/subjects'
-import type { AttemptDetails, StatsToday, Subject } from '../api/types'
+import type { AttemptDetails, Subject } from '../api/types'
 import { useAuth } from '../context/auth-context'
+import { useBlockData } from '../hooks/useBlockData'
+import BlockStatus from '../components/BlockStatus'
+import TodayStats from '../components/TodayStats'
+import studyOwl from '../assets/study-owl.svg'
+import './HomePage.css'
 
 const QUICK_ACTIONS = [
   {
     to: '/exams/ai?mode=document',
     icon: Sparkles,
-    accent: true,
     title: 'Tạo đề bằng AI',
-    description: 'Sinh câu hỏi từ tài liệu hoặc ôn tập câu hay sai',
-  },
-  {
-    to: '/exams/start',
-    icon: PlayCircle,
-    accent: false,
-    title: 'Chế độ làm bài',
-    description: 'Ôn tập tức thì hoặc thi thử có đếm ngược',
-  },
-  {
-    to: '/subjects',
-    icon: BookOpen,
-    accent: false,
-    title: 'Danh sách môn',
-    description: 'Quản lý môn học và ngân hàng câu hỏi',
+    description: 'Từ tài liệu của bạn',
+    tone: 'cyan',
   },
   {
     to: '/exams/manual',
     icon: FilePenLine,
-    accent: false,
     title: 'Tạo đề thủ công',
-    description: 'Chọn lọc câu hỏi trong ngân hàng để tạo đề',
+    description: 'Chọn từng câu hỏi',
+    tone: '',
   },
-] as const
+  {
+    to: '/exams/start',
+    icon: PlayCircle,
+    title: 'Làm bài mới',
+    description: 'Ôn tập hoặc thi thử',
+    tone: 'green',
+  },
+  {
+    to: '/schedule',
+    icon: CalendarDays,
+    title: 'Lịch học',
+    description: 'Lên kế hoạch học',
+    tone: 'amber',
+  },
+]
 
 type SubjectsData = { subjects: Subject[]; total: number }
-
-// Mỗi khối gọi API riêng: khối này lỗi thì các khối khác vẫn hiện bình thường.
-function loadToday(): Promise<StatsToday> {
-  return statsApi.getToday().then((response) => response.data)
-}
 
 function loadSubjects(): Promise<SubjectsData> {
   return subjectsApi.getAll({ pageSize: 6 }).then((response) => ({
@@ -78,131 +79,10 @@ async function loadInProgressAttempt(): Promise<AttemptDetails | null> {
   if (!latest) return null
 
   const detail = await attemptsApi.getById(latest.id)
-  return detail.data
-}
-
-type BlockState<T> = {
-  data: T | null
-  loading: boolean
-  error: string | null
-}
-
-function useBlockData<T>(load: () => Promise<T>) {
-  const [state, setState] = useState<BlockState<T>>({
-    data: null,
-    loading: true,
-    error: null,
-  })
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-
-    load()
-      .then((data) => {
-        if (active) setState({ data, loading: false, error: null })
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-
-        setState({
-          data: null,
-          loading: false,
-          error: err instanceof Error ? err.message : 'Không tải được dữ liệu.',
-        })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [load, reloadKey])
-
-  const reload = () => {
-    setState({ data: null, loading: true, error: null })
-    setReloadKey((key) => key + 1)
-  }
-
-  return { ...state, reload }
-}
-
-function BlockStatus({
-  loading,
-  error,
-  onRetry,
-}: {
-  loading: boolean
-  error: string | null
-  onRetry: () => void
-}) {
-  if (loading) {
-    return (
-      <div className="ux-skeleton-lines" role="status" aria-label="Đang tải">
-        <div className="ux-skeleton-line w-75" />
-        <div className="ux-skeleton-line w-100" />
-        <div className="ux-skeleton-line w-60" />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="home-block-error">
-        <p className="status-error" role="alert">
-          {error}
-        </p>
-        <button type="button" onClick={onRetry}>
-          Thử lại
-        </button>
-      </div>
-    )
-  }
-
-  return null
-}
-
-function BlockHeader({
-  icon,
-  title,
-  link,
-}: {
-  icon: string
-  title: string
-  link?: { to: string; label: string }
-}) {
-  return (
-    <div className="home-block-header">
-      <h2>
-        <span aria-hidden="true">{icon}</span> {title}
-      </h2>
-
-      {link && (
-        <Link to={link.to} className="home-link">
-          {link.label} →
-        </Link>
-      )}
-    </div>
-  )
+  return detail.data.status === 'in_progress' ? detail.data : null
 }
 
 const scoreFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-
-// Thời gian làm bài dạng mm:ss, quá 1 giờ thì h:mm:ss.
-function formatDuration(startedAt: string, submittedAt: string | null) {
-  if (!submittedAt) return '—'
-
-  const totalSec = Math.max(
-    0,
-    Math.round(
-      (new Date(submittedAt).getTime() - new Date(startedAt).getTime()) / 1000,
-    ),
-  )
-  const hours = Math.floor(totalSec / 3600)
-  const minutes = Math.floor((totalSec % 3600) / 60)
-  const seconds = totalSec % 60
-  const mmss = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-
-  return hours > 0 ? `${hours}:${mmss}` : mmss
-}
 
 function formatRemaining(seconds: number) {
   const safe = Math.max(0, Math.floor(seconds))
@@ -218,7 +98,11 @@ function ScoreRing({ score, percent }: { score: number; percent: number }) {
   const circumference = 2 * Math.PI * radius
 
   return (
-    <div className="home-score-ring">
+    <div
+      className="home-score-ring"
+      role="img"
+      aria-label={`${scoreFormat.format(score)} trên 10 điểm, đúng ${percent}%`}
+    >
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle className="home-score-track" cx="60" cy="60" r={radius} />
         <circle
@@ -236,258 +120,226 @@ function ScoreRing({ score, percent }: { score: number; percent: number }) {
           {scoreFormat.format(score)}
           <small>/10</small>
         </strong>
-        <span>({percent}%)</span>
+        <span>{percent}%</span>
       </div>
     </div>
   )
 }
 
-function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="home-empty">{children}</div>
-}
-
-function ResumeAttemptBanner({ attempt }: { attempt: AttemptDetails }) {
+function ResumeAttempt({ attempt }: { attempt: AttemptDetails }) {
   const total = attempt.totalQuestions
   const answered = attempt.questions.filter(
-    (question) => question.selectedOptionId !== null,
+    (q) => q.selectedOptionId !== null,
   ).length
-  const percent = total > 0 ? Math.round((answered / total) * 100) : 0
-  const isOverdue =
-    attempt.mode === 'exam' &&
-    attempt.remainingSec !== null &&
-    attempt.remainingSec <= 0
+  const percent = total ? Math.round((answered / total) * 100) : 0
+  const initial = attempt.mode === 'exam' ? attempt.remainingSec : null
+  const [seconds, setSeconds] = useState(initial)
+
+  // Tính từ mốc nhận dữ liệu để đồng hồ vẫn đúng khi quay lại tab.
+  useEffect(() => {
+    if (!initial || initial <= 0) return
+    const end = Date.now() + initial * 1000
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setSeconds(remaining)
+      if (!remaining) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [initial])
+  const expired = seconds !== null && seconds <= 0
 
   return (
-    <section className="ux-resume-banner" aria-label="Bài đang làm dở">
-      <div className="ux-resume-info">
-        <div className="ux-resume-badges">
-          <span
-            className={
-              isOverdue ? 'ux-pill ux-pill-danger' : 'ux-pill ux-pill-warning'
-            }
-          >
-            {isOverdue ? 'Đã hết giờ — chờ nộp' : 'Đang làm dở'}
+    <div className="home-resume">
+      <div className="home-attempt-meta">
+        <span>
+          {attempt.mode === 'exam' ? 'Thi thử' : 'Ôn tập'} ·{' '}
+          {expired ? 'Chờ nộp' : 'Đang làm'}
+        </span>
+        {seconds !== null && (
+          <span className={expired ? 'expired' : 'time'}>
+            <Clock size={15} aria-hidden="true" />
+            {expired ? 'Đã hết giờ' : `Còn ${formatRemaining(seconds)}`}
           </span>
-          <span className="ux-pill ux-pill-neutral">
-            {attempt.mode === 'exam' ? 'Thi thử' : 'Ôn tập'}
-          </span>
-          {attempt.mode === 'exam' &&
-            attempt.remainingSec !== null &&
-            attempt.remainingSec > 0 && (
-              <span className="ux-resume-time">
-                <Clock size={14} aria-hidden="true" />
-                Còn {formatRemaining(attempt.remainingSec)}
-              </span>
-            )}
-        </div>
-
-        <h2 className="ux-resume-title">{attempt.set.title}</h2>
-
-        <div className="ux-resume-progress">
-          <div className="ux-resume-progress-track">
-            <div
-              className="ux-resume-progress-fill"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-          <span>
-            {answered}/{total} câu đã trả lời ({percent}%)
-          </span>
-        </div>
+        )}
       </div>
-
-      <Link to={`/attempts/${attempt.id}`} className="ux-resume-cta">
-        <span>{isOverdue ? 'Mở để nộp bài' : 'Tiếp tục ngay'}</span>
-        <ArrowRight size={16} aria-hidden="true" />
+      <h2 title={attempt.set.title}>{attempt.set.title}</h2>
+      <div className="home-progress">
+        <progress
+          value={answered}
+          max={total || 1}
+          aria-label="Số câu đã trả lời"
+        />
+        <span>
+          {answered}/{total} câu · {percent}%
+        </span>
+      </div>
+      <Link
+        className="ui-button ui-button-primary"
+        to={`/attempts/${attempt.id}`}
+      >
+        {expired ? 'Mở để nộp bài' : 'Tiếp tục làm bài'}{' '}
+        <ArrowRight size={17} aria-hidden="true" />
       </Link>
-    </section>
+    </div>
+  )
+}
+
+function StartStudy({ subjects }: { subjects: SubjectsData | null }) {
+  const noSubjects = subjects?.total === 0
+  const noSets =
+    subjects &&
+    subjects.total === subjects.subjects.length &&
+    subjects.subjects.every((subject) => !subject.questionSetCount)
+  const action = noSubjects
+    ? {
+        url: '/subjects',
+        text: 'Tạo môn học',
+        hint: 'Bắt đầu với môn học đầu tiên để lưu câu hỏi và tạo đề ôn tập.',
+      }
+    : noSets
+      ? {
+          url: '/exams/ai?mode=document',
+          text: 'Tạo đề đầu tiên',
+          hint: 'Tải tài liệu lên để tạo đề ôn tập cho môn học của bạn.',
+        }
+      : {
+          url: '/exams/start',
+          text: 'Bắt đầu làm bài',
+          hint: 'Chọn một đề để ôn tập theo nhịp của bạn hoặc thi thử có bấm giờ.',
+        }
+
+  return (
+    <>
+      <p>{action.hint}</p>
+      <Link to={action.url} className="ui-button ui-button-primary">
+        {action.text}
+        <ArrowRight size={17} aria-hidden="true" />
+      </Link>
+    </>
   )
 }
 
 export default function HomePage() {
   const { user } = useAuth()
-
-  const today = useBlockData(loadToday)
   const subjects = useBlockData(loadSubjects)
   const latest = useBlockData(loadLatestResult)
-  const inProgress = useBlockData(loadInProgressAttempt)
-
-  const noSubjects = subjects.data !== null && subjects.data.total === 0
+  const active = useBlockData(loadInProgressAttempt)
+  const name = user?.fullName.trim().split(/\s+/).at(-1)
+  const [today] = useState(() => new Date())
+  const date = today.toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
   return (
-    <section className="home-page">
-      <header className="home-greeting">
-        <h1>
-          Chào mừng trở lại{user?.fullName ? `, ${user.fullName}` : ''}!{' '}
-          <span aria-hidden="true">👋</span>
-        </h1>
-        <p>
-          Cùng EduQuiz tạo đề, ôn tập và kiểm tra kiến thức hiệu quả hơn mỗi
-          ngày.
-        </p>
-      </header>
-
-      {!inProgress.loading && !inProgress.error && inProgress.data && (
-        <ResumeAttemptBanner attempt={inProgress.data} />
-      )}
-
-      <div className="home-top">
-        <div className="home-hero">
+    <section className="study-page home-dashboard">
+      <div className="home-grid">
+        <header className="home-welcome">
           <div>
-            <h2>EduQuiz</h2>
-            <p className="home-hero-tagline">Tạo đề • Ôn tập • Kiểm tra</p>
-            <p>
-              Ngân hàng câu hỏi phong phú, tạo đề thông minh bằng AI, ôn luyện
-              hiệu quả cho mọi môn học.
-            </p>
+            <span className="home-date">
+              <CalendarDays size={16} aria-hidden="true" />
+              {date}
+            </span>
+            <h1>Xin chào{name && name.length <= 24 ? `, ${name}` : ''}!</h1>
+            <BlockStatus
+              loading={active.loading || (!active.data && subjects.loading)}
+              error={active.error}
+              onRetry={active.reload}
+            />
+            {active.data ? (
+              <ResumeAttempt key={active.data.id} attempt={active.data} />
+            ) : (
+              !active.loading &&
+              !active.error &&
+              !subjects.loading && <StartStudy subjects={subjects.data} />
+            )}
           </div>
-          <span className="home-hero-icon" aria-hidden="true">
-            🎓
-          </span>
-        </div>
+          <img src={studyOwl} width="560" height="420" alt="" />
+        </header>
 
-        <section className="home-block home-today" aria-label="Hôm nay">
-          <BlockHeader icon="📅" title="Hôm nay" />
+        <TodayStats />
 
-          <BlockStatus
-            loading={today.loading}
-            error={today.error}
-            onRetry={today.reload}
-          />
-
-          {today.data && (
-            <div className="home-today-stats">
-              <div>
-                <strong>{today.data.questionSetCount}</strong>
-                <span>Đề đã tạo</span>
-              </div>
-              <div>
-                <strong>{today.data.answeredCount}</strong>
-                <span>Câu đã luyện</span>
-              </div>
-              <div>
-                <strong>{today.data.attemptCount}</strong>
-                <span>Bài đã làm</span>
-              </div>
-            </div>
-          )}
+        <section className="home-quick" aria-label="Thao tác nhanh">
+          <h2>Thao tác nhanh</h2>
+          <div className="home-quick-grid">
+            {QUICK_ACTIONS.map(
+              ({ to, icon: Icon, title, description, tone }) => (
+                <Link to={to} key={to}>
+                  <span className={`study-icon ${tone}`}>
+                    <Icon size={22} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{description}</small>
+                  </span>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </Link>
+              ),
+            )}
+          </div>
         </section>
-      </div>
 
-      <section className="home-quick" aria-label="Thao tác nhanh">
-        <h2>
-          <span aria-hidden="true">⚡</span> Thao tác nhanh
-        </h2>
-
-        <div className="home-quick-grid">
-          {QUICK_ACTIONS.map((action) => {
-            const Icon = action.icon
-            return (
-              <Link
-                key={action.to}
-                to={action.to}
-                className={
-                  action.accent
-                    ? 'home-quick-card home-quick-card-accent'
-                    : 'home-quick-card'
-                }
-              >
-                <span className="home-quick-icon-badge" aria-hidden="true">
-                  <Icon size={20} />
-                </span>
-                <span>
-                  <strong>{action.title}</strong>
-                  <small>{action.description}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </Link>
-            )
-          })}
-        </div>
-      </section>
-
-      <div className="home-bottom">
-        <section className="home-block" aria-label="Danh sách môn học">
-          <BlockHeader
-            icon="📖"
-            title="Danh sách môn học"
-            link={{ to: '/subjects', label: 'Xem tất cả' }}
-          />
-
+        <section className="ui-card home-subjects" aria-label="Môn học của tôi">
+          <div className="study-card-heading">
+            <h2>Môn học của tôi</h2>
+            <Link to="/subjects" className="study-link">
+              Xem tất cả
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
           <BlockStatus
             loading={subjects.loading}
             error={subjects.error}
             onRetry={subjects.reload}
           />
-
-          {subjects.data && subjects.data.total === 0 && (
-            <EmptyState>
-              <p>
-                Bạn chưa có môn học nào. Tạo môn học đầu tiên để thêm câu hỏi và
-                tạo đề.
-              </p>
-              <Link to="/subjects" className="home-action">
-                Tạo môn học
-              </Link>
-            </EmptyState>
+          {subjects.data?.total === 0 && (
+            <p className="home-empty">
+              <BookOpen size={28} aria-hidden="true" />
+              Các môn học của bạn sẽ xuất hiện ở đây.
+            </p>
           )}
-
-          {subjects.data && subjects.data.total > 0 && (
+          {!!subjects.data?.total && (
             <div className="home-subject-grid">
               {subjects.data.subjects.map((subject) => (
-                <Link
-                  key={subject.id}
-                  to={`/subjects/${subject.id}`}
-                  className="home-subject-card"
-                >
+                <Link key={subject.id} to={`/subjects/${subject.id}`}>
                   <span className="home-subject-badge" aria-hidden="true">
                     {subject.name.trim().charAt(0).toUpperCase()}
                   </span>
                   <span>
-                    <strong>{subject.name}</strong>
-                    <small>{subject.questionCount} câu hỏi</small>
+                    <strong title={subject.name}>{subject.name}</strong>
+                    <small>
+                      {subject.questionCount} câu hỏi ·{' '}
+                      {subject.questionSetCount} đề
+                    </small>
                   </span>
+                  <ChevronRight size={16} aria-hidden="true" />
                 </Link>
               ))}
             </div>
           )}
         </section>
 
-        <section className="home-block" aria-label="Kết quả gần nhất">
-          <BlockHeader
-            icon="🏆"
-            title="Kết quả gần nhất"
-            link={{ to: '/history', label: 'Xem lịch sử' }}
-          />
-
+        <section className="ui-card home-latest" aria-label="Kết quả gần nhất">
+          <div className="study-card-heading">
+            <h2>Kết quả gần nhất</h2>
+            <Link className="study-link" to="/history">
+              Lịch sử
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
           <BlockStatus
             loading={latest.loading}
             error={latest.error}
             onRetry={latest.reload}
           />
-
-          {!latest.loading && !latest.error && latest.data === null && (
-            <EmptyState>
-              {noSubjects ? (
-                <>
-                  <p>Bạn chưa làm bài nào. Hãy tạo môn học và câu hỏi trước.</p>
-                  <Link to="/subjects" className="home-action">
-                    Tạo môn học
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <p>
-                    Bạn chưa nộp bài nào. Chọn một đề để ôn tập hoặc thi thử.
-                  </p>
-                  <Link to="/exams/start" className="home-action">
-                    Bắt đầu làm bài
-                  </Link>
-                </>
-              )}
-            </EmptyState>
+          {!latest.loading && !latest.error && !latest.data && (
+            <p className="home-empty">
+              <PlayCircle size={28} aria-hidden="true" />
+              Nộp bài đầu tiên để xem điểm và số câu đúng.
+            </p>
           )}
-
           {latest.data && <LatestResult attempt={latest.data} />}
         </section>
       </div>
@@ -498,37 +350,44 @@ export default function HomePage() {
 function LatestResult({ attempt }: { attempt: AttemptDetails }) {
   const total = attempt.totalQuestions
   const correct = attempt.correctCount ?? 0
-  const percent = total > 0 ? Math.round((correct / total) * 100) : 0
-
+  const percent = total ? Math.round((correct / total) * 100) : 0
+  const duration = attempt.submittedAt
+    ? formatRemaining(
+        Math.round(
+          (Date.parse(attempt.submittedAt) - Date.parse(attempt.startedAt)) /
+            1000,
+        ),
+      )
+    : '—'
   return (
     <div className="home-result">
-      <p className="home-result-title">
-        <Link to={`/attempts/${attempt.id}/result`}>{attempt.set.title}</Link>
-        <span>{attempt.mode === 'exam' ? 'Thi thử' : 'Ôn tập'}</span>
-      </p>
-
+      <h3 title={attempt.set.title}>{attempt.set.title}</h3>
       <div className="home-result-body">
         <ScoreRing score={attempt.score ?? 0} percent={percent} />
-
-        <dl className="home-result-facts">
+        <dl>
           <div>
-            <dt>Số câu đúng:</dt>
+            <dt>Chế độ</dt>
+            <dd>{attempt.mode === 'exam' ? 'Thi thử' : 'Ôn tập'}</dd>
+          </div>
+          <div>
+            <dt>Số câu đúng</dt>
             <dd>
               {correct}/{total}
             </dd>
           </div>
           <div>
-            <dt>Thời gian:</dt>
-            <dd>{formatDuration(attempt.startedAt, attempt.submittedAt)}</dd>
-          </div>
-          <div>
-            <dt>Tổng số câu:</dt>
-            <dd>{total}</dd>
+            <dt>Thời gian</dt>
+            <dd>{duration}</dd>
           </div>
         </dl>
       </div>
-
-      <p className="home-result-done">✓ Kết quả: Hoàn thành bài làm!</p>
+      <Link
+        to={`/attempts/${attempt.id}/result`}
+        className="ui-button ui-button-secondary"
+      >
+        Xem kết quả
+        <ArrowRight size={16} aria-hidden="true" />
+      </Link>
     </div>
   )
 }
