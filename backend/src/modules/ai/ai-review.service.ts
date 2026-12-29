@@ -7,6 +7,7 @@ import { QuestionSetRepository } from '../question-sets/question-set.repository.
 import { questionSetService } from '../question-sets/question-set.service.js'
 import type { CreateQuestion } from '../questions/question.schema.js'
 
+import { isMostlyVietnamese } from './ai-language.js'
 import { aiQuotaService } from './ai-quota.service.js'
 import { callAiJson } from './ai.service.js'
 import { REVIEW_QUESTIONS_PROMPT } from './ai.prompt.js'
@@ -76,13 +77,21 @@ async function createReviewSet(userId: number, input: CreateReviewSetInput) {
     return prisma.$transaction((tx) => saveReviewSet(tx, []))
   }
 
+  // Câu sai chủ yếu là tiếng Việt thì câu mới cũng phải là tiếng Việt.
+  // Không ghi rõ thì AI hay viết tiếng Anh với câu có code.
+  const vietnamese = isMostlyVietnamese(
+    wrongQuestions.map((question) => question.content),
+  )
+
   const responseSchema = createReviewQuestionsResponseSchema(
     newQuestionCount,
     wrongQuestions.map((question) => question.content),
+    { requireVietnamese: vietnamese },
   )
 
   const aiInput = {
     count: newQuestionCount,
+    ...(vietnamese ? { language: 'Tiếng Việt' } : {}),
 
     wrongQuestions: wrongQuestions.map((question) => ({
       content: question.content,
