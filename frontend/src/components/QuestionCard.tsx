@@ -1,3 +1,4 @@
+import { useAiQuota } from '../context/ai-quota'
 import { useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveQuestionResult } from '../api/ai'
@@ -29,6 +30,7 @@ export default function QuestionCard({
   deleteDisabled = false,
 }: QuestionCardProps) {
   const toast = useToast()
+  const { setQuota } = useAiQuota()
   const [solving, setSolving] = useState(false)
   const [detailLevel, setDetailLevel] =
     useState<AiSolutionDetailLevel>('concise')
@@ -48,6 +50,7 @@ export default function QuestionCard({
 
     try {
       const response = await aiApi.solveQuestion(question.id, level)
+      setQuota(response.data.quota)
       setSolveResult(response.data)
       if (response.data.cached) {
         toast.info('Đã mở lời giải AI từ bộ nhớ đệm (không tốn lượt).')

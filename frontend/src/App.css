@@ -4914,3 +4914,132 @@
 .question-ai-save-actions button:hover {
   opacity: 0.9;
 }
+
+.subjects-grid .subject-card {
+  position: relative;
+  isolation: isolate;
+}
+.subjects-grid .subject-card h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.subjects-grid .subject-card h2 a:focus-visible::after {
+  outline: 3px solid #7146e8;
+  outline-offset: 3px;
+}
+.subject-card-actions button {
+  position: relative;
+  z-index: 1;
+}
+
+.import-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 22px 0 8px;
+  font-weight: 650;
+}
+.import-title-row small {
+  font-weight: 400;
+  color: #646983;
+  font-size: 13px;
+}
+#import-set-title {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: white;
+  font: inherit;
+  color: #20243a;
+  padding: 13px 15px;
+  border-radius: 11px;
+  border: 1px solid #cecbe1;
+  margin-bottom: 12px;
+}
+#import-set-title:focus {
+  outline: 3px solid #ede7ff;
+  border-color: #7146e8;
+}
+
+.ai-quota-ring {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 20px;
+  width: 56px;
+  height: 56px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: white;
+  color: #20243a;
+  cursor: pointer;
+  line-height: 1.05;
+  box-shadow: 0 3px 14px #30245e24;
+}
+.ai-quota-ring svg {
+  position: absolute;
+  inset: 3px;
+  width: 50px;
+  height: 50px;
+}
+.ai-quota-ring strong {
+  font-size: 17px;
+}
+.ai-quota-ring small {
+  font-size: 10px;
+  font-weight: 600;
+  color: #535873;
+}
+.ai-quota-ring span {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 0;
+  width: 195px;
+  background: #24253f;
+  color: white;
+  font-size: 13px;
+  border-radius: 10px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  text-align: left;
+  pointer-events: none;
+  visibility: hidden;
+}
+.ai-quota-ring:is(:hover, :focus) span {
+  visibility: visible;
+}
+@media (min-width: 769px) {
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 88px;
+  }
+  .sidebar nav {
+    overflow-y: auto;
+    min-height: 0;
+  }
+}
+@media (max-width: 768px) {
+  .app-layout .sidebar {
+    height: auto;
+    width: 100%;
+    position: relative;
+    max-height: 80dvh;
+  }
+  .page-content {
+    padding-bottom: 90px;
+  }
+  .ai-quota-ring {
+    left: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

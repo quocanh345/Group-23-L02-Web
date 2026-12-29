@@ -3,6 +3,7 @@ import { AlertTriangle, Sparkles } from 'lucide-react'
 import { aiApi, type SavedAiSolution } from '../api/ai'
 import { ApiError } from '../api/client'
 import type { AiSolutionDetailLevel } from '../api/types'
+import { useAiQuota } from '../context/ai-quota'
 import { useToast } from '../context/toast-context'
 
 interface AiExplainOption {
@@ -38,6 +39,7 @@ export default function AiExplainBox({
   hasOfficialExplanation = false,
 }: AiExplainBoxProps) {
   const toast = useToast()
+  const { setQuota } = useAiQuota()
   const [detailLevel, setDetailLevel] = useState<AiSolutionDetailLevel>(
     initialSolution?.detailLevel ?? 'concise',
   )
@@ -68,6 +70,7 @@ export default function AiExplainBox({
     try {
       const response = await aiApi.solveQuestion(questionId, level)
       const data = response.data
+      setQuota(data.quota)
 
       setSolutionsByLevel((current) => ({
         ...current,

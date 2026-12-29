@@ -2122,3 +2122,18 @@
   border-color: #f59e0b !important;
   color: #fcd34d !important;
 }
+
+[data-theme='dark'] .ai-quota-ring {
+  background: #171a26 !important;
+  color: #f1f3fc !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='dark'] .ai-quota-ring small,
+[data-theme='dark'] .import-title-row small {
+  color: #b0b6d1;
+}
+
+[data-theme='dark'] .import-title-row {
+  color: #e2e5f6;
+}

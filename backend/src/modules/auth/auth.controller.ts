@@ -107,7 +107,7 @@ export const logout = (_req: Request, res: Response) => {
 
 // ---------- Đăng nhập bằng Google ----------
 
-const DEFAULT_REDIRECT = '/subjects'
+const DEFAULT_REDIRECT = '/dashboard'
 
 // Chỉ nhận đường dẫn nội bộ dạng "/...": không nhận "//host", dấu "\" hay
 // khoảng trắng, để không bị lợi dụng chuyển người dùng sang trang ngoài.

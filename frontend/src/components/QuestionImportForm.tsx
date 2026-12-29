@@ -857,10 +857,14 @@ D. Mã hóa
           )}
 
           <div className="question-import-create-set">
-            <label htmlFor="import-set-title">Tên đề kiểm tra</label>
+            <div className="import-title-row">
+              <label htmlFor="import-set-title">Tên đề kiểm tra</label>
+              <small id="import-title-count">{title.length} / 200 ký tự</small>
+            </div>
 
             <input
               id="import-set-title"
+              aria-describedby="import-title-count"
               type="text"
               value={title}
               maxLength={200}
@@ -871,8 +875,6 @@ D. Mã hóa
                 setSaveError('')
               }}
             />
-
-            <p>{title.length} / 200 ký tự</p>
 
             {hasImages && (
               <p className="question-import-image-notice" role="status">

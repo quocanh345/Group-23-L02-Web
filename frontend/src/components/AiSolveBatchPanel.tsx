@@ -1,8 +1,9 @@
+import { useAiQuota } from '../context/ai-quota'
 import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useEffect, useRef, useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveBatchItem } from '../api/ai'
-import type { AiQuota, Question } from '../api/types'
+import type { Question } from '../api/types'
 import { questionsApi } from '../api/questions'
 import './AiSolveBatchPanel.css'
 
@@ -32,8 +33,7 @@ export default function AiSolveBatchPanel({
 }: Props) {
   const [scope, setScope] = useState<Scope>('missing')
   const [selectedIds, setSelectedIds] = useState<number[]>([])
-  const [quota, setQuota] = useState<AiQuota | null>(null)
-  const [quotaError, setQuotaError] = useState('')
+  const { quota, setQuota } = useAiQuota()
   const [results, setResults] = useState<Record<number, SolveBatchItem>>({})
   const [failedIds, setFailedIds] = useState<number[]>([])
   const [completedGroups, setCompletedGroups] = useState(0)
@@ -63,19 +63,6 @@ export default function AiSolveBatchPanel({
 
   useEffect(() => {
     mountedRef.current = true
-
-    void aiApi
-      .getQuota()
-      .then((response) => {
-        if (mountedRef.current) setQuota(response.data)
-      })
-      .catch((err: unknown) => {
-        if (mountedRef.current) {
-          setQuotaError(
-            err instanceof Error ? err.message : 'Không thể tải quota AI.',
-          )
-        }
-      })
 
     return () => {
       mountedRef.current = false
@@ -544,18 +531,7 @@ export default function AiSolveBatchPanel({
         <p>
           <strong>Số nhóm / lượt AI dự kiến:</strong> {batches.length}
         </p>
-
-        <p>
-          <strong>Quota còn lại:</strong>{' '}
-          {quota ? `${quota.remaining}/${quota.limit}` : 'Đang kiểm tra...'}
-        </p>
       </div>
-
-      {quotaError && (
-        <p className="status-error" role="alert">
-          {quotaError}
-        </p>
-      )}
 
       {error && (
         <p className="status-error" role="alert">
