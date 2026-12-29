@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun } from 'lucide-react'
+import { Check, Moon, Palette, RotateCcw, Sun } from 'lucide-react'
 import { useToast } from '../../context/toast-context'
 import {
   APPEARANCE_CHANGE_EVENT,
@@ -64,10 +64,15 @@ export default function AppearanceSettings() {
 
   return (
     <section
-      className="settings-card"
+      className="ui-card settings-card"
       aria-labelledby="settings-appearance-title"
     >
-      <h2 id="settings-appearance-title">Tùy chỉnh giao diện</h2>
+      <h2 id="settings-appearance-title">
+        <span className="study-icon cyan">
+          <Palette size={21} aria-hidden="true" />
+        </span>
+        Tùy chỉnh giao diện
+      </h2>
       <p className="settings-hint">
         Áp dụng ngay cho mọi trang và lưu trên trình duyệt này.
       </p>
@@ -92,7 +97,13 @@ export default function AppearanceSettings() {
                     update({ ...appearance, theme: themeItem.id })
                   }
                 />
-                <Icon size={16} aria-hidden="true" />
+                <span
+                  className={`theme-preview ${themeItem.id}`}
+                  aria-hidden="true"
+                >
+                  <span />
+                </span>
+                <Icon size={17} aria-hidden="true" />
                 <span>{themeItem.label}</span>
               </label>
             )
@@ -124,7 +135,7 @@ export default function AppearanceSettings() {
 
       {appearance.theme === 'light' && (
         <fieldset className="settings-choice">
-          <legend>Màu nền (chế độ sáng)</legend>
+          <legend>Màu nền</legend>
 
           <div className="settings-swatches">
             {BACKGROUNDS.map((background) => (
@@ -146,7 +157,11 @@ export default function AppearanceSettings() {
                 <span
                   className="settings-swatch"
                   style={{ background: background.color }}
-                />
+                >
+                  {background.id === appearance.background && (
+                    <Check size={16} aria-hidden="true" />
+                  )}
+                </span>
                 <span>{background.label}</span>
               </label>
             ))}
@@ -163,10 +178,11 @@ export default function AppearanceSettings() {
       <div className="settings-actions">
         <button
           type="button"
-          className="settings-secondary"
+          className="ui-button ui-button-secondary"
           onClick={reset}
           disabled={isDefault}
         >
+          <RotateCcw size={16} aria-hidden="true" />
           Về mặc định
         </button>
       </div>

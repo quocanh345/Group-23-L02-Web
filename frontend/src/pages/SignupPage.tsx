@@ -1,8 +1,13 @@
-import { Link } from 'react-router'
+import { LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
 import { useAuth } from '../context/auth-context'
+import AuthForm from '../components/AuthForm'
+import FormField from '../components/FormField'
 import PasswordField from '../components/PasswordField'
 import Rule from '../components/Rule'
 import GoogleLoginButton from '../components/GoogleLoginButton'
+import { getRedirectPath } from '../utils/redirect'
+import { getUtf8ByteLength, isValidPassword } from '../utils/auth'
 
 export default function SignupPage() {
   const {
@@ -17,61 +22,71 @@ export default function SignupPage() {
     setSignupConfirm,
     loading,
     fieldErrors,
-    clearErrors,
   } = useAuth()
+  const location = useLocation()
+  const signupPasswordBytes = getUtf8ByteLength(signupPassword)
   return (
     <section className="screen" id="signup">
-      <p className="kicker">BẮT ĐẦU HÀNH TRÌNH MỚI</p>
-      <h2>Tạo tài khoản</h2>
-      <p className="sub">Chỉ vài bước để bắt đầu học tập thông minh.</p>
-      <form onSubmit={signup} noValidate>
-        <div className="field">
-          <label htmlFor="signupFullName">Họ và tên</label>
-          <input
-            id="signupFullName"
-            autoComplete="name"
-            maxLength={100}
-            placeholder="Nhập họ và tên của bạn"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            disabled={loading}
-            required
-          />
-
-          {fieldErrors.fullName && (
-            <p className="field-error">{fieldErrors.fullName}</p>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor="signupEmail">Email</label>
-          <input
-            id="signupEmail"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={loading}
-            required
-          />
-
-          {fieldErrors.email && (
-            <p className="field-error">{fieldErrors.email}</p>
-          )}
-        </div>
+      <h1>Tạo tài khoản</h1>
+      <p className="sub">Đăng ký để tạo đề và lưu tiến độ học tập.</p>
+      <AuthForm
+        onSubmit={signup}
+        loading={loading}
+        label="Đăng ký"
+        busyLabel="Đang đăng ký…"
+      >
+        <FormField
+          id="signupFullName"
+          label="Họ và tên"
+          icon={UserRound}
+          autoComplete="name"
+          maxLength={100}
+          placeholder="Nhập họ và tên"
+          value={fullName}
+          onChange={setFullName}
+          disabled={loading}
+          error={fieldErrors.fullName}
+        />
+        <FormField
+          id="signupEmail"
+          type="email"
+          label="Email"
+          icon={Mail}
+          autoComplete="email"
+          placeholder="Nhập email của bạn"
+          value={email}
+          onChange={setEmail}
+          disabled={loading}
+          error={fieldErrors.email}
+        />
         <PasswordField
           id="signupPassword"
           label="Mật khẩu"
+          icon={LockKeyhole}
           value={signupPassword}
           onChange={setSignupPassword}
           placeholder="Tạo mật khẩu"
           autoComplete="new-password"
           disabled={loading}
           error={fieldErrors.password}
+          hintId="signup-password-hint"
         />
+        {!fieldErrors.password && (
+          <div className="check-list" id="signup-password-hint">
+            <Rule valid={isValidPassword(signupPassword)}>
+              Ít nhất 8 ký tự, tối đa 72 byte
+            </Rule>
+            <span
+              className={`password-byte-count${signupPasswordBytes > 72 ? ' is-invalid' : ''}`}
+            >
+              {signupPasswordBytes}/72 byte
+            </span>
+          </div>
+        )}
         <PasswordField
           id="signupConfirm"
           label="Xác nhận mật khẩu"
+          icon={LockKeyhole}
           value={signupConfirm}
           onChange={setSignupConfirm}
           placeholder="Nhập lại mật khẩu"
@@ -79,36 +94,27 @@ export default function SignupPage() {
           disabled={loading}
           error={fieldErrors.confirmPassword}
         />
-        <div className="check-list">
-          <Rule
-            valid={fullName.trim().length >= 1 && fullName.trim().length <= 100}
-          >
-            Họ và tên từ 1 đến 100 ký tự
-          </Rule>
-          <Rule
-            valid={signupPassword.length >= 8 && signupPassword.length <= 72}
-          >
-            Mật khẩu từ 8 đến 72 ký tự
-          </Rule>
-          <Rule
-            valid={signupConfirm.length > 0 && signupConfirm === signupPassword}
-          >
-            Mật khẩu xác nhận trùng khớp
-          </Rule>
-        </div>
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? 'Đang đăng ký ...' : 'Đăng ký →'}
-        </button>
-      </form>
+        {signupConfirm.length > 0 && !fieldErrors.confirmPassword && (
+          <div className="check-list" role="status">
+            <Rule valid={signupConfirm === signupPassword}>
+              {signupConfirm === signupPassword
+                ? 'Mật khẩu trùng khớp'
+                : 'Mật khẩu chưa khớp'}
+            </Rule>
+          </div>
+        )}
+      </AuthForm>
       <div className="separator">hoặc</div>
       <GoogleLoginButton label="Đăng ký bằng Google" disabled={loading} />
       <p className="muted-center">
         Đã có tài khoản?{' '}
-        {!loading && (
-          <Link to="/login" onClick={clearErrors}>
-            Đăng nhập
-          </Link>
-        )}
+        <Link
+          to="/login"
+          inert={loading}
+          state={{ from: getRedirectPath(location.state) }}
+        >
+          Đăng nhập
+        </Link>
       </p>
     </section>
   )

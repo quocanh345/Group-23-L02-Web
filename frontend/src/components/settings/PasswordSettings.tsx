@@ -1,4 +1,5 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
+import { LockKeyhole, ShieldCheck } from 'lucide-react'
 
 import { authApi } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -21,10 +22,24 @@ export default function PasswordSettings() {
   const [alert, setAlert] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+
+  function showErrors(found: FieldErrors) {
+    setErrors(found)
+    requestAnimationFrame(() =>
+      form.current
+        ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+        ?.focus(),
+    )
+  }
 
   function handleChange(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+    setErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      ...(field === 'newPassword' && { confirmPassword: undefined }),
+    }))
     setAlert('')
     setSaved(false)
   }
@@ -63,9 +78,11 @@ export default function PasswordSettings() {
     setSaved(false)
 
     const found = validate()
-    setErrors(found)
-
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      showErrors(found)
+      return
+    }
+    setErrors({})
 
     setSaving(true)
 
@@ -97,7 +114,7 @@ export default function PasswordSettings() {
         }
 
         if (Object.keys(fieldErrors).length > 0) {
-          setErrors(fieldErrors)
+          showErrors(fieldErrors)
           return
         }
       }
@@ -114,15 +131,20 @@ export default function PasswordSettings() {
 
   return (
     <section
-      className="settings-card"
+      className="ui-card settings-card"
       aria-labelledby="settings-password-title"
     >
-      <h2 id="settings-password-title">Đổi mật khẩu</h2>
-      <p className="settings-hint">
-        Mật khẩu mới có ít nhất 8 ký tự và khác mật khẩu hiện tại.
+      <h2 id="settings-password-title">
+        <span className="study-icon green">
+          <ShieldCheck size={22} aria-hidden="true" />
+        </span>
+        Đổi mật khẩu
+      </h2>
+      <p className="settings-hint" id="settings-password-hint">
+        Chọn mật khẩu khác mật khẩu hiện tại, từ 8 ký tự và tối đa 72 byte.
       </p>
 
-      <form onSubmit={handleSubmit} noValidate>
+      <form ref={form} onSubmit={handleSubmit} noValidate aria-busy={saving}>
         {/* Giúp trình quản lý mật khẩu biết đang đổi mật khẩu của tài khoản nào */}
         <input
           type="email"
@@ -135,6 +157,7 @@ export default function PasswordSettings() {
 
         <PasswordField
           id="settings-current-password"
+          icon={LockKeyhole}
           label="Mật khẩu hiện tại"
           placeholder="Nhập mật khẩu hiện tại"
           autoComplete="current-password"
@@ -146,6 +169,8 @@ export default function PasswordSettings() {
 
         <PasswordField
           id="settings-new-password"
+          icon={LockKeyhole}
+          hintId="settings-password-hint"
           label="Mật khẩu mới"
           placeholder="Ít nhất 8 ký tự"
           autoComplete="new-password"
@@ -157,6 +182,7 @@ export default function PasswordSettings() {
 
         <PasswordField
           id="settings-confirm-password"
+          icon={LockKeyhole}
           label="Xác nhận mật khẩu mới"
           placeholder="Nhập lại mật khẩu mới"
           autoComplete="new-password"
@@ -173,8 +199,12 @@ export default function PasswordSettings() {
         )}
 
         <div className="settings-actions">
-          <button type="submit" className="settings-primary" disabled={saving}>
-            {saving ? 'Đang đổi...' : 'Đổi mật khẩu'}
+          <button
+            type="submit"
+            className="ui-button ui-button-primary"
+            disabled={saving}
+          >
+            {saving ? 'Đang đổi…' : 'Đổi mật khẩu'}
           </button>
 
           {saved && (
