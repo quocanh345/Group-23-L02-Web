@@ -1509,7 +1509,7 @@ Dùng cho đề vừa tách từ văn bản hoặc PDF, có một số câu chư
 
 Server:
 
-1. Lấy tối đa `wrongQuestionCount` câu sai nhiều nhất của môn (cách tính như `/api/stats/wrong-questions`).
+1. Nếu có `wrongQuestionIds`, chỉ lấy các câu đã chọn và kiểm tra từng câu thuộc lịch sử làm sai của người dùng trong môn này. Nếu bỏ qua, lấy tối đa `wrongQuestionCount` câu sai nhiều nhất của môn. Cả hai cách đều sắp xếp như `/api/stats/wrong-questions` với `sort=-wrongCount`.
 2. Nếu `newQuestionCount > 0`: gửi các câu đó cho AI để sinh thêm câu **mới** cùng chủ đề; lưu vào ngân hàng câu hỏi với `source: "ai"`.
    - Server kiểm tra từng câu AI trả về. Câu sai định dạng, trùng một câu sai ở bước 1, trùng câu mới khác hoặc có hai lựa chọn trùng nội dung thì chỉ bỏ câu đó. AI trả thừa thì lấy `newQuestionCount` câu đầu.
    - Vì vậy số câu mới **có thể ít hơn** `newQuestionCount`. Chỉ khi không còn câu mới hợp lệ nào thì mới trả `502`.
@@ -1524,6 +1524,7 @@ Các bước lưu trong **cùng một giao dịch**.
 | subjectId          | number | có       |                                                   |
 | title              | string | không    | 1–200 ký tự. Mặc định `"Ôn tập câu sai – <ngày>"` |
 | wrongQuestionCount | number | có       | Số nguyên 1–30                                    |
+| wrongQuestionIds   | number[] | không  | Đúng `wrongQuestionCount` ID khác nhau             |
 | newQuestionCount   | number | không    | Số nguyên 0–20, mặc định 0                        |
 
 **201 Created**: `data` là `QuestionSet`; nếu có dùng AI thì có thêm trường `quota` (dạng `AiQuota`).

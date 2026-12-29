@@ -46,7 +46,10 @@ class StatService {
     }
   }
 
-  async findWrongQuestions(userId: number, query: WrongStatQuery) {
+  async findWrongQuestions(
+    userId: number,
+    query: WrongStatQuery & { questionIds?: number[] },
+  ) {
     await this.checkSubject(userId, query.subjectId)
 
     const { rows, total } = await this.statRepository.findWrongQuestions(

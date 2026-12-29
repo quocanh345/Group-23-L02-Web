@@ -63,7 +63,10 @@ export default function QuestionSetDetailPage() {
 
   return (
     <section className="subjects-page question-set-detail-page">
-      <Link to={`/subjects/${set.subjectId}/question-sets`}>
+      <Link
+        className="subject-back-link"
+        to={`/subjects/${set.subjectId}/question-sets`}
+      >
         ← Quay lại danh sách đề
       </Link>
 

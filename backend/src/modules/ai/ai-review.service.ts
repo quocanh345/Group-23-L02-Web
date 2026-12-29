@@ -37,7 +37,19 @@ async function createReviewSet(userId: number, input: CreateReviewSetInput) {
     sort: '-wrongCount',
     page: 1,
     pageSize: wrongQuestionCount,
+    questionIds: input.wrongQuestionIds,
   })
+
+  if (
+    input.wrongQuestionIds &&
+    (input.wrongQuestionIds.length !== wrongQuestionCount ||
+      rows.length !== wrongQuestionCount)
+  ) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Danh sách câu sai không hợp lệ hoặc đã thay đổi. Vui lòng chọn lại môn học.',
+    )
+  }
 
   if (rows.length === 0) {
     throw new AppError(

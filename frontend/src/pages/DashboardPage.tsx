@@ -142,7 +142,7 @@ function DashboardContent({ userId }: { userId: number }) {
   return (
     <section className="dashboard-page">
       <div className="dashboard-hero">
-        <h1>Hôm nay bạn có những kế hoạch học tập gì?</h1>
+        <p>Hôm nay bạn có những kế hoạch học tập gì?</p>
         <div className="dashboard-clock">
           <span>{formattedDate}</span>
           <strong>{formattedTime}</strong>

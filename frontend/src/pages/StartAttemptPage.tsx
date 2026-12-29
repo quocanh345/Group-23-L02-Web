@@ -136,56 +136,59 @@ export default function StartAttemptPage() {
   }
 
   return (
-    <section className="subjects-page start-attempt-page">
-      <header>
-        <h1>Bắt đầu làm bài</h1>
-        <p>Chọn đề kiểm tra và chế độ phù hợp.</p>
+    <section className="subjects-page exam-page">
+      <header className="question-sets-heading">
+        <div>
+          <h1>Bắt đầu làm bài</h1>
+          <p>Chọn đề kiểm tra và chế độ phù hợp.</p>
+        </div>
       </header>
 
       <form className="start-attempt-form" onSubmit={handleStart} noValidate>
-        <div>
-          <label htmlFor="attempt-subject">Môn học *</label>
-          <select
-            id="attempt-subject"
-            value={subjectId}
-            disabled={loadingSubjects || submitting}
-            onChange={(event) => {
-              setSubjectId(event.target.value)
-              setSetId('')
-              setSets([])
-              setError('')
-              setLoadingSets(Boolean(event.target.value))
-            }}
-          >
-            <option value="">-- Chọn môn học --</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="exam-fields">
+          <div>
+            <label htmlFor="attempt-subject">Môn học *</label>
+            <select
+              id="attempt-subject"
+              value={subjectId}
+              disabled={loadingSubjects || submitting}
+              onChange={(event) => {
+                setSubjectId(event.target.value)
+                setSetId('')
+                setSets([])
+                setError('')
+                setLoadingSets(Boolean(event.target.value))
+              }}
+            >
+              <option value="">-- Chọn môn học --</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label htmlFor="attempt-set">Đề kiểm tra *</label>
-          <select
-            id="attempt-set"
-            value={setId}
-            disabled={!subjectId || loadingSets || submitting}
-            onChange={(event) => {
-              setSetId(event.target.value)
-              setError('')
-            }}
-          >
-            <option value="">-- Chọn đề kiểm tra --</option>
-            {sets.map((set) => (
-              <option key={set.id} value={set.id}>
-                {set.title} ({set.questionCount} câu)
-              </option>
-            ))}
-          </select>
+          <div>
+            <label htmlFor="attempt-set">Đề kiểm tra *</label>
+            <select
+              id="attempt-set"
+              value={setId}
+              disabled={!subjectId || loadingSets || submitting}
+              onChange={(event) => {
+                setSetId(event.target.value)
+                setError('')
+              }}
+            >
+              <option value="">-- Chọn đề kiểm tra --</option>
+              {sets.map((set) => (
+                <option key={set.id} value={set.id}>
+                  {set.title} ({set.questionCount} câu)
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-
         {loadingSets && <p role="status">Đang tải danh sách đề...</p>}
 
         {subjectId && !loadingSets && sets.length === 0 && !error && (

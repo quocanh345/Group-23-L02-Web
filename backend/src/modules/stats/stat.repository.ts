@@ -44,7 +44,10 @@ export class StatRepository {
   // Prisma không gom nhóm kèm đếm có điều kiện và lấy MAX của bảng khác được,
   // nên dùng SQL thuần. Mọi giá trị đi qua ${...} được gửi thành tham số
   // riêng ($1, $2...), không ghép vào chuỗi SQL, nên không bị SQL injection
-  async findWrongQuestions(userId: number, query: WrongStatQuery) {
+  async findWrongQuestions(
+    userId: number,
+    query: WrongStatQuery & { questionIds?: number[] },
+  ) {
     const { subjectId, topic, minWrong, sort, page, pageSize } = query
 
     // Bước 1 (bảng tạm s): mỗi câu một dòng, tính trên các lượt ĐÃ NỘP của
@@ -61,6 +64,7 @@ export class StatRepository {
         JOIN attempts a ON a.id = aa.attempt_id
         WHERE a.user_id = ${userId}
           AND a.submitted_at IS NOT NULL
+          ${query.questionIds ? Prisma.sql`AND aa.question_id IN (${Prisma.join(query.questionIds)})` : Prisma.empty}
         GROUP BY aa.question_id
         HAVING COUNT(*) FILTER (WHERE NOT aa.is_correct) >= ${minWrong}
       )

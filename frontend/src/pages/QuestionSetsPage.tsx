@@ -1,3 +1,4 @@
+import { ChevronRight, ListChecks, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { questionSetsApi, type QuestionSetSort } from '../api/questionSets'
@@ -36,6 +37,7 @@ export default function QuestionSetsPage() {
   const [editingSet, setEditingSet] = useState<QuestionSet | null>(null)
   const [editingLoadingId, setEditingLoadingId] = useState<number | null>(null)
   const [editError, setEditError] = useState('')
+  const createDialog = useRef<HTMLDialogElement>(null)
   const formRef = useRef<HTMLDivElement>(null)
 
   // Form nằm ở đầu trang: mở form (hoặc đổi đề đang sửa) thì cuộn tới form
@@ -166,7 +168,9 @@ export default function QuestionSetsPage() {
 
   return (
     <section className="subjects-page question-sets-page">
-      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
+      <Link className="subject-back-link" to={`/subjects/${subjectId}`}>
+        ← Quay lại chi tiết môn học
+      </Link>
 
       <header className="question-sets-heading">
         <div>
@@ -174,13 +178,48 @@ export default function QuestionSetsPage() {
           <p>Quản lý các đề kiểm tra của môn học.</p>
         </div>
 
-        <Link
+        <button
+          type="button"
           className="question-set-create-button"
-          to={`/exams/manual?subjectId=${subjectId}`}
+          aria-haspopup="dialog"
+          onClick={() => createDialog.current?.showModal()}
         >
           + Tạo đề
-        </Link>
+        </button>
       </header>
+
+      <dialog
+        ref={createDialog}
+        className="exam-choice"
+        aria-labelledby="exam-choice-title"
+      >
+        <header>
+          <h2 id="exam-choice-title">Chọn cách tạo đề</h2>
+          <button
+            type="button"
+            aria-label="Đóng"
+            onClick={() => createDialog.current?.close()}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </header>
+        <Link to={`/exams/manual?subjectId=${subjectId}`}>
+          <ListChecks aria-hidden="true" />
+          <span>
+            <strong>Tạo đề thủ công</strong>
+            <small>Tự chọn câu hỏi từ ngân hàng của môn học.</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+        <Link to={`/exam/auto/document?subjectId=${subjectId}`}>
+          <Sparkles aria-hidden="true" />
+          <span>
+            <strong>Tạo đề tự động</strong>
+            <small>Tạo câu hỏi từ tài liệu hoặc ôn lại các câu sai.</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      </dialog>
 
       {editError && (
         <p className="status-error" role="alert">

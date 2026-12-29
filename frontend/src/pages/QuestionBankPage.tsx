@@ -189,7 +189,9 @@ export default function QuestionBankPage() {
 
   return (
     <section className="subjects-page question-bank-page">
-      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
+      <Link className="subject-back-link" to={`/subjects/${subjectId}`}>
+        ← Quay lại chi tiết môn học
+      </Link>
 
       <header className="question-bank-heading">
         <div>

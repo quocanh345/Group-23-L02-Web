@@ -209,13 +209,6 @@ export default function AiGenerateQuestionsPage() {
 
   return (
     <section className="subjects-page ai-review-page">
-      <header className="subjects-heading">
-        <div>
-          <h1>Tạo đề tự động</h1>
-          <p>Sinh câu hỏi trắc nghiệm từ nội dung tài liệu học tập.</p>
-        </div>
-      </header>
-
       <div className="ai-review-card ai-generate-card">
         <h2>Tạo câu hỏi từ tài liệu</h2>
         <p>
@@ -224,22 +217,36 @@ export default function AiGenerateQuestionsPage() {
         </p>
 
         <form onSubmit={(event) => void handleGenerate(event)}>
-          <div className="ai-review-field">
-            <label htmlFor="ai-document-subject">Môn học *</label>
-            <select
-              id="ai-document-subject"
-              value={subjectId || ''}
-              disabled={loadingSubjects || generating || saving}
-              onChange={(event) => setSubjectId(Number(event.target.value))}
-              required
-            >
-              <option value="">Chọn môn học</option>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
+          <div className="ai-review-grid">
+            {' '}
+            <div className="ai-review-field">
+              <label htmlFor="ai-document-subject">Môn học *</label>
+              <select
+                id="ai-document-subject"
+                value={subjectId || ''}
+                disabled={loadingSubjects || generating || saving}
+                onChange={(event) => setSubjectId(Number(event.target.value))}
+                required
+              >
+                <option value="">Chọn môn học</option>
+                {subjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.name}
+                  </option>
+                ))}
+              </select>
+            </div>{' '}
+            <div className="ai-review-field">
+              <label htmlFor="ai-document-topic">Chủ đề (không bắt buộc)</label>
+              <input
+                id="ai-document-topic"
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                maxLength={100}
+                placeholder="Ví dụ: Tầng giao vận"
+                disabled={generating || saving}
+              />
+            </div>
           </div>
 
           <div className="ai-review-field">
@@ -249,7 +256,7 @@ export default function AiGenerateQuestionsPage() {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="Dán nội dung tài liệu học tập tại đây..."
-              rows={10}
+              rows={5}
               maxLength={20000}
               disabled={generating || saving}
               required
@@ -300,17 +307,6 @@ export default function AiGenerateQuestionsPage() {
           </p>
 
           {/* Giữ nguyên phần Chủ đề */}
-          <div className="ai-review-field">
-            <label htmlFor="ai-document-topic">Chủ đề (không bắt buộc)</label>
-            <input
-              id="ai-document-topic"
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
-              maxLength={100}
-              placeholder="Ví dụ: Tầng giao vận"
-              disabled={generating || saving}
-            />
-          </div>
 
           {error && (
             <p className="status-error" role="alert">
