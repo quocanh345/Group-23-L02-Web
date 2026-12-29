@@ -16,10 +16,12 @@ async function generateQuestions(
     userId,
     'generate',
     () =>
+      // Suy luận ít để câu trả lời ngắn, không bị cắt ngang khi sinh nhiều câu
       callAiJson(
         GENERATE_QUESTIONS_PROMPT,
         JSON.stringify(input),
         responseSchema,
+        { lightReasoning: true },
       ),
   )
 

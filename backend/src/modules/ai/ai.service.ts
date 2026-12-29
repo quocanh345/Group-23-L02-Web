@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { AppError } from '../../lib/errors.js'
 import { buildSystemPrompt } from './ai.prompt.js'
+import { salvageTruncatedJson } from './ai-json.js'
 
 export type AiMessageContentPart =
   | { type: 'text'; text: string }
@@ -15,6 +16,9 @@ export type AiUserInput = string | AiMessageContentPart[]
 
 export type CallAiOptions = {
   requireVision?: boolean
+  // Yêu cầu model suy luận ít (câu trả lời ngắn và nhanh hơn). Chỉ áp dụng với
+  // model hỗ trợ tham số này, hiện là openai/gpt-oss-* trên Groq.
+  lightReasoning?: boolean
 }
 
 const envelope = z.object({
@@ -43,7 +47,26 @@ type Provider = {
   model?: string
   supportsVision: boolean
   maxImagesPerCall: number
+  // Nhận tham số reasoning_effort (dùng khi gọi với lightReasoning)
+  supportsReasoningEffort: boolean
+  // Số token đầu ra tối đa gửi kèm request; không có thì dùng mặc định của nhà cung cấp
+  maxCompletionTokens?: number
 }
+
+// openai/gpt-oss-* trên Groq (đo ngày 30/12/2026):
+// - Không ghi rõ giới hạn thì Groq cắt câu trả lời ở 3.072 token, tính cả phần
+//   suy luận. Với mức suy luận mặc định, 10 câu khó đã vượt mức này.
+// - Gọi kèm lightReasoning thì phần suy luận còn vài chục token: 10 câu khó tốn
+//   1.500–3.500 token, 20 câu khó khoảng 4.600 token.
+// - Không đặt giới hạn quá cao: gói miễn phí chỉ cho 8.000 token mỗi phút và
+//   Groq tính cả phần trả lời vào mức này. Đo thực tế: sau một câu trả lời gần
+//   8.000 token, request kế tiếp bị từ chối ngay (HTTP 413).
+// - Câu trả lời vượt giới hạn thì bị cắt ngang; callAiJsonWithMeta giữ lại các
+//   câu đã viết xong (xem salvageTruncatedJson).
+const GPT_OSS_MAX_COMPLETION_TOKENS = 5_120
+
+const isGptOss = (model?: string): boolean =>
+  Boolean(model && /gpt-oss/i.test(model))
 
 function parseOptionalBoolean(value?: string): boolean | undefined {
   const normalized = value?.trim().toLowerCase()
@@ -81,6 +104,7 @@ function getAllProviders(): Provider[] {
       model: process.env.GEMINI_MODEL,
       supportsVision: detectGeminiVision(process.env.GEMINI_MODEL),
       maxImagesPerCall: 6,
+      supportsReasoningEffort: false,
     },
     {
       name: 'Groq',
@@ -89,6 +113,10 @@ function getAllProviders(): Provider[] {
       model: process.env.GROQ_MODEL,
       supportsVision: detectGroqVision(process.env.GROQ_MODEL),
       maxImagesPerCall: 3,
+      supportsReasoningEffort: isGptOss(process.env.GROQ_MODEL),
+      maxCompletionTokens: isGptOss(process.env.GROQ_MODEL)
+        ? GPT_OSS_MAX_COMPLETION_TOKENS
+        : undefined,
     },
   ]
 }
@@ -119,6 +147,7 @@ async function requestCompletion(
   system: string,
   input: AiUserInput,
   signal: AbortSignal,
+  lightReasoning: boolean,
 ) {
   if (!provider.key?.trim() || !provider.model?.trim()) {
     throw new Unavailable('MISSING_CONFIG')
@@ -141,6 +170,12 @@ async function requestCompletion(
           { role: 'user', content: input },
         ],
         response_format: { type: 'json_object' },
+        ...(provider.maxCompletionTokens
+          ? { max_completion_tokens: provider.maxCompletionTokens }
+          : {}),
+        ...(lightReasoning && provider.supportsReasoningEffort
+          ? { reasoning_effort: 'low' }
+          : {}),
       }),
     })
   } catch {
@@ -175,6 +210,24 @@ async function requestCompletion(
       error: z.object({ code: z.literal('json_validate_failed') }),
     })
     if (invalidJson.safeParse(body).success) throw new InvalidOutput()
+
+    // Ghi mã và đầu thông báo lỗi để biết vì sao bị từ chối (ví dụ 413 do quá giới hạn token)
+    const detail = z
+      .object({
+        error: z.object({
+          code: z.string().optional(),
+          message: z.string().optional(),
+        }),
+      })
+      .safeParse(body)
+    if (detail.success) {
+      console.error(
+        '[AI]',
+        provider.name,
+        detail.data.error.code ?? '',
+        (detail.data.error.message ?? '').slice(0, 160),
+      )
+    }
     throw providerError()
   }
 
@@ -183,11 +236,35 @@ async function requestCompletion(
 
   const first = parsed.data.choices[0]
   if (first.finish_reason === 'content_filter') throw providerError()
-  if (first.finish_reason !== 'stop' || !first.message.content) {
-    throw new InvalidOutput()
+
+  // "length": model hết token đầu ra. Vẫn nhận để cứu các câu đã viết xong
+  const truncated = first.finish_reason === 'length'
+  if (
+    (first.finish_reason !== 'stop' && !truncated) ||
+    !first.message.content
+  ) {
+    throw new InvalidOutput(`finish_reason=${first.finish_reason}`)
   }
 
-  return first.message.content
+  return { content: first.message.content, truncated }
+}
+
+function parseCompletion(content: string, truncated: boolean): unknown {
+  try {
+    return JSON.parse(content)
+  } catch {
+    // Bị cắt ngang thì giữ các phần tử đã viết xong, bỏ phần viết dở
+    const salvaged = truncated ? salvageTruncatedJson(content) : null
+    if (!salvaged) {
+      throw new InvalidOutput(truncated ? 'finish_reason=length' : 'JSON')
+    }
+
+    try {
+      return JSON.parse(salvaged)
+    } catch {
+      throw new InvalidOutput('finish_reason=length')
+    }
+  }
 }
 
 export async function callAiJsonWithMeta<T>(
@@ -220,22 +297,28 @@ export async function callAiJsonWithMeta<T>(
 
     while (!deadline.aborted) {
       try {
-        const raw = await requestCompletion(
+        const { content, truncated } = await requestCompletion(
           provider,
           buildSystemPrompt(task, retry),
           input,
           providerSignal,
+          options.lightReasoning ?? false,
         )
 
-        let json: unknown
-        try {
-          json = JSON.parse(raw)
-        } catch {
-          throw new InvalidOutput()
-        }
+        const json = parseCompletion(content, truncated)
 
         const result = schema.safeParse(json)
-        if (!result.success) throw new InvalidOutput()
+        if (!result.success) {
+          throw new InvalidOutput(truncated ? 'finish_reason=length' : 'SCHEMA')
+        }
+
+        if (truncated) {
+          console.warn(
+            '[AI]',
+            provider.name,
+            'TRUNCATED: giữ phần đã viết xong',
+          )
+        }
 
         return {
           data: result.data,
@@ -245,7 +328,13 @@ export async function callAiJsonWithMeta<T>(
         if (providerSignal.aborted) {
           console.error('[AI]', provider.name, 'TIMEOUT')
         } else if (error instanceof InvalidOutput) {
-          console.error('[AI]', provider.name, 'INVALID_OUTPUT', retry ? 2 : 1)
+          console.error(
+            '[AI]',
+            provider.name,
+            'INVALID_OUTPUT',
+            retry ? 2 : 1,
+            error.message,
+          )
         } else if (error instanceof Unavailable) {
           console.error('[AI]', provider.name, error.message || 'UNAVAILABLE')
         } else {

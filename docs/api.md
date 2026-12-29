@@ -1404,6 +1404,8 @@ Trả **bản nháp**, không lưu. Người dùng xem, sửa, xóa bớt rồi 
 
 Server kiểm tra lại từng câu AI trả về theo ràng buộc của `QuestionInput` và loại bỏ câu sai (ví dụ không có đáp án đúng). Vì vậy số câu trả về có thể ít hơn `count`.
 
+Nếu câu trả lời của AI dài quá giới hạn và bị cắt ngang (thường gặp khi xin nhiều câu khó), server giữ các câu đã viết xong, bỏ câu viết dở, thay vì trả `502`. Trường hợp này số câu cũng có thể ít hơn `count`.
+
 **Lỗi:** `400 VALIDATION_ERROR`, `401`, `429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`
 
 ---
