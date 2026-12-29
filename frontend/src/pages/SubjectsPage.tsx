@@ -6,7 +6,7 @@ import { Link } from 'react-router'
 
 type LoadState = 'loading' | 'success' | 'error'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 
 export default function SubjectsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -259,10 +259,6 @@ export default function SubjectsPage() {
                     <h2>
                       <Link to={`/subjects/${subject.id}`}>{subject.name}</Link>
                     </h2>
-
-                    <p>
-                      {subject.description || 'Chưa có mô tả cho môn học này.'}
-                    </p>
 
                     <p>Số câu hỏi: {subject.questionCount}</p>
 

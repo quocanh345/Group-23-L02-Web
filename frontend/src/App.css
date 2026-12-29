@@ -293,14 +293,40 @@
 }
 
 .subjects-toolbar input {
-  flex: 1;
-  min-width: 220px;
+  width: clamp(220px, 30%, 325px);
+  max-width: 100%;
 }
 
 .subjects-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+.subjects-grid .subject-card {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.subjects-grid .subject-card-actions {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.subjects-grid .subject-card p {
+  margin: 4px 0;
+}
+@media (max-width: 1240px) {
+  .subjects-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .subjects-grid {
+    grid-template-columns: 1fr;
+  }
+  .subjects-toolbar input {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
 }
 
 .subject-card {
@@ -557,34 +583,21 @@
 
 .question-bank-filters {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  padding: 20px;
-  margin-bottom: 24px;
-  background: #fff;
-  border: 1px solid #e6e1f2;
-  border-radius: 14px;
+  grid-template-columns: minmax(0, 280px) minmax(0, 210px) 158px 166px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
-
 .question-bank-filters input,
 .question-bank-filters select {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 12px 14px;
+  padding: 9px 10px;
   border: 1px solid #ddd8eb;
   border-radius: 9px;
   background: #fff;
   color: #20243a;
   font: inherit;
-}
-
-.question-bank-filters input {
-  grid-column: span 3;
-}
-
-.question-bank-filters select {
-  grid-column: span 2;
 }
 
 .question-bank-filters input:focus,
@@ -593,17 +606,11 @@
   outline-offset: 1px;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 1100px) {
   .question-bank-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .question-bank-filters input,
-  .question-bank-filters select {
-    grid-column: span 1;
+    grid-template-columns: repeat(2, minmax(0, 300px));
   }
 }
-
 @media (max-width: 540px) {
   .question-bank-filters {
     grid-template-columns: 1fr;
@@ -3858,40 +3865,35 @@
 
 .dashboard-hero {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 12px 24px;
   flex-wrap: wrap;
+  padding-inline: 23px;
 }
-
 .dashboard-hero h1 {
-  margin: 0 0 10px;
-  font-size: clamp(26px, 3vw, 34px);
+  margin: 0;
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: 600;
+  line-height: 1.4;
 }
-
-.dashboard-hero p {
-  margin: 0 0 8px;
-  color: #656b85;
-}
-
 .dashboard-clock {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+  margin-left: auto;
   text-align: right;
-  position: static;
-  min-width: 230px;
 }
 
 .dashboard-clock span {
   color: #656b85;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .dashboard-clock strong {
   color: #20243a;
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -4271,35 +4273,6 @@
   font-size: 13px;
 }
 
-/* Dashboard - Greeting Icons */
-
-.dashboard-greeting {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.dashboard-greeting-icon {
-  flex-shrink: 0;
-}
-
-.dashboard-greeting-icon.morning {
-  color: #f59e0b;
-}
-
-.dashboard-greeting-icon.noon {
-  color: #eab308;
-}
-
-.dashboard-greeting-icon.afternoon {
-  color: #f59e0b;
-}
-
-.dashboard-greeting-icon.night {
-  color: #7c3aed;
-}
-
 /* Khoảng cách giữa hai nút trong trang chi tiết môn học */
 .subject-detail-actions {
   display: flex;
@@ -4488,7 +4461,9 @@
   margin-bottom: 24px;
 }
 
-.ai-exam-tabs button {
+.ai-exam-tabs a {
+  text-decoration: none;
+  text-align: center;
   padding: 12px 20px;
   border: 1px solid #e2def2;
   border-radius: 10px;
@@ -4499,13 +4474,13 @@
   cursor: pointer;
 }
 
-.ai-exam-tabs button.active {
+.ai-exam-tabs a.active {
   background: #7046e8;
   border-color: #7046e8;
   color: white;
 }
 
-.ai-exam-tabs button:hover:not(.active) {
+.ai-exam-tabs a:hover:not(.active) {
   background: #f5f1ff;
   color: #7046e8;
 }
@@ -4566,7 +4541,7 @@
     flex-direction: column;
   }
 
-  .ai-exam-tabs button {
+  .ai-exam-tabs a {
     width: 100%;
   }
 }

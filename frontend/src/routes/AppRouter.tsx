@@ -20,7 +20,7 @@ import AttemptPage from '../pages/AttemptPage'
 import AttemptResultPage from '../pages/AttemptResultPage'
 import HistoryPage from '../pages/HistoryPage'
 import StatsPage from '../pages/StatsPage'
-import AiExamPage from '../pages/AiExamPage'
+import AiExamPage, { LegacyAiExamRedirect } from '../pages/AiExamPage'
 import ManualExamPage from '../pages/ManualExamPage'
 import HomePage from '../pages/HomePage'
 import SettingsPage from '../pages/SettingsPage'
@@ -69,7 +69,19 @@ export default function AppRouter() {
 
           <Route path="/exams/manual" element={<ManualExamPage />} />
 
-          <Route path="/exams/ai" element={<AiExamPage />} />
+          <Route path="/exams/ai" element={<LegacyAiExamRedirect />} />
+          <Route
+            path="/exam/auto"
+            element={<Navigate replace to="/exam/auto/document" />}
+          />
+          <Route
+            path="/exam/auto/document"
+            element={<AiExamPage mode="document" />}
+          />
+          <Route
+            path="/exam/auto/review"
+            element={<AiExamPage mode="review" />}
+          />
 
           <Route path="/exams/start" element={<StartAttemptPage />} />
 

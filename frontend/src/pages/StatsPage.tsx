@@ -509,8 +509,8 @@ export default function StatsPage() {
                   <Link
                     to={
                       subjectId
-                        ? `/exams/ai?mode=review&subjectId=${subjectId}`
-                        : '/exams/ai?mode=review'
+                        ? `/exam/auto/review?subjectId=${subjectId}`
+                        : '/exam/auto/review'
                     }
                     className="stats-review-button"
                   >

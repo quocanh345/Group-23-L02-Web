@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { questionsApi, type QuestionSort } from '../api/questions'
+import { questionsApi } from '../api/questions'
 import type {
   Difficulty,
   Question,
@@ -28,7 +28,7 @@ export default function QuestionBankPage() {
   const [topic, setTopic] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [source, setSource] = useState<QuestionSource | ''>('')
-  const [sort, setSort] = useState<QuestionSort>('-createdAt')
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deleteError, setDeleteError] = useState('')
@@ -62,7 +62,7 @@ export default function QuestionBankPage() {
             topic,
             difficulty: difficulty || undefined,
             source: source || undefined,
-            sort,
+            sort: '-createdAt',
           })
           .then((response) => {
             if (!active) return
@@ -102,7 +102,7 @@ export default function QuestionBankPage() {
       active = false
       clearTimeout(timer)
     }
-  }, [subjectId, page, search, topic, difficulty, source, sort, retryKey])
+  }, [subjectId, page, search, topic, difficulty, source, retryKey])
 
   function changeFilters() {
     setPage(1)
@@ -148,7 +148,6 @@ export default function QuestionBankPage() {
       setTopic('')
       setDifficulty('')
       setSource('')
-      setSort('-createdAt')
     }
 
     setLoading(true)
@@ -260,7 +259,7 @@ export default function QuestionBankPage() {
 
         <input
           type="search"
-          placeholder="Lọc theo chủ đề..."
+          placeholder="Tìm kiếm chủ đề..."
           aria-label="Lọc theo chủ đề"
           value={topic}
           onChange={(event) => {
@@ -294,20 +293,6 @@ export default function QuestionBankPage() {
           <option value="">Tất cả nguồn</option>
           <option value="manual">Nhập thủ công</option>
           <option value="ai">AI</option>
-        </select>
-
-        <select
-          aria-label="Sắp xếp câu hỏi"
-          value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as QuestionSort)
-            changeFilters()
-          }}
-        >
-          <option value="-createdAt">Mới nhất</option>
-          <option value="createdAt">Cũ nhất</option>
-          <option value="-updatedAt">Mới cập nhật</option>
-          <option value="updatedAt">Cũ cập nhật</option>
         </select>
       </div>
 

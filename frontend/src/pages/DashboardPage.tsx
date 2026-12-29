@@ -4,15 +4,7 @@ import type { TodoTask } from '../components/DashboardTodo'
 import { useAuth } from '../context/auth-context'
 import { statsApi } from '../api/stats'
 import type { StatsToday } from '../api/types'
-import {
-  Sunrise,
-  Sun,
-  Sunset,
-  Moon,
-  Files,
-  BookOpenCheck,
-  ClipboardCheck,
-} from 'lucide-react'
+import { Files, BookOpenCheck, ClipboardCheck } from 'lucide-react'
 
 const WEEK_DAYS = [
   'Thứ 2',
@@ -43,45 +35,7 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function getGreetingInfo(hour: number) {
-  if (hour < 11) {
-    return {
-      text: 'Chào buổi sáng!',
-      icon: Sunrise,
-      className: 'morning',
-    }
-  }
-
-  if (hour < 14) {
-    return {
-      text: 'Chào buổi trưa!',
-      icon: Sun,
-      className: 'noon',
-    }
-  }
-
-  if (hour < 18) {
-    return {
-      text: 'Chào buổi chiều!',
-      icon: Sunset,
-      className: 'afternoon',
-    }
-  }
-
-  return {
-    text: 'Chào buổi tối!',
-    icon: Moon,
-    className: 'night',
-  }
-}
-
-function DashboardContent({
-  userId,
-  fullName,
-}: {
-  userId: number
-  fullName: string
-}) {
+function DashboardContent({ userId }: { userId: number }) {
   const [now, setNow] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(() => new Date())
   const [todayStats, setTodayStats] = useState<StatsToday | null>(null)
@@ -185,29 +139,10 @@ function DashboardContent({
     year: 'numeric',
   })
 
-  const greeting = getGreetingInfo(now.getHours())
-  const GreetingIcon = greeting.icon
-
   return (
     <section className="dashboard-page">
       <div className="dashboard-hero">
-        <div>
-          <h1 className="dashboard-greeting">
-            <span>
-              {greeting.text.replace('!', '')}
-              {fullName ? `, ${fullName}` : ''}!
-            </span>
-
-            <GreetingIcon
-              className={`dashboard-greeting-icon ${greeting.className}`}
-              size={30}
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          </h1>
-          <p>Hôm nay bạn có những kế hoạch học tập gì?</p>
-        </div>
-
+        <h1>Hôm nay bạn có những kế hoạch học tập gì?</h1>
         <div className="dashboard-clock">
           <span>{formattedDate}</span>
           <strong>{formattedTime}</strong>
@@ -351,11 +286,5 @@ export default function DashboardPage() {
     return null
   }
 
-  return (
-    <DashboardContent
-      key={user.id}
-      userId={user.id}
-      fullName={user.fullName ?? ''}
-    />
-  )
+  return <DashboardContent key={user.id} userId={user.id} />
 }

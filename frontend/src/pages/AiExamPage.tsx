@@ -1,45 +1,32 @@
-import { useSearchParams } from 'react-router'
+import { Navigate, NavLink, useLocation, useSearchParams } from 'react-router'
 import AiGenerateQuestionsPage from './AiGenerateQuestionsPage'
 import AiReviewSetPage from './AiReviewSetPage'
 
-type AiMode = 'document' | 'review'
+export function LegacyAiExamRedirect() {
+  const [params] = useSearchParams()
+  const mode = params.get('mode') === 'review' ? 'review' : 'document'
+  const query = new URLSearchParams(params)
+  query.delete('mode')
+  return (
+    <Navigate
+      replace
+      to={{ pathname: '/exam/auto/' + mode, search: query.toString() }}
+    />
+  )
+}
 
-export default function AiExamPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-
-  const mode: AiMode =
-    searchParams.get('mode') === 'review' ? 'review' : 'document'
-
-  function changeMode(nextMode: AiMode) {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current)
-      next.set('mode', nextMode)
-      return next
-    })
-  }
-
+export default function AiExamPage({ mode }: { mode: 'document' | 'review' }) {
+  const { search } = useLocation()
   return (
     <div className="ai-exam-page">
       <nav className="ai-exam-tabs" aria-label="Chế độ tạo đề tự động">
-        <button
-          type="button"
-          className={mode === 'document' ? 'active' : ''}
-          aria-current={mode === 'document' ? 'page' : undefined}
-          onClick={() => changeMode('document')}
-        >
+        <NavLink to={{ pathname: '/exam/auto/document', search }}>
           Tạo từ tài liệu
-        </button>
-
-        <button
-          type="button"
-          className={mode === 'review' ? 'active' : ''}
-          aria-current={mode === 'review' ? 'page' : undefined}
-          onClick={() => changeMode('review')}
-        >
+        </NavLink>
+        <NavLink to={{ pathname: '/exam/auto/review', search }}>
           Ôn tập câu sai
-        </button>
+        </NavLink>
       </nav>
-
       {mode === 'document' ? <AiGenerateQuestionsPage /> : <AiReviewSetPage />}
     </div>
   )

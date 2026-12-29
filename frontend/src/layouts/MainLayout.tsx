@@ -27,9 +27,6 @@ export default function MainLayout() {
             </button>
           </div>
 
-          {/* Bấm một mục thì đóng menu (trên điện thoại).
-            Đang ẩn vì vẫn là trang giữ chỗ: Tạo đề tự động (/exams/ai, #55).
-            PR làm xong trang nào thì thêm lại link của trang đó. */}
           <nav
             id="main-nav"
             className={menuOpen ? 'open' : undefined}
@@ -43,7 +40,7 @@ export default function MainLayout() {
 
             <NavLink to="/exams/manual">Tạo đề thủ công</NavLink>
 
-            <NavLink to="/exams/ai?mode=document">Tạo đề tự động</NavLink>
+            <NavLink to="/exam/auto">Tạo đề tự động</NavLink>
 
             <NavLink to="/exams/start">Chế độ làm bài</NavLink>
 

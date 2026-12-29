@@ -7,7 +7,6 @@ import type { AttemptDetails, StatsToday, Subject } from '../api/types'
 import { useAuth } from '../context/auth-context'
 
 // Thao tác nhanh chỉ dẫn tới trang đã làm xong.
-// Tạo đề tự động (/exams/ai): thêm lại khi màn hình AI (#55) xong.
 const QUICK_ACTIONS = [
   {
     to: '/subjects',
