@@ -1,3 +1,6 @@
+import type { Request, Response } from 'express'
+import { AppError } from './errors.js'
+
 // Giới hạn số lần gọi của một khóa (IP, email...) trong một khoảng thời gian.
 // Lưu trong bộ nhớ của backend: đủ cho một máy chủ chạy đơn lẻ như dự án này,
 // khởi động lại backend thì đếm lại từ đầu.
@@ -44,5 +47,27 @@ export class RateLimiter {
         this.hits.delete(key)
       }
     }
+  }
+}
+
+export const getClientIp = (req: Request): string =>
+  req.ip ?? req.socket.remoteAddress ?? 'unknown'
+
+export const enforceRateLimit = (
+  res: Response,
+  limiter: RateLimiter,
+  key: string,
+  buildMessage?: (waitSeconds: number) => string,
+): void => {
+  const waitSeconds = limiter.consume(key)
+
+  if (waitSeconds > 0) {
+    res.set('Retry-After', String(waitSeconds))
+
+    const message = buildMessage
+      ? buildMessage(waitSeconds)
+      : `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${Math.ceil(waitSeconds / 60)} phút.`
+
+    throw new AppError('TOO_MANY_REQUESTS', message)
   }
 }
