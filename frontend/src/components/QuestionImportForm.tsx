@@ -791,7 +791,7 @@ D. Mã hóa
           )}
 
           <QuestionDraftReview
-            key={drafts[0].id}
+            key={`review-${drafts[0].id}`}
             subjectId={subjectId}
             drafts={drafts}
             editingId={editingId}
@@ -805,7 +805,7 @@ D. Mã hóa
           />
 
           <AiSolveDraftPanel
-            key={drafts[0].id}
+            key={`ai-${drafts[0].id}`}
             drafts={drafts}
             disabled={
               busy ||
@@ -818,7 +818,7 @@ D. Mã hóa
 
           {pdfSource && sourceDraft && (
             <DraftSourceDialog
-              key={sourceDraft.id}
+              key={`source-${sourceDraft.id}`}
               source={pdfSource}
               draft={sourceDraft}
               number={sourceDraftIndex + 1}
