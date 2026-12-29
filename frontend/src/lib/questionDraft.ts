@@ -1,6 +1,6 @@
 import type { QuestionInput } from '../api/types'
 import type { ParseQuestionsResult } from '../api/questions'
-import type { PdfSourceLine } from './pdf/pdf.types'
+import type { PdfPageResult, PdfSourceLine } from './pdf/pdf.types'
 
 export interface QuestionDraft {
   id: string
@@ -25,6 +25,7 @@ const WEBP_PREFIX = 'data:image/webp;base64,'
 export function createQuestionDrafts(
   result: ParseQuestionsResult,
   sourceLines: PdfSourceLine[] = [],
+  pages: PdfPageResult[] = [],
 ): QuestionDraft[] {
   const warningMap = new Map<number, string[]>()
 
@@ -34,6 +35,14 @@ export function createQuestionDrafts(
     messages.push(warning.message)
 
     warningMap.set(warning.index, messages)
+  }
+
+  const lowConfidenceByPage = new Map<number, number | undefined>()
+
+  for (const page of pages) {
+    if (page.lowConfidence) {
+      lowConfidenceByPage.set(page.page, page.ocrConfidence)
+    }
   }
 
   return result.questions.map((question, index) => {
@@ -47,15 +56,42 @@ export function createQuestionDrafts(
       range.endLine >= range.startLine &&
       range.endLine <= sourceLines.length
 
+    const draftLines = validRange
+      ? sourceLines.slice(range.startLine - 1, range.endLine)
+      : []
+
+    const warnings = [...(warningMap.get(index) ?? [])]
+
+    const touchedLowPages = [
+      ...new Set(
+        draftLines
+          .map((line) => line.page)
+          .filter((pageNum) => lowConfidenceByPage.has(pageNum)),
+      ),
+    ].sort((a, b) => a - b)
+
+    if (touchedLowPages.length > 0) {
+      const pageSummary = touchedLowPages
+        .map((pageNum) => {
+          const conf = lowConfidenceByPage.get(pageNum)
+          return typeof conf === 'number'
+            ? `trang ${pageNum} (${conf}%)`
+            : `trang ${pageNum}`
+        })
+        .join(', ')
+
+      warnings.push(
+        `Nhận dạng OCR ở ${pageSummary} có độ tin cậy thấp. Nên mở "Trang gốc và ảnh" để đối chiếu lại chữ và dấu tiếng Việt.`,
+      )
+    }
+
     return {
       id: crypto.randomUUID(),
       question,
       images: [],
       suggestedImages: [],
-      warnings: warningMap.get(index) ?? [],
-      sourceLines: validRange
-        ? sourceLines.slice(range.startLine - 1, range.endLine)
-        : [],
+      warnings,
+      sourceLines: draftLines,
     }
   })
 }
