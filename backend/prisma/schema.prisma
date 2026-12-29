@@ -147,6 +147,9 @@ model QuestionSet {
   subjectId Int             @map("subject_id")
   title     String          @db.VarChar(200)
   type      QuestionSetType @default(manual)
+  // Mã chia sẻ đề (trống = không chia sẻ). Dùng chuỗi ngẫu nhiên chống đoán ID.
+  shareCode String?         @unique @map("share_code") @db.VarChar(32)
+  sharedAt  DateTime?       @map("shared_at") @db.Timestamptz(3)
   createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   subject      Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)

@@ -281,7 +281,14 @@ export default function QuestionSetsPage() {
             {sets.map((set) => (
               <article className="question-set-card" key={set.id}>
                 <div>
-                  <h2>{set.title}</h2>
+                  <div className="question-set-card-title-row">
+                    <h2>{set.title}</h2>
+                    {set.shareCode && (
+                      <span className="question-set-shared-badge">
+                        Đang chia sẻ
+                      </span>
+                    )}
+                  </div>
                   <p>
                     Loại đề:{' '}
                     {set.type === 'manual'

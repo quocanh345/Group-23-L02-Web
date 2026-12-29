@@ -1,5 +1,5 @@
 import prisma from '../../lib/prisma.js'
-import type { Prisma } from '../../generated/prisma/client.js'
+import { Prisma } from '../../generated/prisma/client.js'
 import type { CreateQuestion } from '../questions/question.schema.js'
 import type { QuestionImageData } from '../../lib/question-image.js'
 import type {
@@ -7,6 +7,7 @@ import type {
   UpdateQuestionSet,
   ListQuestionSetsQuery,
   ImportQuestionSet,
+  CloneSharedSet,
 } from './question-set.schema.js'
 
 const summaryInclude = {
@@ -57,6 +58,84 @@ export type QuestionSetSummaryRow = Prisma.QuestionSetGetPayload<{
 
 export type QuestionSetDetailRow = Prisma.QuestionSetGetPayload<{
   include: typeof detailInclude
+}>
+
+const sharedPreviewInclude = {
+  subject: {
+    select: {
+      ownerId: true,
+      name: true,
+      owner: {
+        select: {
+          fullName: true,
+        },
+      },
+    },
+  },
+  setQuestions: {
+    orderBy: { position: 'asc' },
+    include: {
+      question: {
+        select: {
+          id: true,
+          content: true,
+          topic: true,
+          difficulty: true,
+          _count: {
+            select: { images: true },
+          },
+          answerOptions: {
+            select: {
+              content: true,
+              position: true,
+            },
+            orderBy: { position: 'asc' },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.QuestionSetInclude
+
+const sharedCloneInclude = {
+  setQuestions: {
+    orderBy: { position: 'asc' },
+    include: {
+      question: {
+        select: {
+          content: true,
+          explanation: true,
+          topic: true,
+          difficulty: true,
+          source: true,
+          sourceExcerpt: true,
+          answerOptions: {
+            select: {
+              content: true,
+              isCorrect: true,
+              position: true,
+            },
+            orderBy: { position: 'asc' },
+          },
+          images: {
+            select: {
+              position: true,
+              data: true,
+            },
+            orderBy: { position: 'asc' },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.QuestionSetInclude
+
+export type SharedQuestionSetPreviewRow = Prisma.QuestionSetGetPayload<{
+  include: typeof sharedPreviewInclude
+}>
+
+export type SharedQuestionSetCloneRow = Prisma.QuestionSetGetPayload<{
+  include: typeof sharedCloneInclude
 }>
 
 const ORDER_BY: Record<
@@ -258,5 +337,107 @@ export class QuestionSetRepository {
 
   async delete(id: number) {
     await prisma.questionSet.delete({ where: { id } })
+  }
+
+  async updateShare(
+    id: number,
+    shareCode: string | null,
+    sharedAt: Date | null,
+  ) {
+    try {
+      return await prisma.questionSet.update({
+        where: { id },
+        data: { shareCode, sharedAt },
+        select: {
+          id: true,
+          shareCode: true,
+          sharedAt: true,
+        },
+      })
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return null
+      }
+      throw error
+    }
+  }
+
+  async findByShareCodeForPreview(shareCode: string) {
+    return prisma.questionSet.findUnique({
+      where: { shareCode },
+      include: sharedPreviewInclude,
+    })
+  }
+
+  async findByShareCodeForClone(shareCode: string) {
+    return prisma.questionSet.findUnique({
+      where: { shareCode },
+      include: sharedCloneInclude,
+    })
+  }
+
+  async cloneFromSharedSet(
+    userId: number,
+    source: SharedQuestionSetCloneRow,
+    data: CloneSharedSet,
+  ) {
+    return prisma.$transaction(
+      async (tx) => {
+        const targetSubjectId =
+          data.subjectId ??
+          (
+            await tx.subject.create({
+              data: {
+                ownerId: userId,
+                name: data.newSubjectName ?? 'Đề được chia sẻ',
+                description: null,
+              },
+              select: { id: true },
+            })
+          ).id
+
+        return tx.questionSet.create({
+          data: {
+            subjectId: targetSubjectId,
+            title: data.title ?? source.title,
+            type: source.type,
+            setQuestions: {
+              create: source.setQuestions.map(({ question, position }) => ({
+                position,
+                question: {
+                  create: {
+                    subjectId: targetSubjectId,
+                    content: question.content,
+                    explanation: question.explanation,
+                    topic: question.topic,
+                    difficulty: question.difficulty,
+                    source: question.source,
+                    sourceExcerpt: question.sourceExcerpt,
+                    answerOptions: {
+                      create: question.answerOptions.map((option) => ({
+                        content: option.content,
+                        isCorrect: option.isCorrect,
+                        position: option.position,
+                      })),
+                    },
+                    images: {
+                      create: question.images.map((image) => ({
+                        data: Uint8Array.from(image.data),
+                        position: image.position,
+                      })),
+                    },
+                  },
+                },
+              })),
+            },
+          },
+          include: detailInclude,
+        })
+      },
+      { timeout: 15000 },
+    )
   }
 }

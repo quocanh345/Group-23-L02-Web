@@ -69,19 +69,19 @@ Nhóm chốt con số này ở issue #9. Hiện tài liệu giả định:
 
 Bổ sung cho bảng mã lỗi chung ở [`api_convention.md` mục 5](api_convention.md#5-mã-trạng-thái-và-mã-lỗi). Khi đã có mã riêng thì dùng mã riêng, không dùng mã chung `CONFLICT`.
 
-| HTTP | `code`                      | Khi nào                                       |
-| ---- | --------------------------- | --------------------------------------------- |
-| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                 |
-| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp  |
-| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi            |
-| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm một đề không có câu nào           |
-| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào             |
-| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình           |
-| 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa |
-| 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình         |
-| 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng           |
-| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng |
-| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu quên/đặt lại mật khẩu   |
+| HTTP | `code`                      | Khi nào                                                           |
+| ---- | --------------------------- | ----------------------------------------------------------------- |
+| 409  | `EMAIL_TAKEN`               | Đăng ký bằng email đã tồn tại                                     |
+| 409  | `ATTEMPT_ALREADY_SUBMITTED` | Lưu câu trả lời hoặc nộp bài cho lượt đã nộp                      |
+| 409  | `TIME_EXPIRED`              | Lưu câu trả lời khi đã hết giờ thi                                |
+| 409  | `EMPTY_QUESTION_SET`        | Bắt đầu làm, bật chia sẻ hoặc lưu bản sao một đề không có câu nào |
+| 409  | `NO_WRONG_QUESTIONS`        | Tạo đề ôn khi chưa có câu sai nào                                 |
+| 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình                               |
+| 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa                     |
+| 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình                             |
+| 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng                               |
+| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng                     |
+| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu (quên/đặt lại mật khẩu, xem/lưu đề chia sẻ) |
 
 Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`) nằm trong bảng chung ở `api_convention.md`.
 
@@ -121,6 +121,10 @@ Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`)
 | GET                  | `/api/question-sets/:id`                  | Chủ sở hữu           | Chi tiết đề kèm câu hỏi                                                        |
 | PATCH                | `/api/question-sets/:id`                  | Chủ sở hữu           | Sửa tên, danh sách câu                                                         |
 | DELETE               | `/api/question-sets/:id`                  | Chủ sở hữu           | Xóa đề                                                                         |
+| POST                 | `/api/question-sets/:id/share`            | Chủ sở hữu           | Bật chia sẻ hoặc tạo lại mã chia sẻ cho đề                                     |
+| DELETE               | `/api/question-sets/:id/share`            | Chủ sở hữu           | Tắt chia sẻ đề                                                                 |
+| GET                  | `/api/shared-sets/:code`                  | Đăng nhập            | Xem trước thông tin và tối đa 5 câu của đề chia sẻ (ẩn đáp án đúng)            |
+| POST                 | `/api/shared-sets/:code/clone`            | Đăng nhập            | Lưu bản sao độc lập của đề chia sẻ vào tài khoản                               |
 | **Làm bài**          |                                           |                      |                                                                                |
 | POST                 | `/api/attempts`                           | Chủ sở hữu (của đề)  | Bắt đầu ôn tập hoặc thi thử                                                    |
 | GET                  | `/api/attempts`                           | Đăng nhập            | Lịch sử làm bài                                                                |
@@ -217,14 +221,16 @@ Dùng khi gửi câu hỏi lên (tạo, tạo nhiều, sửa) và khi server tr�
 
 ### QuestionSetSummary
 
-| Trường        | Kiểu                               | Ghi chú |
-| ------------- | ---------------------------------- | ------- |
-| id            | number                             |         |
-| subjectId     | number                             |         |
-| title         | string                             |         |
-| type          | `"manual"` \| `"ai"` \| `"review"` |         |
-| questionCount | number                             |         |
-| createdAt     | string (ISO)                       |         |
+| Trường        | Kiểu                               | Ghi chú                                          |
+| ------------- | ---------------------------------- | ------------------------------------------------ |
+| id            | number                             |                                                  |
+| subjectId     | number                             |                                                  |
+| title         | string                             |                                                  |
+| type          | `"manual"` \| `"ai"` \| `"review"` |                                                  |
+| shareCode     | string \| null                     | Mã chia sẻ hiện tại, `null` nếu chưa bật chia sẻ |
+| sharedAt      | string (ISO) \| null               | Thời điểm bật/đổi mã chia sẻ gần nhất            |
+| questionCount | number                             |                                                  |
+| createdAt     | string (ISO)                       |                                                  |
 
 ### QuestionSet
 
@@ -909,6 +915,112 @@ Xóa đề và các lượt làm đề đó. Câu hỏi vẫn còn trong ngân h
 
 ---
 
+### Bật hoặc đổi mã chia sẻ đề
+
+`POST /api/question-sets/:id/share` · Quyền: **Chủ sở hữu**
+
+Tạo mã chia sẻ ngẫu nhiên (12 ký tự `base64url`) cho đề. Nếu đề đã có mã và `regenerate` là `false` (mặc định), trả lại mã hiện tại mà không đổi mã. Nếu `regenerate` là `true`, sinh mã mới và vô hiệu hóa liên kết cũ (không ảnh hưởng tới các bản sao người nhận đã lưu).
+
+**Body**
+
+| Trường     | Kiểu    | Bắt buộc | Ràng buộc                                  |
+| ---------- | ------- | -------- | ------------------------------------------ |
+| regenerate | boolean | không    | Mặc định `false`. Đặt `true` để tạo mã mới |
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "id": 12,
+    "shareCode": "Ab3xY9_kLm2N",
+    "sharedAt": "2026-12-29T02:20:00.000Z"
+  }
+}
+```
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND`, `409 EMPTY_QUESTION_SET` (đề chưa có câu hỏi nào)
+
+---
+
+### Tắt chia sẻ đề
+
+`DELETE /api/question-sets/:id/share` · Quyền: **Chủ sở hữu**
+
+Đặt `shareCode` và `sharedAt` về `null`. Liên kết chia sẻ hiện tại ngừng hoạt động ngay; các bản sao người khác đã lưu về tài khoản không bị ảnh hưởng.
+
+**204 No Content**
+
+**Lỗi:** `400`, `401`, `404 NOT_FOUND`
+
+---
+
+### Xem trước đề chia sẻ
+
+`GET /api/shared-sets/:code` · Quyền: **Đăng nhập**
+
+Xem thông tin chung và tối đa **5 câu hỏi đầu tiên** của đề được chia sẻ theo mã `code` (`6–32` ký tự `A-Za-z0-9_-`). Hoàn toàn ẩn `isCorrect` và `explanation` để không lộ đáp án. Giới hạn **60 yêu cầu / 10 phút** mỗi tài khoản.
+
+**200 OK**
+
+```json
+{
+  "data": {
+    "shareCode": "Ab3xY9_kLm2N",
+    "title": "Ôn tập giữa kỳ Mạng máy tính",
+    "type": "manual",
+    "subjectName": "Mạng máy tính",
+    "authorName": "Nguyễn Văn A",
+    "isOwner": false,
+    "ownerSetId": null,
+    "questionCount": 25,
+    "imageCount": 3,
+    "sharedAt": "2026-12-29T02:20:00.000Z",
+    "previewQuestions": [
+      {
+        "position": 1,
+        "content": "TCP là giao thức thuộc loại nào?",
+        "topic": "Tầng giao vận",
+        "difficulty": "easy",
+        "imageCount": 0,
+        "options": [
+          { "position": 1, "content": "Không kết nối" },
+          { "position": 2, "content": "Hướng kết nối" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `ownerSetId` chỉ khác `null` khi `isOwner: true` (chủ đề tự mở link chia sẻ của mình).
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND` (mã không tồn tại hoặc đã tắt chia sẻ), `429 TOO_MANY_REQUESTS`
+
+---
+
+### Lưu bản sao đề chia sẻ về tài khoản
+
+`POST /api/shared-sets/:code/clone` · Quyền: **Đăng nhập**
+
+Sao chép độc lập toàn bộ đề, câu hỏi, đáp án và ảnh minh họa vào một môn học có sẵn hoặc môn học mới của người đang đăng nhập trong cùng một giao dịch. Bản sao không gắn `shareCode` và độc lập hoàn toàn với đề gốc. Giới hạn **20 yêu cầu / 10 phút** mỗi tài khoản.
+
+**Body**
+
+| Trường         | Kiểu   | Bắt buộc       | Ràng buộc                                       |
+| -------------- | ------ | -------------- | ----------------------------------------------- |
+| subjectId      | number | Chọn 1 trong 2 | ID môn học thuộc quyền sở hữu của người gọi     |
+| newSubjectName | string | Chọn 1 trong 2 | 1–150 ký tự; tạo môn mới để chứa đề bản sao     |
+| title          | string | không          | 1–200 ký tự; bỏ trống thì giữ nguyên tên đề gốc |
+
+Phải truyền **đúng một** trong hai trường `subjectId` hoặc `newSubjectName` (không được bỏ trống cả hai hoặc truyền cả hai cùng lúc).
+
+**201 Created**: trả `QuestionSet` của bản sao vừa tạo.
+
+**Lỗi:** `400 VALIDATION_ERROR`, `401`, `404 NOT_FOUND` (mã không tồn tại/đã ngừng chia sẻ, hoặc `subjectId` không thuộc người gọi), `409 EMPTY_QUESTION_SET`, `429 TOO_MANY_REQUESTS`
+
+---
+
 ## 7. Làm bài
 
 ### Bắt đầu làm bài
@@ -1524,13 +1636,13 @@ Các bước lưu trong **cùng một giao dịch**.
 
 **Body**
 
-| Trường             | Kiểu   | Bắt buộc | Ràng buộc                                         |
-| ------------------ | ------ | -------- | ------------------------------------------------- |
-| subjectId          | number | có       |                                                   |
-| title              | string | không    | 1–200 ký tự. Mặc định `"Ôn tập câu sai – <ngày>"` |
+| Trường             | Kiểu   | Bắt buộc | Ràng buộc                                                 |
+| ------------------ | ------ | -------- | --------------------------------------------------------- |
+| subjectId          | number | có       |                                                           |
+| title              | string | không    | 1–200 ký tự. Mặc định `"Ôn tập câu sai – <ngày>"`         |
 | topic              | string | không    | 1–100 ký tự. Nếu có, chỉ lấy các câu sai thuộc chủ đề này |
-| wrongQuestionCount | number | có       | Số nguyên 1–30                                    |
-| newQuestionCount   | number | không    | Số nguyên 0–20, mặc định 0                        |
+| wrongQuestionCount | number | có       | Số nguyên 1–30                                            |
+| newQuestionCount   | number | không    | Số nguyên 0–20, mặc định 0                                |
 
 **201 Created**: `data` là `QuestionSet`; nếu có dùng AI thì có thêm trường `quota` (dạng `AiQuota`).
 

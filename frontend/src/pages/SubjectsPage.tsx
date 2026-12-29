@@ -1,15 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { subjectsApi, type SubjectSort } from '../api/subjects'
 import type { Subject, PaginationMeta } from '../api/types'
 import SubjectForm from '../components/SubjectForm'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+
+function extractShareCode(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+
+  const match = trimmed.match(/\/shared\/([A-Za-z0-9_-]{6,32})(?:[/?#]|$)/)
+  if (match) return match[1]
+
+  return trimmed
+}
 
 type LoadState = 'loading' | 'success' | 'error'
 
 const PAGE_SIZE = 6
 
 export default function SubjectsPage() {
+  const navigate = useNavigate()
   const [subjects, setSubjects] = useState<Subject[]>([])
+  const [shareInput, setShareInput] = useState('')
+  const [shareInputError, setShareInputError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
@@ -171,6 +185,19 @@ export default function SubjectsPage() {
     setRetryKey((value) => value + 1)
   }
 
+  function handleOpenSharedSet(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const code = extractShareCode(shareInput)
+    if (!/^[A-Za-z0-9_-]{6,32}$/.test(code)) {
+      setShareInputError('Vui lòng nhập mã chia sẻ hoặc link đề hợp lệ.')
+      return
+    }
+
+    setShareInputError('')
+    navigate(`/shared/${encodeURIComponent(code)}`)
+  }
+
   return (
     <section className="subjects-page">
       <header className="subjects-heading">
@@ -183,6 +210,27 @@ export default function SubjectsPage() {
           + Tạo môn học
         </button>
       </header>
+
+      <form className="shared-code-join-bar" onSubmit={handleOpenSharedSet}>
+        <div className="shared-code-join-row">
+          <input
+            type="text"
+            value={shareInput}
+            onChange={(event) => {
+              setShareInput(event.target.value)
+              if (shareInputError) setShareInputError('')
+            }}
+            placeholder="Nhập mã chia sẻ hoặc dán link đề được bạn bè gửi..."
+            aria-label="Mã chia sẻ hoặc liên kết đề"
+          />
+          <button type="submit">Mở đề chia sẻ</button>
+        </div>
+        {shareInputError && (
+          <p className="status-error" role="alert">
+            {shareInputError}
+          </p>
+        )}
+      </form>
 
       {deleteError && (
         <p className="status-error" role="alert">
