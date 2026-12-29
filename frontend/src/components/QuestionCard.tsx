@@ -2,7 +2,8 @@ import { useAiQuota } from '../context/ai-quota'
 import { useState } from 'react'
 import { aiApi } from '../api/ai'
 import type { SolveQuestionResult } from '../api/ai'
-import type { Question } from '../api/types'
+import type { AiSolutionDetailLevel, Question } from '../api/types'
+import { useToast } from '../context/toast-context'
 import QuestionImages from './QuestionImages'
 
 interface QuestionCardProps {
@@ -28,36 +29,48 @@ export default function QuestionCard({
   deleting = false,
   deleteDisabled = false,
 }: QuestionCardProps) {
+  const toast = useToast()
   const { setQuota } = useAiQuota()
   const [solving, setSolving] = useState(false)
+  const [detailLevel, setDetailLevel] =
+    useState<AiSolutionDetailLevel>('concise')
   const [solveResult, setSolveResult] = useState<SolveQuestionResult | null>(
     null,
   )
   const [solveError, setSolveError] = useState('')
   const [declinedSave, setDeclinedSave] = useState(false)
 
-  async function handleAiSolve() {
+  async function handleAiSolve(level: AiSolutionDetailLevel = detailLevel) {
     if (solving) return
 
+    setDetailLevel(level)
     setSolving(true)
     setSolveError('')
-    setSolveResult(null)
     setDeclinedSave(false)
 
     try {
-      const response = await aiApi.solveQuestion(question.id)
+      const response = await aiApi.solveQuestion(question.id, level)
       setQuota(response.data.quota)
       setSolveResult(response.data)
+      if (response.data.cached) {
+        toast.info('Đã mở lời giải AI từ bộ nhớ đệm (không tốn lượt).')
+      } else {
+        toast.success(
+          `AI đã giải xong (còn ${response.data.quota.remaining}/${response.data.quota.limit} lượt).`,
+        )
+      }
     } catch (err) {
-      setSolveError(
+      const message =
         err instanceof Error
           ? err.message
-          : 'Không thể giải câu hỏi bằng AI. Vui lòng thử lại.',
-      )
+          : 'Không thể giải câu hỏi bằng AI. Vui lòng thử lại.'
+      setSolveError(message)
+      toast.error(message)
     } finally {
       setSolving(false)
     }
   }
+
   return (
     <article className="question-card">
       <div className="question-card-header">
@@ -112,7 +125,7 @@ export default function QuestionCard({
           type="button"
           className="question-ai-solve-button"
           disabled={solving || deleting}
-          onClick={() => void handleAiSolve()}
+          onClick={() => void handleAiSolve(detailLevel)}
         >
           {solving ? 'Đang giải...' : '✨ AI giải'}
         </button>
@@ -138,11 +151,35 @@ export default function QuestionCard({
 
       {solveResult && (
         <section className="question-ai-result" aria-live="polite">
-          <h4>
-            ✨ Kết quả AI giải
-            {solveResult.cached ? ' (đã lưu)' : ''}
-          </h4>
+          <div className="ux-ai-explain-header">
+            <h4>
+              ✨ Kết quả AI giải
+              {solveResult.cached ? ' (đã lưu)' : ''}
+            </h4>
 
+            <div
+              className="ux-segmented-sm"
+              role="group"
+              aria-label="Mức độ chi tiết"
+            >
+              <button
+                type="button"
+                className={detailLevel === 'concise' ? 'active' : ''}
+                disabled={solving}
+                onClick={() => void handleAiSolve('concise')}
+              >
+                Ngắn gọn
+              </button>
+              <button
+                type="button"
+                className={detailLevel === 'detailed' ? 'active' : ''}
+                disabled={solving}
+                onClick={() => void handleAiSolve('detailed')}
+              >
+                Chi tiết
+              </button>
+            </div>
+          </div>
           {solveResult.status === 'insufficient_context' ||
           solveResult.suggestedOptionId === null ? (
             <div className="question-ai-mismatch" role="status">

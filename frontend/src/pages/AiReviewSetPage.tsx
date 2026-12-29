@@ -1,18 +1,24 @@
 import { useAiQuota } from '../context/ai-quota'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { Sparkles } from 'lucide-react'
 import { aiApi } from '../api/ai'
 import { ApiError } from '../api/client'
 import { subjectsApi } from '../api/subjects'
 import { statsApi } from '../api/stats'
 import type { Subject, WrongQuestionStat } from '../api/types'
 import { attemptsApi } from '../api/attempts'
+import { useToast } from '../context/toast-context'
+
+const PAGE_SIZE = 50
 
 export default function AiReviewSetPage() {
   const navigate = useNavigate()
+  const toast = useToast()
   const [searchParams] = useSearchParams()
 
   const initialSubjectId = Number(searchParams.get('subjectId'))
+  const initialTopic = searchParams.get('topic') ?? ''
 
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [subjectId, setSubjectId] = useState(
@@ -22,6 +28,7 @@ export default function AiReviewSetPage() {
   )
 
   const [title, setTitle] = useState('')
+  const [topic, setTopic] = useState(initialTopic.slice(0, 100))
   const [questions, setQuestions] = useState<WrongQuestionStat[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [page, setPage] = useState(1)
@@ -30,6 +37,7 @@ export default function AiReviewSetPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const wrongCount = selectedIds.length
   const limit = Math.min(30, questions.length)
+  const [retry, setRetry] = useState(0)
   const [newCount, setNewCount] = useState(0)
 
   const { quota, refresh } = useAiQuota()
@@ -61,36 +69,47 @@ export default function AiReviewSetPage() {
   useEffect(() => {
     if (!subjectId) return
     let active = true
-    statsApi
-      .getWrongQuestions({ subjectId, page, pageSize: 50, sort: '-wrongCount' })
-      .then(({ data, meta }) => {
-        if (!active) return
-        if (page === 1) {
-          setQuestions(data)
-          setSelectedIds(data.slice(0, 3).map((row) => row.question.id))
-        } else {
-          setQuestions((previous) => {
-            const existing = new Set(previous.map((row) => row.question.id))
-            return previous.concat(
-              data.filter((row) => !existing.has(row.question.id)),
-            )
+    const timer = window.setTimeout(
+      () => {
+        statsApi
+          .getWrongQuestions({
+            subjectId,
+            topic: topic.trim() || undefined,
+            page,
+            pageSize: PAGE_SIZE,
+            sort: '-wrongCount',
           })
-        }
-        setHasMore(page * 50 < meta.total)
-      })
-      .catch(() => {
-        if (active) setLoadFailed(true)
-      })
-      .finally(() => {
-        if (active) setFetching(false)
-      })
+          .then(({ data, meta }) => {
+            if (!active) return
+            if (page === 1) {
+              setQuestions(data)
+              setSelectedIds(data.slice(0, 3).map((row) => row.question.id))
+            } else {
+              setQuestions((previous) => {
+                const existing = new Set(previous.map((row) => row.question.id))
+                return previous.concat(
+                  data.filter((row) => !existing.has(row.question.id)),
+                )
+              })
+            }
+            setHasMore(page * PAGE_SIZE < meta.total)
+          })
+          .catch(() => {
+            if (active) setLoadFailed(true)
+          })
+          .finally(() => {
+            if (active) setFetching(false)
+          })
+      },
+      topic && page === 1 ? 300 : 0,
+    )
     return () => {
+      window.clearTimeout(timer)
       active = false
     }
-  }, [subjectId, page])
+  }, [subjectId, topic, page, retry])
 
-  function changeSubject(id: number) {
-    setSubjectId(id)
+  function resetSelection() {
     setPage(1)
     setQuestions([])
     setSelectedIds([])
@@ -127,6 +146,11 @@ export default function AiReviewSetPage() {
       return
     }
 
+    if (topic.trim().length > 100) {
+      setError('Chủ đề không được vượt quá 100 ký tự.')
+      return
+    }
+
     if (newCount > 0 && quota?.remaining === 0) {
       setError('Bạn đã hết lượt AI. Hãy chọn 0 câu AI để ôn tập miễn phí.')
       return
@@ -139,6 +163,7 @@ export default function AiReviewSetPage() {
       const response = await aiApi.createReviewSet({
         subjectId,
         ...(title.trim() ? { title: title.trim() } : {}),
+        ...(topic.trim() ? { topic: topic.trim() } : {}),
         wrongQuestionCount: wrongCount,
         wrongQuestionIds: selectedIds,
         newQuestionCount: newCount,
@@ -147,6 +172,7 @@ export default function AiReviewSetPage() {
       if (newCount > 0) void refresh()
       const setId = response.data.id
       setCreatedSetId(setId)
+      toast.success('Đã tạo đề ôn tập thành công! Đang mở bài làm...')
 
       try {
         const attemptResponse = await attemptsApi.start({
@@ -166,7 +192,11 @@ export default function AiReviewSetPage() {
       if (err instanceof ApiError) {
         switch (err.code) {
           case 'NO_WRONG_QUESTIONS':
-            setError('Môn học này chưa có câu sai để tạo đề ôn tập.')
+            setError(
+              topic.trim()
+                ? `Môn học này chưa có câu sai thuộc chủ đề "${topic.trim()}".`
+                : 'Môn học này chưa có câu sai để tạo đề ôn tập.',
+            )
             break
           case 'AI_QUOTA_EXCEEDED':
             setError('Bạn đã hết lượt AI. Hãy chọn 0 câu AI và thử lại.')
@@ -185,30 +215,82 @@ export default function AiReviewSetPage() {
     }
   }
 
+  const quotaPercent =
+    quota && quota.limit > 0
+      ? Math.round((quota.remaining / quota.limit) * 100)
+      : 0
+
   return (
     <section className="subjects-page ai-review-page">
+      <header className="subjects-heading">
+        <div>
+          <h1>Tạo đề tự động</h1>
+          <p>Ôn tập tập trung từ những câu hỏi bạn thường làm sai.</p>
+        </div>
+      </header>
+
       <div className="ai-review-card">
         <h2>Tạo đề ôn tập từ câu sai</h2>
-        <p>Chọn số câu sai muốn ôn tập và tạo thêm câu hỏi liên quan.</p>
+        <p>Chọn số câu sai muốn ôn tập và tạo thêm câu hỏi tương tự bằng AI.</p>
+
+        {quota && (
+          <div className="ux-quota-bar-box" aria-label="Hạn mức AI hôm nay">
+            <div className="ux-quota-bar-head">
+              <span>
+                <Sparkles size={14} aria-hidden="true" /> Hạn mức AI hôm nay
+              </span>
+              <strong>
+                Còn {quota.remaining}/{quota.limit} lượt
+              </strong>
+            </div>
+            <div className="ux-quota-track">
+              <div
+                className="ux-quota-fill"
+                style={{ width: `${quotaPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={(event) => void handleCreate(event)}>
+          <div className="ai-review-field">
+            <label htmlFor="review-subject">Môn học *</label>
+            <select
+              id="review-subject"
+              value={subjectId || ''}
+              disabled={loading || loadingSubjects}
+              onChange={(event) => {
+                setSubjectId(Number(event.target.value))
+                setTopic('')
+                resetSelection()
+              }}
+              required
+            >
+              <option value="">Chọn môn học</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="ai-review-grid">
             <div className="ai-review-field">
-              <label htmlFor="review-subject">Môn học *</label>
-              <select
-                id="review-subject"
-                value={subjectId || ''}
-                disabled={loading || loadingSubjects}
-                onChange={(event) => changeSubject(Number(event.target.value))}
-                required
-              >
-                <option value="">Chọn môn học</option>
-                {subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>
-                    {subject.name}
-                  </option>
-                ))}
-              </select>
+              <label htmlFor="review-topic">
+                Chủ đề tập trung (không bắt buộc)
+              </label>
+              <input
+                id="review-topic"
+                value={topic}
+                onChange={(event) => {
+                  setTopic(event.target.value)
+                  resetSelection()
+                }}
+                placeholder="Để trống để ôn toàn môn"
+                maxLength={100}
+                disabled={loading}
+              />
             </div>
 
             <div className="ai-review-field">
@@ -223,6 +305,7 @@ export default function AiReviewSetPage() {
               />
             </div>
           </div>
+
           {subjectId > 0 && (
             <section className="review-picker" aria-labelledby="review-heading">
               <h3 id="review-heading">Câu hỏi thường làm sai</h3>
@@ -270,11 +353,24 @@ export default function AiReviewSetPage() {
                 <p role="status">Đang tải câu hỏi…</p>
               ) : loadFailed ? (
                 <p role="alert">
-                  Không thể tải câu hỏi. Vui lòng chọn lại môn học.
+                  Không thể tải câu hỏi.{' '}
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setFetching(true)
+                      setLoadFailed(false)
+                      setRetry((value) => value + 1)
+                    }}
+                  >
+                    Thử lại
+                  </button>
                 </p>
               ) : !questions.length ? (
                 <p role="status">
-                  Bạn chưa có câu trả lời sai trong môn học này.
+                  {topic.trim()
+                    ? 'Chưa có câu sai thuộc chủ đề này.'
+                    : 'Bạn chưa có câu trả lời sai trong môn học này.'}
                 </p>
               ) : (
                 <p className="ai-review-note">
@@ -284,7 +380,7 @@ export default function AiReviewSetPage() {
               )}
             </section>
           )}
-          <div className="ai-review-grid">
+          <div className="ai-review-grid review-counts">
             <div className="ai-review-field">
               <label htmlFor="review-wrong-count">
                 Số câu sai cần ôn (1–30)
@@ -317,7 +413,7 @@ export default function AiReviewSetPage() {
               </label>
               <input
                 id="review-new-count"
-                aria-describedby="review-cost"
+                aria-describedby="review-ai-cost"
                 type="number"
                 min={0}
                 max={20}
@@ -330,9 +426,10 @@ export default function AiReviewSetPage() {
             </div>
           </div>
 
-          <p id="review-cost" className="ai-review-note">
+          <p id="review-ai-cost" className="ai-review-note">
             Tạo thêm câu hỏi sẽ dùng 1 lượt AI.
           </p>
+
           {error && (
             <p className="status-error" role="alert">
               {error}
@@ -352,8 +449,10 @@ export default function AiReviewSetPage() {
           )}
 
           {loading && (
-            <p role="status" className="ai-review-note">
-              Đang tạo đề ôn tập, vui lòng không gửi lại yêu cầu...
+            <p role="status" className="ai-generate-loading">
+              Đang tổng hợp câu sai
+              {newCount > 0 ? ' và sinh thêm câu hỏi AI' : ''}, vui lòng chờ
+              trong giây lát...
             </p>
           )}
 
@@ -377,7 +476,7 @@ export default function AiReviewSetPage() {
                 createdSetId !== null
               }
             >
-              {loading ? 'Đang tạo đề...' : 'Tạo đề ôn tập'}
+              {loading ? 'Đang tạo đề...' : 'Tạo đề & Bắt đầu ôn'}
             </button>
           </div>
         </form>

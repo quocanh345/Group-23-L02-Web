@@ -1,11 +1,16 @@
 import { useRef } from 'react'
-import { Star, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useAiQuota } from '../context/ai-quota'
 
 export default function AiQuotaRing() {
   const { quota, refresh, failed } = useAiQuota()
   const ratio = quota?.limit ? quota.remaining / quota.limit : 0
   const color = ratio > 0.5 ? '#129465' : ratio > 0.2 ? '#e4a000' : '#dc3545'
+  const label = failed
+    ? 'Không cập nhật được lượt AI. Bấm để thử lại.'
+    : quota
+      ? `Còn ${quota.remaining}/${quota.limit} lượt AI. Đặt lại lúc ${new Date(quota.resetsAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`
+      : 'Đang tải lượt AI…'
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
@@ -16,7 +21,7 @@ export default function AiQuotaRing() {
           dialog.current?.showModal()
           void refresh()
         }}
-        aria-label="Xem lượt sử dụng AI"
+        aria-label={label + ' Xem chi tiết lượt AI.'}
         aria-haspopup="dialog"
       >
         <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -40,11 +45,11 @@ export default function AiQuotaRing() {
             transform="rotate(-90 24 24)"
           />
         </svg>
-        <Star
-          className="ai-quota-star"
-          fill="currentColor"
-          aria-hidden="true"
-        />
+        <strong aria-live="polite">
+          {failed ? '!' : (quota?.remaining ?? '…')}
+        </strong>
+        <small>AI</small>
+        <span>{label}</span>
       </button>
       <dialog
         ref={dialog}

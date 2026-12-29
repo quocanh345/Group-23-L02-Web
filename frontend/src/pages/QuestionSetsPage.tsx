@@ -211,7 +211,7 @@ export default function QuestionSetsPage() {
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
-        <Link to={`/exam/auto/document?subjectId=${subjectId}`}>
+        <Link to={`/exams/ai?mode=document&subjectId=${subjectId}`}>
           <Sparkles aria-hidden="true" />
           <span>
             <strong>Tạo đề tự động</strong>
@@ -320,7 +320,14 @@ export default function QuestionSetsPage() {
             {sets.map((set) => (
               <article className="question-set-card" key={set.id}>
                 <div>
-                  <h2>{set.title}</h2>
+                  <div className="question-set-card-title-row">
+                    <h2>{set.title}</h2>
+                    {set.shareCode && (
+                      <span className="question-set-shared-badge">
+                        Đang chia sẻ
+                      </span>
+                    )}
+                  </div>
                   <p>
                     Loại đề:{' '}
                     {set.type === 'manual'

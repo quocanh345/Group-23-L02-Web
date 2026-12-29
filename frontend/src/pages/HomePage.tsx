@@ -1,32 +1,49 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import {
+  ArrowRight,
+  BookOpen,
+  Clock,
+  FilePenLine,
+  PlayCircle,
+  Sparkles,
+} from 'lucide-react'
 import { attemptsApi } from '../api/attempts'
 import { statsApi } from '../api/stats'
 import { subjectsApi } from '../api/subjects'
 import type { AttemptDetails, StatsToday, Subject } from '../api/types'
 import { useAuth } from '../context/auth-context'
 
-// Thao tác nhanh chỉ dẫn tới trang đã làm xong.
 const QUICK_ACTIONS = [
   {
+    to: '/exams/ai?mode=document',
+    icon: Sparkles,
+    accent: true,
+    title: 'Tạo đề bằng AI',
+    description: 'Sinh câu hỏi từ tài liệu hoặc ôn tập câu hay sai',
+  },
+  {
+    to: '/exams/start',
+    icon: PlayCircle,
+    accent: false,
+    title: 'Chế độ làm bài',
+    description: 'Ôn tập tức thì hoặc thi thử có đếm ngược',
+  },
+  {
     to: '/subjects',
-    icon: '📚',
+    icon: BookOpen,
+    accent: false,
     title: 'Danh sách môn',
     description: 'Quản lý môn học và ngân hàng câu hỏi',
   },
   {
     to: '/exams/manual',
-    icon: '✏️',
+    icon: FilePenLine,
+    accent: false,
     title: 'Tạo đề thủ công',
-    description: 'Chọn câu hỏi trong ngân hàng để tạo đề',
+    description: 'Chọn lọc câu hỏi trong ngân hàng để tạo đề',
   },
-  {
-    to: '/exams/start',
-    icon: '▶️',
-    title: 'Chế độ làm bài',
-    description: 'Làm bài, ôn tập và kiểm tra kiến thức',
-  },
-]
+] as const
 
 type SubjectsData = { subjects: Subject[]; total: number }
 
@@ -45,6 +62,17 @@ function loadSubjects(): Promise<SubjectsData> {
 // Lượt đã nộp gần nhất, rồi lấy chi tiết để có số câu đúng.
 async function loadLatestResult(): Promise<AttemptDetails | null> {
   const list = await attemptsApi.list({ status: 'submitted', pageSize: 1 })
+  const latest = list.data[0]
+
+  if (!latest) return null
+
+  const detail = await attemptsApi.getById(latest.id)
+  return detail.data
+}
+
+// Lượt đang làm dở gần nhất để nhắc người dùng tiếp tục nhanh
+async function loadInProgressAttempt(): Promise<AttemptDetails | null> {
+  const list = await attemptsApi.list({ status: 'in_progress', pageSize: 1 })
   const latest = list.data[0]
 
   if (!latest) return null
@@ -107,7 +135,13 @@ function BlockStatus({
   onRetry: () => void
 }) {
   if (loading) {
-    return <p className="home-muted">Đang tải...</p>
+    return (
+      <div className="ux-skeleton-lines" role="status" aria-label="Đang tải">
+        <div className="ux-skeleton-line w-75" />
+        <div className="ux-skeleton-line w-100" />
+        <div className="ux-skeleton-line w-60" />
+      </div>
+    )
   }
 
   if (error) {
@@ -170,6 +204,15 @@ function formatDuration(startedAt: string, submittedAt: string | null) {
   return hours > 0 ? `${hours}:${mmss}` : mmss
 }
 
+function formatRemaining(seconds: number) {
+  const safe = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const rem = safe % 60
+  const mmss = `${String(minutes).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
+  return hours > 0 ? `${hours}:${mmss}` : mmss
+}
+
 function ScoreRing({ score, percent }: { score: number; percent: number }) {
   const radius = 52
   const circumference = 2 * Math.PI * radius
@@ -203,12 +246,71 @@ function EmptyState({ children }: { children: ReactNode }) {
   return <div className="home-empty">{children}</div>
 }
 
+function ResumeAttemptBanner({ attempt }: { attempt: AttemptDetails }) {
+  const total = attempt.totalQuestions
+  const answered = attempt.questions.filter(
+    (question) => question.selectedOptionId !== null,
+  ).length
+  const percent = total > 0 ? Math.round((answered / total) * 100) : 0
+  const isOverdue =
+    attempt.mode === 'exam' &&
+    attempt.remainingSec !== null &&
+    attempt.remainingSec <= 0
+
+  return (
+    <section className="ux-resume-banner" aria-label="Bài đang làm dở">
+      <div className="ux-resume-info">
+        <div className="ux-resume-badges">
+          <span
+            className={
+              isOverdue ? 'ux-pill ux-pill-danger' : 'ux-pill ux-pill-warning'
+            }
+          >
+            {isOverdue ? 'Đã hết giờ — chờ nộp' : 'Đang làm dở'}
+          </span>
+          <span className="ux-pill ux-pill-neutral">
+            {attempt.mode === 'exam' ? 'Thi thử' : 'Ôn tập'}
+          </span>
+          {attempt.mode === 'exam' &&
+            attempt.remainingSec !== null &&
+            attempt.remainingSec > 0 && (
+              <span className="ux-resume-time">
+                <Clock size={14} aria-hidden="true" />
+                Còn {formatRemaining(attempt.remainingSec)}
+              </span>
+            )}
+        </div>
+
+        <h2 className="ux-resume-title">{attempt.set.title}</h2>
+
+        <div className="ux-resume-progress">
+          <div className="ux-resume-progress-track">
+            <div
+              className="ux-resume-progress-fill"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+          <span>
+            {answered}/{total} câu đã trả lời ({percent}%)
+          </span>
+        </div>
+      </div>
+
+      <Link to={`/attempts/${attempt.id}`} className="ux-resume-cta">
+        <span>{isOverdue ? 'Mở để nộp bài' : 'Tiếp tục ngay'}</span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </Link>
+    </section>
+  )
+}
+
 export default function HomePage() {
   const { user } = useAuth()
 
   const today = useBlockData(loadToday)
   const subjects = useBlockData(loadSubjects)
   const latest = useBlockData(loadLatestResult)
+  const inProgress = useBlockData(loadInProgressAttempt)
 
   const noSubjects = subjects.data !== null && subjects.data.total === 0
 
@@ -225,14 +327,18 @@ export default function HomePage() {
         </p>
       </header>
 
+      {!inProgress.loading && !inProgress.error && inProgress.data && (
+        <ResumeAttemptBanner attempt={inProgress.data} />
+      )}
+
       <div className="home-top">
         <div className="home-hero">
           <div>
             <h2>EduQuiz</h2>
             <p className="home-hero-tagline">Tạo đề • Ôn tập • Kiểm tra</p>
             <p>
-              Ngân hàng câu hỏi phong phú, tạo đề thông minh, ôn luyện hiệu quả
-              cho mọi môn học.
+              Ngân hàng câu hỏi phong phú, tạo đề thông minh bằng AI, ôn luyện
+              hiệu quả cho mọi môn học.
             </p>
           </div>
           <span className="home-hero-icon" aria-hidden="true">
@@ -274,18 +380,29 @@ export default function HomePage() {
         </h2>
 
         <div className="home-quick-grid">
-          {QUICK_ACTIONS.map((action) => (
-            <Link key={action.to} to={action.to} className="home-quick-card">
-              <span className="home-quick-icon" aria-hidden="true">
-                {action.icon}
-              </span>
-              <span>
-                <strong>{action.title}</strong>
-                <small>{action.description}</small>
-              </span>
-              <span aria-hidden="true">›</span>
-            </Link>
-          ))}
+          {QUICK_ACTIONS.map((action) => {
+            const Icon = action.icon
+            return (
+              <Link
+                key={action.to}
+                to={action.to}
+                className={
+                  action.accent
+                    ? 'home-quick-card home-quick-card-accent'
+                    : 'home-quick-card'
+                }
+              >
+                <span className="home-quick-icon-badge" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <span>
+                  <strong>{action.title}</strong>
+                  <small>{action.description}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </Link>
+            )
+          })}
         </div>
       </section>
 

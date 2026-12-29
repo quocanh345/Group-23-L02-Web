@@ -32,7 +32,10 @@ type QuestionInSet = Pick<
   options: Pick<AnswerOption, 'id' | 'content' | 'position' | 'isCorrect'>[]
 }
 
-type SetWithQuestions = Pick<QuestionSet, 'id' | 'title' | 'type'> & {
+type SetWithQuestions = Pick<
+  QuestionSet,
+  'id' | 'subjectId' | 'title' | 'type'
+> & {
   questions: QuestionInSet[]
 }
 
@@ -113,11 +116,16 @@ class AttemptService {
   // hàm toSummary trả lại 8 trường đầu của toDetail
   private toSummary(
     attempt: Attempt,
-    set: Omit<SetWithQuestions, 'questions' | 'subjectId' | 'createdAt'>,
+    set: Omit<SetWithQuestions, 'questions' | 'createdAt'>,
   ) {
     return {
       id: attempt.id,
-      set: { id: set.id, title: set.title, type: set.type },
+      set: {
+        id: set.id,
+        subjectId: set.subjectId,
+        title: set.title,
+        type: set.type,
+      },
       mode: attempt.mode,
       status: attempt.submittedAt !== null ? 'submitted' : 'in_progress',
       timeLimitSec: attempt.timeLimitSec,

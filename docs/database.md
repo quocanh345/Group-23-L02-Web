@@ -14,6 +14,7 @@ erDiagram
     users ||--o{ attempts : "làm bài"
     users ||--o{ ai_usage : "gọi AI"
     users ||--o{ password_reset_tokens : "xin đặt lại mật khẩu"
+    users ||--o{ study_tasks : "lập kế hoạch"
     subjects ||--o{ questions : "chứa"
     subjects ||--o{ question_sets : "chứa"
     question_sets ||--o{ set_questions : "gồm"
@@ -58,6 +59,8 @@ answer_options |o--o{ question_ai_solutions : "được AI đề xuất"
         int subject_id FK "subjects.id"
         varchar title "tối đa 200"
         question_set_type type "manual | ai | review, mặc định manual"
+        varchar share_code UK "tối đa 32, NULL khi không chia sẻ"
+        timestamptz shared_at "NULL khi không chia sẻ"
         timestamptz created_at
     }
     questions {
@@ -123,6 +126,16 @@ answer_options |o--o{ question_ai_solutions : "được AI đề xuất"
     timestamptz created_at
     timestamptz updated_at
 }
+    study_tasks {
+        int id PK
+        int user_id FK "users.id"
+        varchar date "YYYY-MM-DD, tối đa 10"
+        varchar title "tối đa 300"
+        varchar time "HH:mm, tối đa 5"
+        boolean completed "mặc định false"
+        timestamptz created_at
+        timestamptz updated_at
+    }
 ```
 
 Ký hiệu quan hệ: `||` đúng 1, `|o` 0 hoặc 1, `o{` 0 hoặc nhiều, `|{` 1 hoặc nhiều.
@@ -143,6 +156,7 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 | `attempt_answers`       | `AttemptAnswer`      | Một câu đã trả lời trong một lần làm bài                   |
 | `ai_usage`              | `AiUsage`            | Một lần gọi AI thành công, dùng để giới hạn lượt theo ngày |
 | `password_reset_tokens` | `PasswordResetToken` | Một mã đặt lại mật khẩu đã cấp cho một tài khoản           |
+| `study_tasks`           | `StudyTask`          | Một công việc trong thời gian biểu học tập của người dùng  |
 
 ## Kiểu dữ liệu
 
@@ -163,8 +177,12 @@ Trong database dùng tên `snake_case`; trong code Prisma dùng tên model và f
 | `users.full_name`                  | `varchar(100)` |
 | `subjects.name`                    | `varchar(150)` |
 | `question_sets.title`              | `varchar(200)` |
+| `question_sets.share_code`         | `varchar(32)`  |
 | `questions.topic`                  | `varchar(100)` |
 | `password_reset_tokens.token_hash` | `char(64)`     |
+| `study_tasks.date`                 | `varchar(10)`  |
+| `study_tasks.title`                | `varchar(300)` |
+| `study_tasks.time`                 | `varchar(5)`   |
 
 Các cột chuỗi còn lại dùng `text`. Giới hạn độ dài khi nhận dữ liệu từ người dùng (ví dụ nội dung câu hỏi tối đa 5000 ký tự) do API kiểm tra, ghi ở `docs/api.md`.
 
@@ -198,6 +216,7 @@ Thêm giá trị mới vào enum cần một migration mới.
     - Dùng mã: trong **một giao dịch**, đánh dấu `used_at` của mã, cập nhật `password_hash`, tăng `session_version` (đăng xuất mọi nơi) và vô hiệu các mã còn lại của người đó.
     - Đặt lại mật khẩu **không đổi `status`**: tài khoản đang bị khóa vẫn bị khóa, chỉ admin mở khóa được.
     - Mỗi lần cấp mã mới, backend xóa các mã đã hết hạn quá 1 ngày (của mọi tài khoản), nên bảng không phình ra; chỉ mục `expires_at` phục vụ việc này.
+11. **Chia sẻ đề dùng `question_sets.share_code` và `question_sets.shared_at`.** Khi bật chia sẻ, backend sinh chuỗi ngẫu nhiên 12 ký tự `base64url` (`UNIQUE`, tối đa 32 ký tự) chống đoán ID; tắt chia sẻ thì đặt cả hai cột về `NULL`. Khi người nhận lưu đề về tài khoản, toàn bộ đề, câu hỏi, đáp án và ảnh minh họa được sao chép độc lập trong một giao dịch nên việc đổi mã, tắt chia sẻ hoặc xóa đề gốc không ảnh hưởng tới các bản sao đã lưu.
 
 ## Quy tắc khi xóa
 
@@ -233,6 +252,7 @@ Hệ quả cần nhớ khi viết code:
 | `ai_usage`              | `(user_id, created_at)` | Đếm lượt AI trong ngày              |
 | `password_reset_tokens` | `user_id`               | Vô hiệu các mã cũ của một người     |
 | `password_reset_tokens` | `expires_at`            | Dọn các mã hết hạn                  |
+| `study_tasks`           | `(user_id, date)`       | Lấy danh sách công việc theo ngày   |
 
 Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo chỉ mục.
 
@@ -242,6 +262,7 @@ Khóa chính và các ràng buộc `UNIQUE` ở mục dưới cũng tự tạo c
 
 - `users.email` là duy nhất.
 - `users.google_id` là duy nhất khi có giá trị: một tài khoản Google chỉ gắn với một tài khoản (nhiều dòng `NULL` vẫn được).
+- `question_sets.share_code` là duy nhất khi có giá trị: mỗi mã chia sẻ trỏ tới tối đa một đề (nhiều dòng `NULL` vẫn được).
 - `password_reset_tokens.token_hash` là duy nhất, nên tra mã chỉ ra đúng một dòng.
 - Một câu không xuất hiện hai lần trong cùng một đề: khóa chính kép `(set_id, question_id)` của `set_questions`.
 - Mỗi câu chỉ có một câu trả lời trong một lượt làm bài: `UNIQUE(attempt_id, question_id)` của `attempt_answers`. Người dùng đổi đáp án thì cập nhật dòng cũ, không thêm dòng mới.

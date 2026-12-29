@@ -5,6 +5,18 @@ export type QuestionSource = 'manual' | 'ai'
 export type QuestionSetType = 'manual' | 'ai' | 'review'
 export type AttemptMode = 'practice' | 'exam'
 export type AttemptStatus = 'in_progress' | 'submitted'
+export type AiSolutionDetailLevel = 'concise' | 'detailed'
+export type AiSolutionStatus = 'solved' | 'insufficient_context'
+
+export interface StudyTask {
+  id: number
+  date: string
+  title: string
+  time: string
+  completed: boolean
+  createdAt: string
+  updatedAt: string
+}
 
 export interface User {
   id: number
@@ -68,7 +80,41 @@ export interface QuestionSetSummary {
   title: string
   type: QuestionSetType
   questionCount: number
+  shareCode: string | null
+  sharedAt: string | null
   createdAt: string
+}
+
+export interface QuestionSetShareInfo {
+  id: number
+  shareCode: string
+  sharedAt: string | null
+}
+
+export interface SharedQuestionPreview {
+  position: number
+  content: string
+  topic: string | null
+  difficulty: Difficulty
+  imageCount: number
+  options: {
+    position: number
+    content: string
+  }[]
+}
+
+export interface SharedQuestionSetPreview {
+  shareCode: string
+  title: string
+  type: QuestionSetType
+  subjectName: string
+  authorName: string
+  isOwner: boolean
+  ownerSetId: number | null
+  questionCount: number
+  imageCount: number
+  sharedAt: string | null
+  previewQuestions: SharedQuestionPreview[]
 }
 
 export interface QuestionSet extends QuestionSetSummary {
@@ -79,6 +125,7 @@ export interface AttemptSummary {
   id: number
   set: {
     id: number
+    subjectId: number
     title: string
     type: QuestionSetType
   }

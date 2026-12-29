@@ -53,3 +53,33 @@ export const importQuestionSetSchema = z.object({
 })
 
 export type ImportQuestionSet = z.infer<typeof importQuestionSetSchema>
+
+export const shareQuestionSetSchema = z.object({
+  regenerate: z.boolean().optional().default(false),
+})
+
+export type ShareQuestionSet = z.infer<typeof shareQuestionSetSchema>
+
+export const shareCodeParamSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{6,32}$/, 'Mã chia sẻ không hợp lệ'),
+})
+
+export const cloneSharedSetSchema = z
+  .object({
+    subjectId: z.number().int().positive().max(2147483647).optional(),
+    newSubjectName: z.string().trim().min(1).max(150).optional(),
+    title: createQuestionSetSchema.shape.title.optional(),
+  })
+  .refine(
+    (data) =>
+      (data.subjectId !== undefined) !== (data.newSubjectName !== undefined),
+    {
+      message: 'Vui lòng chọn môn học có sẵn hoặc nhập tên môn học mới',
+      path: ['subjectId'],
+    },
+  )
+
+export type CloneSharedSet = z.infer<typeof cloneSharedSetSchema>

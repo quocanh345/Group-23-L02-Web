@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
+import { attemptsApi } from '../api/attempts'
 import { ApiError } from '../api/client'
 import { statsApi } from '../api/stats'
 import { subjectsApi } from '../api/subjects'
 import type {
+  AttemptSummary,
   Difficulty,
   StatsOverview,
   Subject,
@@ -43,6 +46,13 @@ function formatDateTime(value: string): string {
   })
 }
 
+function formatShortDate(value: string): string {
+  return new Date(value).toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+  })
+}
+
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) {
@@ -55,9 +65,150 @@ function getErrorMessage(error: unknown): string {
   return 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.'
 }
 
+function ScoreTrendChart({ attempts }: { attempts: AttemptSummary[] }) {
+  const scored = [...attempts]
+    .filter((item) => item.score !== null)
+    .reverse()
+    .slice(-10)
+
+  if (scored.length < 2) return null
+
+  const width = 640
+  const height = 180
+  const padX = 36
+  const padTop = 26
+  const padBottom = 34
+  const plotW = width - padX * 2
+  const plotH = height - padTop - padBottom
+
+  const points = scored.map((item, idx) => {
+    const score = item.score ?? 0
+    const x =
+      scored.length === 1
+        ? padX + plotW / 2
+        : padX + (idx / (scored.length - 1)) * plotW
+    const y = padTop + plotH - (Math.min(10, Math.max(0, score)) / 10) * plotH
+    return {
+      x,
+      y,
+      score,
+      label: formatShortDate(item.submittedAt ?? item.startedAt),
+      title: item.set.title,
+      id: item.id,
+    }
+  })
+
+  const polyline = points.map((p) => `${p.x},${p.y}`).join(' ')
+  const area = `${points[0].x},${padTop + plotH} ${polyline} ${points[points.length - 1].x},${padTop + plotH}`
+
+  const firstScore = points[0].score
+  const lastScore = points[points.length - 1].score
+  const delta = Math.round((lastScore - firstScore) * 100) / 100
+
+  return (
+    <section className="stats-panel ux-trend-panel">
+      <div className="ux-trend-header">
+        <div>
+          <h2>Xu hướng điểm {scored.length} lượt gần nhất</h2>
+          <p className="stats-hint">
+            Theo dõi sự tiến bộ qua từng lượt ôn tập và thi thử đã nộp.
+          </p>
+        </div>
+
+        <span
+          className={
+            delta > 0
+              ? 'ux-trend-pill is-up'
+              : delta < 0
+                ? 'ux-trend-pill is-down'
+                : 'ux-trend-pill'
+          }
+        >
+          {delta > 0 ? (
+            <>
+              <TrendingUp size={15} aria-hidden="true" />
+              <span>
+                +{delta.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}{' '}
+                điểm
+              </span>
+            </>
+          ) : delta < 0 ? (
+            <>
+              <TrendingDown size={15} aria-hidden="true" />
+              <span>
+                {delta.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}{' '}
+                điểm
+              </span>
+            </>
+          ) : (
+            <span>Ổn định</span>
+          )}
+        </span>
+      </div>
+
+      <div className="ux-trend-svg-wrap">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="ux-trend-svg"
+          role="img"
+          aria-label="Biểu đồ xu hướng điểm gần đây"
+        >
+          {[0, 5, 10].map((tick) => {
+            const y = padTop + plotH - (tick / 10) * plotH
+            return (
+              <g key={tick}>
+                <line
+                  x1={padX}
+                  y1={y}
+                  x2={width - padX}
+                  y2={y}
+                  className="ux-trend-gridline"
+                />
+                <text x={padX - 10} y={y + 4} className="ux-trend-axis-label">
+                  {tick}
+                </text>
+              </g>
+            )
+          })}
+
+          <polygon points={area} className="ux-trend-area" />
+          <polyline points={polyline} className="ux-trend-line" />
+
+          {points.map((point) => (
+            <g key={point.id}>
+              <circle cx={point.x} cy={point.y} r="5" className="ux-trend-dot">
+                <title>
+                  {point.title}: {point.score}/10 ({point.label})
+                </title>
+              </circle>
+              <text
+                x={point.x}
+                y={point.y - 11}
+                textAnchor="middle"
+                className="ux-trend-value"
+              >
+                {point.score.toLocaleString('vi-VN', {
+                  maximumFractionDigits: 1,
+                })}
+              </text>
+              <text
+                x={point.x}
+                y={height - 10}
+                textAnchor="middle"
+                className="ux-trend-date"
+              >
+                {point.label}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+    </section>
+  )
+}
+
 export default function StatsPage() {
   // Bộ lọc và trang của danh sách câu hay sai nằm trên URL
-  // (vd: /stats?subjectId=5&topic=IP), giống trang lịch sử làm bài.
   const [searchParams, setSearchParams] = useSearchParams()
 
   const subjectId = toPositiveInt(searchParams.get('subjectId'))
@@ -70,6 +221,7 @@ export default function StatsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
 
   const [overview, setOverview] = useState<StatsOverview | null>(null)
+  const [recentAttempts, setRecentAttempts] = useState<AttemptSummary[]>([])
   const [overviewLoading, setOverviewLoading] = useState(true)
   const [overviewError, setOverviewError] = useState('')
   const [subjectNotFound, setSubjectNotFound] = useState(false)
@@ -97,7 +249,7 @@ export default function StatsPage() {
     }
   }, [])
 
-  // Tổng quan và bảng theo chủ đề
+  // Tổng quan, bảng theo chủ đề và xu hướng điểm gần đây
   useEffect(() => {
     let active = true
 
@@ -107,15 +259,28 @@ export default function StatsPage() {
       setSubjectNotFound(false)
 
       try {
-        const response = await statsApi.getOverview({ subjectId })
+        const [overviewRes, attemptsRes] = await Promise.all([
+          statsApi.getOverview({ subjectId }),
+          attemptsApi
+            .list({
+              status: 'submitted',
+              subjectId,
+              page: 1,
+              pageSize: 10,
+              sort: '-startedAt',
+            })
+            .catch(() => null),
+        ])
 
         if (!active) return
 
-        setOverview(response.data)
+        setOverview(overviewRes.data)
+        setRecentAttempts(attemptsRes?.data ?? [])
       } catch (err) {
         if (!active) return
 
         setOverview(null)
+        setRecentAttempts([])
 
         if (err instanceof ApiError && err.status === 404) {
           setSubjectNotFound(true)
@@ -153,7 +318,6 @@ export default function StatsPage() {
 
         if (!active) return
 
-        // Trang trên URL vượt quá số trang thật thì chuyển về trang cuối
         const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE))
 
         if (page > lastPage) {
@@ -187,14 +351,12 @@ export default function StatsPage() {
     }
   }, [subjectId, topic, sort, page, reloadKey, setSearchParams])
 
-  // replace: đổi bộ lọc không tạo thêm mục trong lịch sử trình duyệt
   function updateParams(changes: Record<string, string | undefined>) {
     setSearchParams((current) => withChanges(current, changes), {
       replace: true,
     })
   }
 
-  // Đổi môn thì bỏ chủ đề đang chọn, vì chủ đề có thể không thuộc môn mới
   function changeSubject(value: string) {
     updateParams({
       subjectId: value || undefined,
@@ -226,7 +388,13 @@ export default function StatsPage() {
     setReloadKey((current) => current + 1)
   }
 
-  // Chủ đề cho ô lọc lấy từ bảng theo chủ đề (cùng môn đang lọc)
+  function buildReviewLink(targetTopic?: string) {
+    const query = new URLSearchParams({ mode: 'review' })
+    if (subjectId) query.set('subjectId', String(subjectId))
+    if (targetTopic) query.set('topic', targetTopic)
+    return `/exams/ai?${query.toString()}`
+  }
+
   const topicOptions = (overview?.byTopic ?? [])
     .map((item) => item.topic)
     .filter((item): item is string => item !== null)
@@ -243,7 +411,9 @@ export default function StatsPage() {
       <header className="subjects-heading stats-heading">
         <div>
           <h1>Thống kê</h1>
-          <p>Kết quả các lượt đã nộp và những câu bạn hay làm sai.</p>
+          <p>
+            Kết quả các lượt đã nộp, xu hướng điểm và những câu hay làm sai.
+          </p>
         </div>
 
         <select
@@ -262,7 +432,11 @@ export default function StatsPage() {
       </header>
 
       {overviewLoading ? (
-        <p role="status">Đang tải thống kê...</p>
+        <div className="ux-skeleton-card" role="status">
+          <div className="ux-skeleton-line w-60" />
+          <div className="ux-skeleton-line w-100" />
+          <div className="ux-skeleton-line w-75" />
+        </div>
       ) : subjectNotFound ? (
         <div className="stats-panel stats-empty">
           <h2>Không tìm thấy môn này</h2>
@@ -321,6 +495,8 @@ export default function StatsPage() {
             </div>
           </div>
 
+          <ScoreTrendChart attempts={recentAttempts} />
+
           <section className="stats-panel">
             <h2>Theo chủ đề</h2>
             <p className="stats-hint">Chủ đề yếu nhất nằm trên cùng.</p>
@@ -369,13 +545,25 @@ export default function StatsPage() {
                         <td>
                           {item.topic !== null &&
                             item.correctCount < item.answeredCount && (
-                              <button
-                                type="button"
-                                className="stats-action"
-                                onClick={() => showTopic(item.topic as string)}
-                              >
-                                Xem câu sai
-                              </button>
+                              <div className="ux-stats-row-actions">
+                                <button
+                                  type="button"
+                                  className="stats-action"
+                                  onClick={() =>
+                                    showTopic(item.topic as string)
+                                  }
+                                >
+                                  Xem câu sai
+                                </button>
+                                <Link
+                                  to={buildReviewLink(item.topic)}
+                                  className="ux-stats-topic-review"
+                                  aria-label={`Ôn chủ đề ${item.topic}`}
+                                >
+                                  <Sparkles size={13} aria-hidden="true" />
+                                  <span>Ôn ngay</span>
+                                </Link>
+                              </div>
                             )}
                         </td>
                       </tr>
@@ -424,7 +612,10 @@ export default function StatsPage() {
                 </button>
               </div>
             ) : listLoading ? (
-              <p role="status">Đang tải danh sách câu hay sai...</p>
+              <div className="ux-skeleton-lines" role="status">
+                <div className="ux-skeleton-line w-100" />
+                <div className="ux-skeleton-line w-75" />
+              </div>
             ) : questions.length === 0 ? (
               <div className="stats-empty">
                 <p>
@@ -507,14 +698,10 @@ export default function StatsPage() {
 
                 <div className="stats-review-actions">
                   <Link
-                    to={
-                      subjectId
-                        ? `/exam/auto/review?subjectId=${subjectId}`
-                        : '/exam/auto/review'
-                    }
+                    to={buildReviewLink(topic)}
                     className="stats-review-button"
                   >
-                    Ôn tập lại
+                    {topic ? `Ôn tập chủ đề "${topic}"` : 'Ôn tập lại câu sai'}
                   </Link>
                 </div>
               </>

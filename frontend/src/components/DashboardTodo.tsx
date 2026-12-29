@@ -1,19 +1,24 @@
-import { useState } from 'react'
-import type { Dispatch, FormEvent, SetStateAction } from 'react'
+import { useState, type FormEvent } from 'react'
+import ConfirmDialog from './ConfirmDialog'
+import type { StudyTask } from '../api/types'
 
-export type TodoTask = {
-  id: string
-  date: string
-  title: string
-  time: string
-  completed: boolean
-}
+export type TodoTask = StudyTask
 
 type DashboardTodoProps = {
   selectedDateKey: string
   selectedDateLabel: string
   tasks: TodoTask[]
-  setTasks: Dispatch<SetStateAction<TodoTask[]>>
+  loading?: boolean
+  onCreateTask: (input: {
+    date: string
+    title: string
+    time: string
+  }) => Promise<boolean>
+  onUpdateTask: (
+    id: number,
+    input: { title?: string; time?: string; completed?: boolean },
+  ) => Promise<boolean>
+  onDeleteTask: (id: number) => Promise<boolean>
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -29,10 +34,15 @@ export default function DashboardTodo({
   selectedDateKey,
   selectedDateLabel,
   tasks,
-  setTasks,
+  loading = false,
+  onCreateTask,
+  onUpdateTask,
+  onDeleteTask,
 }: DashboardTodoProps) {
   const [adding, setAdding] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<TodoTask | null>(null)
 
   const [newTitle, setNewTitle] = useState('')
   const [newTime, setNewTime] = useState('')
@@ -47,35 +57,29 @@ export default function DashboardTodo({
     .filter((task) => task.date === selectedDateKey)
     .sort((a, b) => a.time.localeCompare(b.time))
 
-  function addTask(event: FormEvent<HTMLFormElement>) {
+  const completedCount = dayTasks.filter((task) => task.completed).length
+
+  async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
 
     const taskError = getTaskError(newTitle, newTime)
     setError(taskError)
     if (taskError) return
 
-    setTasks((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        date: selectedDateKey,
-        title: newTitle.trim(),
-        time: newTime,
-        completed: false,
-      },
-    ])
+    setSubmitting(true)
+    const ok = await onCreateTask({
+      date: selectedDateKey,
+      title: newTitle.trim(),
+      time: newTime,
+    })
+    setSubmitting(false)
 
-    setNewTitle('')
-    setNewTime('')
-    setAdding(false)
-  }
-
-  function toggleCompleted(id: string) {
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === id ? { ...task, completed: !task.completed } : task,
-      ),
-    )
+    if (ok) {
+      setNewTitle('')
+      setNewTime('')
+      setAdding(false)
+    }
   }
 
   function startEditing(task: TodoTask) {
@@ -86,35 +90,37 @@ export default function DashboardTodo({
     setEditTime(task.time)
   }
 
-  function saveEdit(event: FormEvent<HTMLFormElement>, id: string) {
+  async function saveEdit(event: FormEvent<HTMLFormElement>, id: number) {
     event.preventDefault()
+    if (submitting) return
 
     const taskError = getTaskError(editTitle, editTime)
     setError(taskError)
     if (taskError) return
 
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === id
-          ? {
-              ...task,
-              title: editTitle.trim(),
-              time: editTime,
-            }
-          : task,
-      ),
-    )
+    setSubmitting(true)
+    const ok = await onUpdateTask(id, {
+      title: editTitle.trim(),
+      time: editTime,
+    })
+    setSubmitting(false)
 
-    setEditingId(null)
+    if (ok) {
+      setEditingId(null)
+    }
   }
 
-  function deleteTask(id: string) {
-    const confirmed = window.confirm('Bạn có chắc muốn xóa công việc này?')
+  async function handleConfirmDelete() {
+    if (!pendingDelete || submitting) return
 
-    if (!confirmed) return
+    setSubmitting(true)
+    const ok = await onDeleteTask(pendingDelete.id)
+    setSubmitting(false)
 
-    setTasks((current) => current.filter((task) => task.id !== id))
-    setEditingId(null)
+    if (ok) {
+      setEditingId(null)
+      setPendingDelete(null)
+    }
   }
 
   return (
@@ -122,7 +128,11 @@ export default function DashboardTodo({
       <div className="dashboard-todo-heading">
         <div>
           <h3>{selectedDateLabel}</h3>
-          <p>Danh sách công việc của ngày đã chọn</p>
+          <p>
+            {dayTasks.length > 0
+              ? `Hoàn thành ${completedCount}/${dayTasks.length} công việc (đồng bộ theo tài khoản)`
+              : 'Danh sách công việc của ngày đã chọn (đồng bộ theo tài khoản)'}
+          </p>
         </div>
 
         {!adding && (
@@ -139,12 +149,21 @@ export default function DashboardTodo({
           </button>
         )}
       </div>
-      {dayTasks.length === 0 && !adding && (
-        <div className="dashboard-empty">
-          <span className="dashboard-empty-icon">✓</span>
-          <h4>Chưa có công việc nào</h4>
-          <p>Thêm công việc đầu tiên cho ngày này nhé!</p>
+
+      {loading && dayTasks.length === 0 ? (
+        <div className="ux-skeleton-lines" role="status">
+          <div className="ux-skeleton-line w-75" />
+          <div className="ux-skeleton-line w-60" />
         </div>
+      ) : (
+        dayTasks.length === 0 &&
+        !adding && (
+          <div className="dashboard-empty">
+            <span className="dashboard-empty-icon">✓</span>
+            <h4>Chưa có công việc nào</h4>
+            <p>Thêm công việc đầu tiên cho ngày này nhé!</p>
+          </div>
+        )
       )}
 
       <div className="dashboard-todo-list">
@@ -164,7 +183,9 @@ export default function DashboardTodo({
                   : `Đánh dấu hoàn thành: ${task.title}`
               }
               aria-pressed={task.completed}
-              onClick={() => toggleCompleted(task.id)}
+              onClick={() =>
+                void onUpdateTask(task.id, { completed: !task.completed })
+              }
             >
               {task.completed ? '✓' : ''}
             </button>
@@ -173,12 +194,13 @@ export default function DashboardTodo({
               {editingId === task.id ? (
                 <form
                   className="dashboard-todo-editor"
-                  onSubmit={(event) => saveEdit(event, task.id)}
+                  onSubmit={(event) => void saveEdit(event, task.id)}
                   noValidate
                 >
                   <input
                     type="text"
                     value={editTitle}
+                    disabled={submitting}
                     onChange={(event) => {
                       setEditTitle(event.target.value)
                       setError('')
@@ -194,6 +216,7 @@ export default function DashboardTodo({
                       className="dashboard-todo-time-input"
                       type="time"
                       value={editTime}
+                      disabled={submitting}
                       onChange={(event) => {
                         setEditTime(event.target.value)
                         setError('')
@@ -201,11 +224,17 @@ export default function DashboardTodo({
                       aria-label="Sửa thời gian"
                     />
 
-                    <button type="button" onClick={() => setEditingId(null)}>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setEditingId(null)}
+                    >
                       Hủy
                     </button>
 
-                    <button type="submit">Lưu</button>
+                    <button type="submit" disabled={submitting}>
+                      {submitting ? 'Đang lưu...' : 'Lưu'}
+                    </button>
                   </div>
 
                   {error && (
@@ -241,7 +270,8 @@ export default function DashboardTodo({
                 className="dashboard-todo-delete"
                 aria-label={`Xóa ${task.title}`}
                 title="Xóa công việc"
-                onClick={() => deleteTask(task.id)}
+                disabled={submitting}
+                onClick={() => setPendingDelete(task)}
               >
                 −
               </button>
@@ -251,11 +281,16 @@ export default function DashboardTodo({
       </div>
 
       {adding && (
-        <form className="dashboard-todo-add-form" onSubmit={addTask} noValidate>
+        <form
+          className="dashboard-todo-add-form"
+          onSubmit={(event) => void addTask(event)}
+          noValidate
+        >
           <input
             type="text"
             placeholder="Nhập nội dung công việc..."
             value={newTitle}
+            disabled={submitting}
             onChange={(event) => {
               setNewTitle(event.target.value)
               setError('')
@@ -272,6 +307,7 @@ export default function DashboardTodo({
               className="dashboard-todo-time-input"
               type="time"
               value={newTime}
+              disabled={submitting}
               onChange={(event) => {
                 setNewTime(event.target.value)
                 setError('')
@@ -279,11 +315,17 @@ export default function DashboardTodo({
               aria-label="Thời gian công việc mới"
             />
 
-            <button type="button" onClick={() => setAdding(false)}>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setAdding(false)}
+            >
               Hủy
             </button>
 
-            <button type="submit">Lưu</button>
+            <button type="submit" disabled={submitting}>
+              {submitting ? 'Đang lưu...' : 'Lưu'}
+            </button>
           </div>
 
           {error && (
@@ -293,6 +335,22 @@ export default function DashboardTodo({
           )}
         </form>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Xóa công việc học tập?"
+        description={
+          pendingDelete
+            ? `Bạn có chắc muốn xóa công việc "${pendingDelete.title}" lúc ${pendingDelete.time}?`
+            : undefined
+        }
+        confirmLabel="Xóa công việc"
+        cancelLabel="Giữ lại"
+        tone="danger"
+        loading={submitting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   )
 }

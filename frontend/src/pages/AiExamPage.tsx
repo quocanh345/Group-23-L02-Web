@@ -1,51 +1,45 @@
-import {
-  Link,
-  Navigate,
-  NavLink,
-  useLocation,
-  useSearchParams,
-} from 'react-router'
+import { useSearchParams } from 'react-router'
 import AiGenerateQuestionsPage from './AiGenerateQuestionsPage'
 import AiReviewSetPage from './AiReviewSetPage'
 
-export function LegacyAiExamRedirect() {
-  const [params] = useSearchParams()
-  const mode = params.get('mode') === 'review' ? 'review' : 'document'
-  const query = new URLSearchParams(params)
-  query.delete('mode')
-  return (
-    <Navigate
-      replace
-      to={{ pathname: '/exam/auto/' + mode, search: query.toString() }}
-    />
-  )
-}
+type AiMode = 'document' | 'review'
 
-export default function AiExamPage({ mode }: { mode: 'document' | 'review' }) {
-  const { search } = useLocation()
+export default function AiExamPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const mode: AiMode =
+    searchParams.get('mode') === 'review' ? 'review' : 'document'
+
+  function changeMode(nextMode: AiMode) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('mode', nextMode)
+      return next
+    })
+  }
+
   return (
-    <div className="subjects-page exam-page">
-      <Link className="subject-back-link" to="/subjects">
-        ← Quay lại danh sách môn học
-      </Link>
-      <header className="question-sets-heading">
-        <div>
-          <h1>Tạo đề tự động</h1>
-          <p>
-            {mode === 'document'
-              ? 'Sinh câu hỏi trắc nghiệm từ nội dung tài liệu học tập.'
-              : 'Ôn tập từ những câu hỏi bạn thường làm sai.'}
-          </p>
-        </div>
-      </header>
+    <div className="ai-exam-page">
       <nav className="ai-exam-tabs" aria-label="Chế độ tạo đề tự động">
-        <NavLink to={{ pathname: '/exam/auto/document', search }}>
+        <button
+          type="button"
+          className={mode === 'document' ? 'active' : ''}
+          aria-current={mode === 'document' ? 'page' : undefined}
+          onClick={() => changeMode('document')}
+        >
           Tạo từ tài liệu
-        </NavLink>
-        <NavLink to={{ pathname: '/exam/auto/review', search }}>
+        </button>
+
+        <button
+          type="button"
+          className={mode === 'review' ? 'active' : ''}
+          aria-current={mode === 'review' ? 'page' : undefined}
+          onClick={() => changeMode('review')}
+        >
           Ôn tập câu sai
-        </NavLink>
+        </button>
       </nav>
+
       {mode === 'document' ? <AiGenerateQuestionsPage /> : <AiReviewSetPage />}
     </div>
   )

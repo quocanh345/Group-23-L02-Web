@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
-import { UnauthenticatedError } from '../../lib/errors.js'
+import { AppError, UnauthenticatedError } from '../../lib/errors.js'
 import { idParamSchema } from '../../lib/common.schema.js'
+import { RateLimiter } from '../../lib/rate-limit.js'
 import { validate } from '../../lib/validate.js'
 import {
   subjectIdParamSchema,
@@ -8,8 +9,14 @@ import {
   updateQuestionSetSchema,
   listQuestionSetsQuerySchema,
   importQuestionSetSchema,
+  shareQuestionSetSchema,
+  shareCodeParamSchema,
+  cloneSharedSetSchema,
 } from './question-set.schema.js'
 import { questionSetService } from './question-set.service.js'
+
+const sharedPreviewLimiter = new RateLimiter(60, 10 * 60 * 1000)
+const sharedCloneLimiter = new RateLimiter(20, 10 * 60 * 1000)
 
 const getUserId = (req: Request): number => {
   if (!req.user) throw new UnauthenticatedError()
@@ -99,4 +106,66 @@ export const deleteQuestionSet = async (req: Request, res: Response) => {
   await questionSetService.delete(userId, id)
 
   return res.status(204).send()
+}
+
+export const shareQuestionSet = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const { id } = validate(idParamSchema, req.params)
+
+  const data = validate(shareQuestionSetSchema, req.body)
+
+  const share = await questionSetService.enableShare(userId, id, data)
+
+  return res.status(200).json({ data: share })
+}
+
+export const unshareQuestionSet = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const { id } = validate(idParamSchema, req.params)
+
+  await questionSetService.disableShare(userId, id)
+
+  return res.status(204).send()
+}
+
+export const getSharedQuestionSet = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const retryAfter = sharedPreviewLimiter.consume(`preview:${userId}`)
+  if (retryAfter > 0) {
+    res.setHeader('Retry-After', String(retryAfter))
+    throw new AppError(
+      'TOO_MANY_REQUESTS',
+      'Bạn gửi quá nhiều yêu cầu xem đề chia sẻ, vui lòng thử lại sau',
+    )
+  }
+
+  const { code } = validate(shareCodeParamSchema, req.params)
+
+  const preview = await questionSetService.getSharedPreview(userId, code)
+
+  return res.status(200).json({ data: preview })
+}
+
+export const cloneSharedQuestionSet = async (req: Request, res: Response) => {
+  const userId = getUserId(req)
+
+  const retryAfter = sharedCloneLimiter.consume(`clone:${userId}`)
+  if (retryAfter > 0) {
+    res.setHeader('Retry-After', String(retryAfter))
+    throw new AppError(
+      'TOO_MANY_REQUESTS',
+      'Bạn lưu quá nhiều đề trong thời gian ngắn, vui lòng thử lại sau',
+    )
+  }
+
+  const { code } = validate(shareCodeParamSchema, req.params)
+
+  const data = validate(cloneSharedSetSchema, req.body)
+
+  const cloned = await questionSetService.cloneSharedSet(userId, code, data)
+
+  return res.status(201).json({ data: cloned })
 }

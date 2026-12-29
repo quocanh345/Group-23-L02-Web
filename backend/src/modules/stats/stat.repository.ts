@@ -64,7 +64,7 @@ export class StatRepository {
         JOIN attempts a ON a.id = aa.attempt_id
         WHERE a.user_id = ${userId}
           AND a.submitted_at IS NOT NULL
-          ${query.questionIds ? Prisma.sql`AND aa.question_id IN (${Prisma.join(query.questionIds)})` : Prisma.empty}
+          ${query.questionIds && query.questionIds.length > 0 ? Prisma.sql`AND aa.question_id IN (${Prisma.join(query.questionIds)})` : Prisma.empty}
         GROUP BY aa.question_id
         HAVING COUNT(*) FILTER (WHERE NOT aa.is_correct) >= ${minWrong}
       )

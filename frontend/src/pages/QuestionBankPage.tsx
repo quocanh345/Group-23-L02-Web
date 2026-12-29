@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { questionsApi } from '../api/questions'
+import { questionsApi, type QuestionSort } from '../api/questions'
 import type {
   Difficulty,
   Question,
@@ -10,11 +10,14 @@ import type {
 import QuestionCard from '../components/QuestionCard'
 import QuestionForm from '../components/QuestionForm'
 import QuestionImportForm from '../components/QuestionImportForm'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { useToast } from '../context/toast-context'
 
 const PAGE_SIZE = 10
 
 export default function QuestionBankPage() {
   const { id } = useParams<{ id: string }>()
+  const toast = useToast()
   const subjectId = Number(id)
   const [questions, setQuestions] = useState<Question[]>([])
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -28,11 +31,12 @@ export default function QuestionBankPage() {
   const [topic, setTopic] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [source, setSource] = useState<QuestionSource | ''>('')
-
+  const [sort, setSort] = useState<QuestionSort>('-createdAt')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Question | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
@@ -62,7 +66,7 @@ export default function QuestionBankPage() {
             topic,
             difficulty: difficulty || undefined,
             source: source || undefined,
-            sort: '-createdAt',
+            sort,
           })
           .then((response) => {
             if (!active) return
@@ -102,7 +106,7 @@ export default function QuestionBankPage() {
       active = false
       clearTimeout(timer)
     }
-  }, [subjectId, page, search, topic, difficulty, source, retryKey])
+  }, [subjectId, page, search, topic, difficulty, source, sort, retryKey])
 
   function changeFilters() {
     setPage(1)
@@ -142,40 +146,45 @@ export default function QuestionBankPage() {
     if (editingQuestion) {
       setShowForm(false)
       setEditingQuestion(null)
+      toast.success('Đã cập nhật câu hỏi thành công.')
     } else {
       setPage(1)
       setSearch('')
       setTopic('')
       setDifficulty('')
       setSource('')
+      setSort('-createdAt')
+      toast.success('Đã thêm câu hỏi mới vào ngân hàng.')
     }
 
     setLoading(true)
     setRetryKey((value) => value + 1)
   }
 
-  async function handleDelete(question: Question) {
-    const confirmed = window.confirm(
-      'Bạn có chắc muốn xóa câu hỏi này?\n\n' +
-        'Câu hỏi sẽ bị gỡ khỏi các đề liên quan. ' +
-        'Thao tác này không thể hoàn tác.',
-    )
+  function handleDelete(question: Question) {
+    setPendingDelete(question)
+  }
 
-    if (!confirmed) return
+  async function confirmDeleteQuestion() {
+    if (!pendingDelete) return
+    const target = pendingDelete
 
-    setDeletingId(question.id)
+    setDeletingId(target.id)
     setDeleteError('')
 
     try {
-      await questionsApi.remove(question.id)
+      await questionsApi.remove(target.id)
+      setPendingDelete(null)
+      toast.info('Đã xóa câu hỏi khỏi ngân hàng.')
 
       setPage(1)
       setLoading(true)
       setRetryKey((value) => value + 1)
     } catch (err) {
-      setDeleteError(
-        err instanceof Error ? err.message : 'Không thể xóa câu hỏi',
-      )
+      const message =
+        err instanceof Error ? err.message : 'Không thể xóa câu hỏi'
+      setDeleteError(message)
+      toast.error(message)
     } finally {
       setDeletingId(null)
     }
@@ -189,9 +198,7 @@ export default function QuestionBankPage() {
 
   return (
     <section className="subjects-page question-bank-page">
-      <Link className="subject-back-link" to={`/subjects/${subjectId}`}>
-        ← Quay lại chi tiết môn học
-      </Link>
+      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
 
       <header className="question-bank-heading">
         <div>
@@ -261,7 +268,7 @@ export default function QuestionBankPage() {
 
         <input
           type="search"
-          placeholder="Tìm kiếm chủ đề..."
+          placeholder="Lọc theo chủ đề..."
           aria-label="Lọc theo chủ đề"
           value={topic}
           onChange={(event) => {
@@ -295,6 +302,20 @@ export default function QuestionBankPage() {
           <option value="">Tất cả nguồn</option>
           <option value="manual">Nhập thủ công</option>
           <option value="ai">AI</option>
+        </select>
+
+        <select
+          aria-label="Sắp xếp câu hỏi"
+          value={sort}
+          onChange={(event) => {
+            setSort(event.target.value as QuestionSort)
+            changeFilters()
+          }}
+        >
+          <option value="-createdAt">Mới nhất</option>
+          <option value="createdAt">Cũ nhất</option>
+          <option value="-updatedAt">Mới cập nhật</option>
+          <option value="updatedAt">Cũ cập nhật</option>
         </select>
       </div>
 
@@ -338,7 +359,7 @@ export default function QuestionBankPage() {
                 key={question.id}
                 question={question}
                 onEdit={handleEdit}
-                onDelete={(item) => void handleDelete(item)}
+                onDelete={handleDelete}
                 deleting={deletingId === question.id}
                 deleteDisabled={deletingId !== null}
               />
@@ -374,6 +395,22 @@ export default function QuestionBankPage() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Xóa câu hỏi khỏi ngân hàng?"
+        description="Câu hỏi sẽ bị gỡ khỏi tất cả các đề và lịch sử liên quan. Thao tác này không thể hoàn tác."
+        confirmLabel="Xóa câu hỏi"
+        cancelLabel="Giữ lại"
+        tone="danger"
+        loading={deletingId !== null}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDeleteQuestion()}
+      >
+        {pendingDelete && (
+          <p className="ux-confirm-preview">{pendingDelete.content}</p>
+        )}
+      </ConfirmDialog>
     </section>
   )
 }
