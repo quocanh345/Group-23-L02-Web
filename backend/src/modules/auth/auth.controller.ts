@@ -22,6 +22,11 @@ import {
 import { authService } from './auth.service.js'
 import { UnauthenticatedError } from '../../lib/errors.js'
 import { getFrontendOrigin } from '../../lib/frontend.js'
+import {
+  enforceRateLimit,
+  getClientIp,
+  RateLimiter,
+} from '../../lib/rate-limit.js'
 import { validate } from '../../lib/validate.js'
 import {
   registerSchema,
@@ -30,8 +35,17 @@ import {
   changePasswordSchema,
 } from './auth.schema.js'
 
+const AUTH_WINDOW_MS = 15 * 60 * 1000
+
+// Giới hạn trong mỗi 15 phút để chống dò mật khẩu và tạo tài khoản hàng loạt
+const registerByIp = new RateLimiter(10, AUTH_WINDOW_MS)
+const loginByIp = new RateLimiter(30, AUTH_WINDOW_MS)
+const loginByEmail = new RateLimiter(10, AUTH_WINDOW_MS)
+
 //Register
 export const register = async (req: Request, res: Response) => {
+  enforceRateLimit(res, registerByIp, getClientIp(req))
+
   const data = validate(registerSchema, req.body)
 
   //Gọi service đăng ký
@@ -55,7 +69,11 @@ export const register = async (req: Request, res: Response) => {
 
 //Login
 export const login = async (req: Request, res: Response) => {
+  enforceRateLimit(res, loginByIp, getClientIp(req))
+
   const data = validate(loginSchema, req.body)
+
+  enforceRateLimit(res, loginByEmail, data.email)
 
   //Gọi service đăng nhập
   const { user, sessionVersion } = await authService.login({
@@ -229,7 +247,19 @@ export const changePassword = async (req: Request, res: Response) => {
 
   const data = validate(changePasswordSchema, req.body)
 
-  await authService.changePassword(req.user.userId, data)
+  const { role, sessionVersion } = await authService.changePassword(
+    req.user.userId,
+    data,
+  )
+
+  // Cấp lại cookie với sessionVersion mới cho phiên hiện tại;
+  // mọi phiên trên thiết bị khác vẫn giữ số cũ nên bị thu hồi ngay.
+  const accessToken = generateAccessToken({
+    userId: req.user.userId,
+    role,
+    sessionVersion,
+  })
+  res.cookie(COOKIE_NAME, accessToken, cookieOptions)
 
   return res.status(204).end()
 }

@@ -43,7 +43,13 @@ type FindUsersOptions = {
   sort: 'createdAt' | '-createdAt'
 }
 
-export type UpdateStatusResult =
+export type UpdatePasswordResult =
+  | { kind: 'ok'; role: SafeUser['role']; sessionVersion: number }
+  | { kind: 'not_found' }
+  | { kind: 'locked' }
+  | { kind: 'changed' }
+
+export type AdminUserMutationResult =
   | { kind: 'ok'; user: SafeUser }
   // Người thao tác vừa bị khóa (hoặc bị xóa) bởi một admin khác
   | { kind: 'actor_locked' }
@@ -51,6 +57,9 @@ export type UpdateStatusResult =
   | { kind: 'actor_not_admin' }
   | { kind: 'not_found' }
   | { kind: 'last_admin' }
+
+export type UpdateStatusResult = AdminUserMutationResult
+export type UpdateRoleResult = AdminUserMutationResult
 
 export class UserRepository {
   async findById(id: number): Promise<SafeUser | null> {
@@ -78,22 +87,51 @@ export class UserRepository {
     })
   }
 
+  // Đổi mật khẩu và tăng session_version trong một giao dịch để thu hồi mọi
+  // phiên đang mở trên thiết bị khác. Khóa dòng người dùng trước để kiểm tra
+  // tài khoản chưa bị khóa và mật khẩu chưa bị đổi ở một yêu cầu song song.
   async updatePasswordIfUnchanged(
     id: number,
     currentHash: string,
     newHash: string,
-  ): Promise<boolean> {
-    const result = await prisma.user.updateMany({
-      where: {
-        id,
-        passwordHash: currentHash,
-      },
-      data: {
-        passwordHash: newHash,
-      },
-    })
+  ): Promise<UpdatePasswordResult> {
+    return await prisma.$transaction(
+      async (tx): Promise<UpdatePasswordResult> => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${id} FOR UPDATE`
 
-    return result.count === 1
+        const current = await tx.user.findUnique({
+          where: { id },
+          select: { passwordHash: true, status: true },
+        })
+
+        if (!current) {
+          return { kind: 'not_found' }
+        }
+
+        if (current.status === 'locked') {
+          return { kind: 'locked' }
+        }
+
+        if (current.passwordHash !== currentHash) {
+          return { kind: 'changed' }
+        }
+
+        const updated = await tx.user.update({
+          where: { id },
+          data: {
+            passwordHash: newHash,
+            sessionVersion: { increment: 1 },
+          },
+          select: { role: true, sessionVersion: true },
+        })
+
+        return {
+          kind: 'ok',
+          role: updated.role,
+          sessionVersion: updated.sessionVersion,
+        }
+      },
+    )
   }
 
   async create(data: CreateUserData): Promise<UserWithSession> {
@@ -268,22 +306,74 @@ export class UserRepository {
     return { users, total }
   }
 
-  async updateRole(id: number, role: SafeUser['role']): Promise<SafeUser> {
-    try {
-      return await prisma.user.update({
-        where: { id },
+  // Đổi vai trò tài khoản trong một giao dịch, khóa (FOR UPDATE) mọi admin
+  // đang hoạt động giống updateStatus để hai admin không thể đồng thời hạ
+  // quyền lẫn nhau làm hệ thống mất admin hoạt động cuối cùng.
+  async updateRole(
+    actorId: number,
+    targetId: number,
+    role: SafeUser['role'],
+  ): Promise<UpdateRoleResult> {
+    return await prisma.$transaction(async (tx): Promise<UpdateRoleResult> => {
+      const activeAdmins = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM users
+          WHERE role = 'admin' AND status = 'active'
+          ORDER BY id
+          FOR UPDATE
+        `
+      const activeAdminIds = activeAdmins.map((row) => row.id)
+
+      if (!activeAdminIds.includes(actorId)) {
+        const actor = await tx.user.findUnique({
+          where: { id: actorId },
+          select: { status: true },
+        })
+
+        return {
+          kind:
+            !actor || actor.status === 'locked'
+              ? 'actor_locked'
+              : 'actor_not_admin',
+        }
+      }
+
+      const target = await tx.user.findUnique({
+        where: { id: targetId },
+        select: { role: true, status: true },
+      })
+
+      if (!target) {
+        return { kind: 'not_found' }
+      }
+
+      if (target.role === role) {
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: targetId },
+          select: safeUserSelect,
+        })
+
+        return { kind: 'ok', user }
+      }
+
+      const remainingAdmins = activeAdminIds.filter((id) => id !== targetId)
+
+      if (
+        role !== 'admin' &&
+        target.role === 'admin' &&
+        target.status === 'active' &&
+        remainingAdmins.length === 0
+      ) {
+        return { kind: 'last_admin' }
+      }
+
+      const user = await tx.user.update({
+        where: { id: targetId },
         data: { role },
         select: safeUserSelect,
       })
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        throw new UserNotFoundError()
-      }
-      throw error
-    }
+
+      return { kind: 'ok', user }
+    })
   }
 
   // Khóa hoặc mở khóa tài khoản. Chạy trong một transaction:

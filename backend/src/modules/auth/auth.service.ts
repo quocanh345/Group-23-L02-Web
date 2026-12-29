@@ -107,7 +107,7 @@ export class AuthService {
     }
 
     //Không trả passwordHash
-    const { passwordHash, ...rest } = user
+    const { passwordHash: _passwordHash, ...rest } = user
 
     return toLoginResult(rest)
   }
@@ -219,7 +219,7 @@ export class AuthService {
   async changePassword(
     userId: number,
     data: ChangePasswordInput,
-  ): Promise<void> {
+  ): Promise<{ role: SafeUser['role']; sessionVersion: number }> {
     const user = await this.userRepository.findPasswordById(userId)
 
     if (!user) {
@@ -266,8 +266,18 @@ export class AuthService {
       newHash,
     )
 
-    if (!updated) {
-      throw invalidPassword()
+    switch (updated.kind) {
+      case 'ok':
+        return {
+          role: updated.role,
+          sessionVersion: updated.sessionVersion,
+        }
+      case 'not_found':
+        throw new UnauthenticatedError('Tài khoản không còn tồn tại')
+      case 'locked':
+        throw new UnauthenticatedError('Tài khoản đã bị khóa')
+      case 'changed':
+        throw invalidPassword()
     }
   }
 
