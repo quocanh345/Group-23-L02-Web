@@ -2,147 +2,6 @@
    EduQuiz UX Upgrades & Full Dark Mode Stylesheet
    ========================================================================== */
 
-/* ---------- 1. Enhanced Sidebar & Header ---------- */
-
-.sidebar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 !important;
-  background: transparent !important;
-  color: #20243a !important;
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.sidebar-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #6d4ce8, #8b5cf6);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(109, 76, 232, 0.28);
-}
-
-.sidebar nav {
-  gap: 18px;
-  margin-top: 24px;
-}
-
-.sidebar-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sidebar-group-label {
-  padding: 0 10px 4px;
-  color: #8a8fa6;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.sidebar a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  font-size: 14px;
-  font-weight: 500;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.sidebar a:hover:not(.active):not(.sidebar-brand) {
-  background: #f5f3ff;
-  color: #5b21b6;
-}
-
-.sidebar a.active {
-  font-weight: 600;
-}
-
-.sidebar-toggle {
-  align-items: center;
-  gap: 6px;
-}
-
-.app-header {
-  gap: 12px;
-  padding: 14px 24px;
-  border-bottom: 1px solid #eceaf6;
-}
-
-.header-tagline {
-  color: #525873;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.header-user {
-  gap: 10px;
-  margin-left: auto;
-}
-
-.header-user-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid #eceaf6;
-  border-radius: 999px;
-  background: #faf9ff;
-  white-space: nowrap;
-}
-
-.header-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #ede9fe;
-  color: #6d28d9;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.header-user-name {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.header-icon-btn,
-.header-icon-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.header-alert-banner {
-  margin: 12px 32px 0;
-  padding: 12px 16px;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  background: #fef2f2;
-  color: #b91c1c;
-  font-weight: 600;
-}
-
 /* ---------- 2. Toast Notifications ---------- */
 
 .ux-toast-stack {
@@ -395,13 +254,16 @@
 /* ---------- 4. Confirm Dialog Modal ---------- */
 
 .ux-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
+  width: min(460px, calc(100% - 24px));
+  border: none;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+.ux-modal-overlay::backdrop {
   background: rgba(15, 23, 42, 0.56);
   backdrop-filter: blur(2px);
 }
@@ -424,6 +286,11 @@
   gap: 16px;
 }
 
+.ux-modal-card button {
+  min-width: var(--app-target, 44px);
+  min-height: var(--app-target, 44px);
+}
+
 .ux-modal-header h2 {
   margin: 0;
   font-size: 20px;
@@ -440,16 +307,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   padding: 6px;
-  border: 1px solid #eceaf6;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: transparent;
-  color: #656b85;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
 }
 
 .ux-modal-close:hover {
-  background: #f5f3ff;
-  color: #20243a;
+  background: var(--color-muted);
+  color: var(--color-foreground);
 }
 
 .ux-modal-body {
@@ -475,145 +344,6 @@
   line-height: 1.5;
   max-height: 120px;
   overflow-y: auto;
-}
-
-/* ---------- 5. Home Page Resume Banner & Quick Action Icons ---------- */
-
-.ux-resume-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  padding: 18px 22px;
-  border: 1px solid #fcd34d;
-  border-radius: 14px;
-  background: linear-gradient(120deg, #fffbeb, #fef9e7);
-}
-
-.ux-resume-info {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 240px;
-}
-
-.ux-resume-badges {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ux-resume-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #92400e;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ux-resume-title {
-  margin: 0;
-  font-size: 18px;
-  color: #20243a;
-}
-
-.ux-resume-progress {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: #656b85;
-}
-
-.ux-resume-progress-track {
-  width: 140px;
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #fde68a;
-}
-
-.ux-resume-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #d97706;
-}
-
-.ux-resume-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 18px;
-  border-radius: 10px;
-  background: #7146e8;
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.ux-resume-cta:hover {
-  background: #5b32cb;
-}
-
-.home-quick-icon-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-  background: #f3efff;
-  color: #6d28d9;
-}
-
-.home-quick-card-accent {
-  border-color: #c4b5fd;
-  background: linear-gradient(135deg, #ffffff, #f8f5ff);
-}
-
-.home-quick-card-accent .home-quick-icon-badge {
-  background: #7146e8;
-  color: #fff;
-}
-
-/* ---------- 6. Schedule Enhancements ---------- */
-
-.ux-today-jump-btn {
-  padding: 6px 12px !important;
-  width: auto !important;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ux-day-task-badge {
-  margin-top: 2px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #ede9fe;
-  color: #6d28d9;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.ux-day-task-badge.done {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.dashboard-day.selected .ux-day-task-badge {
-  background: #7046e8;
-  color: #fff;
-}
-
-.dashboard-day.selected .ux-day-task-badge.done {
-  background: #15803d;
-  color: #fff;
 }
 
 /* ---------- 7. Exam & Practice Upgraded Shell ---------- */
@@ -726,7 +456,7 @@
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #656b85;
+  color: var(--color-muted-foreground);
   font-size: 13px;
   font-weight: 600;
 }
@@ -896,7 +626,7 @@
 }
 
 .ux-shortcut-hint {
-  color: #8a8fa6;
+  color: var(--color-muted-foreground);
   font-size: 12px;
 }
 
@@ -912,7 +642,7 @@
 }
 
 .ux-nav-head span {
-  color: #656b85;
+  color: var(--color-muted-foreground);
   font-size: 13px;
   font-weight: 700;
 }
@@ -1214,276 +944,12 @@
   gap: 10px;
 }
 
-/* ---------- 10. Start Attempt Visual Cards & Presets ---------- */
-
-.ux-mode-fieldset {
-  padding: 0 !important;
-  border: none !important;
-  background: transparent !important;
-}
-
-.ux-mode-card-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.ux-mode-card {
-  position: relative;
-  display: flex !important;
-  flex-direction: column;
-  align-items: flex-start !important;
-  gap: 6px !important;
-  padding: 16px !important;
-  border: 1.5px solid #e2def2;
-  border-radius: 12px;
-  background: #faf9ff;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.ux-mode-card input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.ux-mode-card:hover {
-  border-color: #b79ff8;
-}
-
-.ux-mode-card.selected {
-  border-color: #7146e8;
-  background: #f3efff;
-  box-shadow: 0 0 0 3px rgba(113, 70, 232, 0.12);
-}
-
-.ux-mode-card-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #20243a;
-  font-size: 15px;
-}
-
-.ux-mode-card.selected .ux-mode-card-head {
-  color: #6d28d9;
-}
-
-.ux-mode-card small {
-  color: #656b85;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.45;
-}
-
-.ux-time-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 6px;
-}
-
-.ux-preset-chip {
-  padding: 7px 13px;
-  border: 1px solid #dcd7f0;
-  border-radius: 9px;
-  background: #fff;
-  color: #454b68;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ux-preset-chip:hover:not(:disabled) {
-  border-color: #a78bfa;
-  background: #f5f3ff;
-}
-
-.ux-preset-chip.active {
-  border-color: #7146e8;
-  background: #7146e8;
-  color: #fff;
-}
-
-.ux-shuffle-options {
-  display: flex;
-  flex-direction: column;
-  gap: 10px !important;
-  padding: 14px 16px;
-  border: 1px solid #ece8f7;
-  border-radius: 12px;
-  background: #faf9ff;
-}
-
-.ux-shuffle-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #454b68;
-  font-size: 14px;
-}
-
-.ux-check-row {
-  display: flex !important;
-  align-items: center;
-  gap: 10px;
-  font-weight: 500 !important;
-  font-size: 14px;
-  color: #30354f;
-  cursor: pointer;
-}
-
-.ux-check-row input {
-  width: 17px;
-  height: 17px;
-  accent-color: #7146e8;
-}
-
-@media (max-width: 600px) {
-  .ux-mode-card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- 11. Stats Trend Chart & Topic Actions ---------- */
-
-.ux-trend-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.ux-trend-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ux-trend-pill.is-up {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.ux-trend-pill.is-down {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-.ux-trend-svg-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.ux-trend-svg {
-  width: 100%;
-  min-width: 360px;
-  max-height: 200px;
-  display: block;
-}
-
-.ux-trend-gridline {
-  stroke: #e6e1f2;
-  stroke-dasharray: 4 4;
-}
-
-.ux-trend-axis-label {
-  fill: #8a8fa6;
-  font-size: 12px;
-  text-anchor: end;
-}
-
-.ux-trend-area {
-  fill: rgba(113, 70, 232, 0.1);
-}
-
-.ux-trend-line {
-  fill: none;
-  stroke: #7146e8;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ux-trend-dot {
-  fill: #7146e8;
-  stroke: #fff;
-  stroke-width: 2;
-}
-
-.ux-trend-value {
-  fill: #20243a;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.ux-trend-date {
-  fill: #656b85;
-  font-size: 12px;
-}
-
-.stats-cards {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .stats-table th,
 .stats-table td {
   padding: 10px 8px;
 }
 
-.stats-bar {
-  width: 60px;
-}
-
-.ux-stats-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ux-stats-row-actions .stats-action {
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
-.ux-stats-topic-review {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border: 1px solid #7146e8;
-  border-radius: 8px;
-  background: #7146e8;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.ux-stats-topic-review:hover {
-  background: #5b32cb;
-}
-
-@media (max-width: 640px) {
-  .stats-cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- 12. AI Quota Bar & Settings Theme Picker ---------- */
+/* ---------- 12. AI Quota Bar ---------- */
 
 .ux-quota-bar-box {
   margin: 16px 0 4px;
@@ -1525,44 +991,7 @@
   transition: width 0.25s ease;
 }
 
-.settings-theme-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.settings-theme-grid label {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid #ddd8eb;
-  border-radius: 10px;
-  background: #fff;
-  color: #454b68;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.settings-theme-grid label.selected {
-  border-color: #7146e8;
-  background: #ede7ff;
-  color: #6d28d9;
-}
-
-@media (max-width: 1150px) {
-  .header-tagline {
-    display: none;
-  }
-}
-
 @media (max-width: 768px) {
-  .header-btn-label {
-    display: none;
-  }
-
   .ux-toast-stack {
     right: 12px;
     left: 12px;
@@ -1590,7 +1019,6 @@
 }
 
 [data-theme='dark'] body,
-[data-theme='dark'] .app-layout,
 [data-theme='dark'] .not-found-page {
   background: #0f111a;
   color: #e5e7f5;
@@ -1601,58 +1029,27 @@
 [data-theme='dark'] h3,
 [data-theme='dark'] h4,
 [data-theme='dark'] strong,
-[data-theme='dark'] .sidebar-brand,
-[data-theme='dark'] .home-greeting h1,
-[data-theme='dark'] .home-block-header h2,
-[data-theme='dark'] .home-quick h2,
-[data-theme='dark'] .home-today-stats strong,
-[data-theme='dark'] .home-result-title a,
-[data-theme='dark'] .home-score-text strong,
-[data-theme='dark'] .home-result-facts dd,
 [data-theme='dark'] .practice-heading h1,
 [data-theme='dark'] .practice-question-card h2,
 [data-theme='dark'] .attempt-result-header h1,
 [data-theme='dark'] .attempt-result-review-heading h2,
 [data-theme='dark'] .attempt-result-question-heading h3,
-[data-theme='dark'] .stats-card strong,
 [data-theme='dark'] .exam-navigation h3,
 [data-theme='dark'] .ux-attempt-title-block h1,
-[data-theme='dark'] .ux-resume-title,
 [data-theme='dark'] .ux-result-ring-label strong,
-[data-theme='dark'] .ux-mode-card-head,
-[data-theme='dark'] .subject-card h2 a,
-[data-theme='dark'] .question-set-card h2 a,
 [data-theme='dark'] .admin-kpi-value,
 [data-theme='dark'] .draft-source-page-number {
   color: #f1f3fc !important;
 }
 
-[data-theme='dark'] .subject-card h2 a:hover,
-[data-theme='dark'] .question-set-card h2 a:hover {
-  color: #c4b5fd !important;
-}
-
 [data-theme='dark'] label,
 [data-theme='dark'] legend,
 [data-theme='dark'] summary,
-[data-theme='dark'] .settings-page .field label,
-[data-theme='dark'] .settings-choice legend,
-[data-theme='dark'] .ux-shuffle-heading,
-[data-theme='dark'] .ux-check-row,
-[data-theme='dark'] .ux-check-row span,
 [data-theme='dark'] .question-set-form label,
 [data-theme='dark'] .question-set-choice,
 [data-theme='dark'] .question-set-choice span,
 [data-theme='dark'] .question-set-selected-list li,
-[data-theme='dark'] .question-set-detail-card li,
-[data-theme='dark'] .question-option,
-[data-theme='dark'] .question-option span,
-[data-theme='dark'] .question-explanation,
-[data-theme='dark'] .question-set-explanation,
-[data-theme='dark'] .subject-form label,
 [data-theme='dark'] .question-form label,
-[data-theme='dark'] .start-attempt-form label,
-[data-theme='dark'] .start-attempt-form legend,
 [data-theme='dark'] .ai-batch-detail-field label,
 [data-theme='dark'] .ai-batch-scope-fieldset legend,
 [data-theme='dark'] .ai-batch-scope-options label,
@@ -1662,8 +1059,7 @@
 [data-theme='dark'] .pdf-progress-heading,
 [data-theme='dark'] .admin-chart-legend,
 [data-theme='dark'] .admin-breakdown-label,
-[data-theme='dark'] .subjects-pagination span,
-[data-theme='dark'] .settings-page .eye {
+[data-theme='dark'] .subjects-pagination span {
   color: #e2e5f6;
 }
 
@@ -1675,27 +1071,11 @@
 }
 
 [data-theme='dark'] p,
-[data-theme='dark'] .header-tagline,
-[data-theme='dark'] .home-greeting p,
-[data-theme='dark'] .home-muted,
-[data-theme='dark'] .home-today-stats span,
-[data-theme='dark'] .home-quick-card small,
-[data-theme='dark'] .home-subject-card small,
-[data-theme='dark'] .home-result-facts dt,
-[data-theme='dark'] .home-score-text span,
-[data-theme='dark'] .settings-hint,
-[data-theme='dark'] .settings-page .field-hint,
-[data-theme='dark'] .stats-card span,
-[data-theme='dark'] .stats-card small,
-[data-theme='dark'] .stats-hint,
-[data-theme='dark'] .history-heading p,
-[data-theme='dark'] .history-total,
 [data-theme='dark'] .attempt-result-header p,
 [data-theme='dark'] .attempt-result-stat span,
 [data-theme='dark'] .attempt-result-review-heading p,
 [data-theme='dark'] .ux-modal-desc,
 [data-theme='dark'] .ux-attempt-meta-line,
-[data-theme='dark'] .ux-mode-card small,
 [data-theme='dark'] .ux-ai-placeholder,
 [data-theme='dark'] .admin-kpi-label,
 [data-theme='dark'] .admin-chart-summary,
@@ -1709,38 +1089,22 @@
   color: #b0b6d1;
 }
 
-/* Surfaces: Sidebar, Header, Cards, Panels */
-[data-theme='dark'] .sidebar,
-[data-theme='dark'] .app-header,
-[data-theme='dark'] .home-block,
-[data-theme='dark'] .home-quick-card,
-[data-theme='dark'] .home-subject-card,
-[data-theme='dark'] .settings-card,
-[data-theme='dark'] .stats-card,
-[data-theme='dark'] .stats-panel,
-[data-theme='dark'] .history-panel,
+/* Surfaces: Cards, Panels */
 [data-theme='dark'] .attempt-result-stat,
 [data-theme='dark'] .attempt-result-review,
 [data-theme='dark'] .practice-question-card,
 [data-theme='dark'] .exam-navigation,
-[data-theme='dark'] .start-attempt-form,
 [data-theme='dark'] .ai-review-card,
 [data-theme='dark'] .ai-generate-card,
 [data-theme='dark'] .ai-batch-panel,
 [data-theme='dark'] .ai-batch-panel .ai-batch-config,
 [data-theme='dark'] .ai-batch-confirm-dialog,
 [data-theme='dark'] .ai-draft-panel,
-[data-theme='dark'] .question-card,
 [data-theme='dark'] .question-form,
 [data-theme='dark'] .question-import-form,
-[data-theme='dark'] .question-bank-filters,
 [data-theme='dark'] .question-sets-filters,
 [data-theme='dark'] .question-set-form,
-[data-theme='dark'] .question-set-detail-card,
-[data-theme='dark'] .subject-card,
-[data-theme='dark'] .subject-form-wrapper,
 [data-theme='dark'] .subjects-empty,
-[data-theme='dark'] .question-set-card,
 [data-theme='dark'] .admin-users-panel,
 [data-theme='dark'] .admin-status-dialog,
 [data-theme='dark'] .admin-section,
@@ -1749,8 +1113,6 @@
 [data-theme='dark'] .admin-chart-card,
 [data-theme='dark'] .draft-source-dialog,
 [data-theme='dark'] .pdf-compare-dialog,
-[data-theme='dark'] .dashboard-stat,
-[data-theme='dark'] .dashboard-schedule,
 [data-theme='dark'] .server-status,
 [data-theme='dark'] .not-found-card,
 [data-theme='dark'] .ux-modal-card,
@@ -1769,21 +1131,7 @@
   border-color: #292e42;
 }
 
-[data-theme='dark'] .ux-resume-banner {
-  background: linear-gradient(120deg, #272017, #221c15);
-  border-color: #854d0e;
-}
-
-[data-theme='dark'] .ux-resume-time {
-  color: #fbbf24;
-}
-
-[data-theme='dark'] .ux-resume-progress-track {
-  background: #3f331c;
-}
-
 /* Secondary nested surfaces */
-[data-theme='dark'] .header-user-chip,
 [data-theme='dark'] .practice-option,
 [data-theme='dark'] .attempt-result-question,
 [data-theme='dark'] .attempt-result-option,
@@ -1791,9 +1139,6 @@
 [data-theme='dark'] .attempt-result-explanation,
 [data-theme='dark'] .practice-feedback,
 [data-theme='dark'] .question-ai-result,
-[data-theme='dark'] .question-option,
-[data-theme='dark'] .question-explanation,
-[data-theme='dark'] .question-set-explanation,
 [data-theme='dark'] .question-set-choice,
 [data-theme='dark'] .question-set-selected-list li,
 [data-theme='dark'] .question-import-guide,
@@ -1818,8 +1163,6 @@
 [data-theme='dark'] .admin-status-dialog .admin-status-dialog-user,
 [data-theme='dark'] .admin-subtle-tag,
 [data-theme='dark'] .admin-empty-banner,
-[data-theme='dark'] .ux-mode-card,
-[data-theme='dark'] .ux-shuffle-options,
 [data-theme='dark'] .ux-segmented,
 [data-theme='dark'] .ux-segmented-sm,
 [data-theme='dark'] .ux-nav-filters button,
@@ -1827,10 +1170,6 @@
 [data-theme='dark'] .ux-submit-stat,
 [data-theme='dark'] .ux-confirm-preview,
 [data-theme='dark'] .ux-quota-bar-box,
-[data-theme='dark'] .dashboard-empty,
-[data-theme='dark'] .dashboard-todo-item,
-[data-theme='dark'] .dashboard-todo-add-form,
-[data-theme='dark'] .dashboard-day,
 [data-theme='dark'] .exam-question-number {
   background: #1f2334 !important;
   border-color: #30364f !important;
@@ -1838,13 +1177,8 @@
 }
 
 [data-theme='dark'] .practice-option.selected,
-[data-theme='dark'] .ux-mode-card.selected,
-[data-theme='dark'] .sidebar a.active,
-[data-theme='dark'] .settings-theme-grid label.selected,
-[data-theme='dark'] .settings-scale label.selected,
 [data-theme='dark'] .attempt-result-filters button.active,
 [data-theme='dark'] .ux-nav-filters button.active,
-[data-theme='dark'] .dashboard-day.selected,
 [data-theme='dark'] .pdf-layout-option.is-selected {
   background: #2b2250 !important;
   border-color: #8b5cf6 !important;
@@ -1854,8 +1188,6 @@
 [data-theme='dark'] .practice-option.correct,
 [data-theme='dark'] .attempt-result-option.correct,
 [data-theme='dark'] .exam-question-number.answered,
-[data-theme='dark'] .question-option-correct,
-[data-theme='dark'] .question-set-correct-option,
 [data-theme='dark'] .draft-options .draft-correct,
 [data-theme='dark'] .attempt-result-empty,
 [data-theme='dark'] .pdf-input-message,
@@ -1865,9 +1197,6 @@
   color: #86efac !important;
 }
 
-[data-theme='dark'] .question-option-correct strong,
-[data-theme='dark'] .question-set-correct-option strong,
-[data-theme='dark'] .correct-label,
 [data-theme='dark'] .ai-batch-match,
 [data-theme='dark'] .draft-source-notice {
   color: #86efac !important;
@@ -1909,15 +1238,8 @@
   color: #fde68a !important;
 }
 
-[data-theme='dark'] .question-tags span,
-[data-theme='dark'] .question-sets-empty-icon,
-[data-theme='dark'] .dashboard-empty-icon,
 [data-theme='dark'] .pdf-file-icon {
   background: #2b2250 !important;
-  color: #c4b5fd !important;
-}
-
-[data-theme='dark'] .question-option strong {
   color: #c4b5fd !important;
 }
 
@@ -1927,17 +1249,9 @@
   color: #cbd1ec !important;
 }
 
-[data-theme='dark'] .sidebar a {
-  color: #b4bad6;
-}
-
-[data-theme='dark'] .sidebar a:hover:not(.active):not(.sidebar-brand) {
-  background: #222638;
-  color: #e5e7f5;
-}
-
 /* Inputs, Selects, Buttons */
-[data-theme='dark'] input,
+[data-theme='dark']
+  input:where(:not(.ui-input, .settings-choice input, .launch-switches input)),
 [data-theme='dark'] select,
 [data-theme='dark'] textarea {
   background: #121520 !important;
@@ -1945,46 +1259,22 @@
   color: #f1f3fc !important;
 }
 
-[data-theme='dark'] .settings-page .field input[readonly] {
-  background: #1a1e2e !important;
-  color: #9ca3c0 !important;
-}
-
-[data-theme='dark'] .header-user button,
-[data-theme='dark'] .header-user a,
-[data-theme='dark'] .sidebar-toggle,
 [data-theme='dark'] .ux-btn-secondary,
 [data-theme='dark'] .ux-flag-btn,
-[data-theme='dark'] .ux-preset-chip,
-[data-theme='dark'] .settings-secondary,
-[data-theme='dark'] .settings-theme-grid label,
-[data-theme='dark'] .settings-scale label,
 [data-theme='dark'] .attempt-result-filters button,
 [data-theme='dark'] .attempt-result-pagination button,
 [data-theme='dark'] .attempt-leave-actions button,
-[data-theme='dark'] .stats-action,
-[data-theme='dark'] .stats-empty button,
-[data-theme='dark'] .history-action,
-[data-theme='dark'] .home-action,
-[data-theme='dark'] .home-block-error button,
 [data-theme='dark'] .subjects-pagination button,
 [data-theme='dark'] .subjects-page [role='alert'] button,
-[data-theme='dark'] .subject-card-actions button,
-[data-theme='dark'] .subject-form-actions button:not([type='submit']),
-[data-theme='dark'] .question-card-actions button,
-[data-theme='dark'] .question-ai-solve-button,
 [data-theme='dark'] .question-ai-mismatch button,
 [data-theme='dark'] .question-ai-save-actions button,
 [data-theme='dark'] .question-form-option button,
 [data-theme='dark'] .question-form-options > button,
 [data-theme='dark'] .question-form-actions button:not([type='submit']),
-[data-theme='dark'] .question-import-button,
 [data-theme='dark'] .question-import-item-actions button,
 [data-theme='dark'] .question-import-mode-tabs button:not(.active),
 [data-theme='dark'] .question-import-pdf-panel details button,
 [data-theme='dark'] .question-set-form button:not([type='submit']),
-[data-theme='dark'] .question-set-detail-link,
-[data-theme='dark'] .question-set-edit-button,
 [data-theme='dark'] .ai-batch-actions button + button,
 [data-theme='dark'] .ai-batch-confirm-cancel,
 [data-theme='dark'] .ai-draft-actions button:first-child,
@@ -2000,9 +1290,6 @@
 [data-theme='dark'] .admin-status-button,
 [data-theme='dark'] .admin-status-dialog-actions button:not(.confirm),
 [data-theme='dark'] .admin-retry-button,
-[data-theme='dark'] .dashboard-week-controls button,
-[data-theme='dark'] .dashboard-todo-editor-bottom button:not([type='submit']),
-[data-theme='dark'] .dashboard-todo-add-button,
 [data-theme='dark'] .ai-review-actions button[type='button'],
 [data-theme='dark'] .ai-exam-tabs button:not(.active) {
   background: #1f2334 !important;
@@ -2010,22 +1297,12 @@
   color: #dce0f5 !important;
 }
 
-[data-theme='dark'] .subject-card-actions .subject-delete-button,
-[data-theme='dark'] .question-card-actions .question-delete-button,
-[data-theme='dark'] .question-set-delete-button,
 [data-theme='dark']
   .question-import-item-actions
-  .question-import-delete-button,
-[data-theme='dark'] .dashboard-todo-delete {
+  .question-import-delete-button {
   background: #33191d !important;
   border-color: #7f1d1d !important;
   color: #fca5a5 !important;
-}
-
-[data-theme='dark'] .ux-preset-chip.active {
-  background: #7146e8 !important;
-  border-color: #7146e8 !important;
-  color: #fff !important;
 }
 
 [data-theme='dark'] .ux-option-letter {
@@ -2053,7 +1330,6 @@
 }
 
 /* Tables & Chart */
-[data-theme='dark'] .history-table th,
 [data-theme='dark'] .stats-table th,
 [data-theme='dark'] .admin-users-table th {
   background: #1f2334;
@@ -2061,14 +1337,12 @@
   border-bottom-color: #2d334a;
 }
 
-[data-theme='dark'] .history-table td,
 [data-theme='dark'] .stats-table td,
 [data-theme='dark'] .admin-users-table td {
   color: #e5e7f5;
   border-bottom-color: #262b40;
 }
 
-[data-theme='dark'] .history-table tbody tr:hover,
 [data-theme='dark'] .stats-table tbody tr:hover,
 [data-theme='dark'] .admin-users-table tbody tr:hover {
   background: #1e2233;
@@ -2079,43 +1353,13 @@
 }
 
 [data-theme='dark'] .practice-progress,
-[data-theme='dark'] .stats-bar,
 [data-theme='dark'] .ux-quota-track {
   background: #2c3148;
-}
-
-[data-theme='dark'] .ux-trend-gridline {
-  stroke: #2d334a;
-}
-
-[data-theme='dark'] .ux-trend-value {
-  fill: #f1f3fc;
-}
-
-[data-theme='dark'] .ux-trend-date,
-[data-theme='dark'] .ux-trend-axis-label {
-  fill: #a1a7c4;
 }
 
 [data-theme='dark'] .ux-skeleton-line {
   background: linear-gradient(90deg, #212536 25%, #2c324a 50%, #212536 75%);
   background-size: 200% 100%;
-}
-
-[data-theme='dark'] .home-today-stats div + div {
-  border-left-color: #2a2f45;
-}
-
-[data-theme='dark'] .home-subject-badge,
-[data-theme='dark'] .home-quick-icon-badge,
-[data-theme='dark'] .header-avatar {
-  background: #2b2250;
-  color: #c4b5fd;
-}
-
-[data-theme='dark'] .home-quick-card-accent .home-quick-icon-badge {
-  background: #7146e8;
-  color: #fff;
 }
 
 [data-theme='dark'] .ux-flag-btn.flagged {
@@ -2124,13 +1368,6 @@
   color: #fcd34d !important;
 }
 
-[data-theme='dark'] .ai-quota-ring {
-  background: #171a26 !important;
-  color: #f1f3fc !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-}
-
-[data-theme='dark'] .ai-quota-ring small,
 [data-theme='dark'] .import-title-row small {
   color: #b0b6d1;
 }
@@ -2139,17 +1376,8 @@
   color: #e2e5f6;
 }
 
-[data-theme='dark'] .exam-choice,
-[data-theme='dark'] .ai-quota-dialog {
-  background: #171a26;
-  color: #e5e7f5;
-  border-color: #373d55;
-}
-
-[data-theme='dark'] .exam-choice a,
 [data-theme='dark'] .review-list,
-[data-theme='dark'] .review-list label + label,
-[data-theme='dark'] .ai-quota-dialog dl > div:last-child {
+[data-theme='dark'] .review-list label + label {
   border-color: #373d55;
 }
 
@@ -2158,26 +1386,16 @@
   padding-right: 14px;
 }
 
-[data-theme='dark'] .ai-review-card .ux-quota-bar-head span,
-[data-theme='dark'] .exam-choice a,
-[data-theme='dark'] .ai-quota-dialog dl > div:first-child dd {
+[data-theme='dark'] .ai-review-card .ux-quota-bar-head span {
   color: #c4b5fd;
 }
 
-[data-theme='dark'] .exam-choice small,
-[data-theme='dark'] .ai-quota-dialog dl,
 [data-theme='dark'] .review-picker p {
   color: #b0b6d1;
 }
 
-[data-theme='dark'] .ai-quota-dialog dd {
-  color: #f1f3fc;
-}
-
 [data-theme='dark'] .exam-choice a:is(:hover, :focus-visible),
 [data-theme='dark'] .exam-choice button,
-[data-theme='dark'] .ai-quota-dialog button,
-[data-theme='dark'] .ai-quota-dialog dl > div:first-child,
 [data-theme='dark'] .review-picker button,
 [data-theme='dark'] .review-list label:has(:checked) {
   background: #30284d;
