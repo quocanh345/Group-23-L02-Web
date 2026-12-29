@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { ArrowLeft, RotateCcw, Sparkles } from 'lucide-react'
 import { aiApi, type SavedAiSolution } from '../api/ai'
 import { attemptsApi } from '../api/attempts'
@@ -30,6 +30,9 @@ function formatDuration(startedAt: string, submittedAt: string | null): string {
 }
 
 export default function AttemptResultPage() {
+  const { state } = useLocation()
+  const historySearch =
+    typeof state?.historySearch === 'string' ? state.historySearch : ''
   const { id } = useParams<{ id: string }>()
 
   const validId =
@@ -194,7 +197,10 @@ export default function AttemptResultPage() {
   return (
     <section className="attempt-result-page">
       <div className="ux-result-top-nav">
-        <Link to="/history" className="ux-back-link">
+        <Link
+          to={{ pathname: '/history', search: historySearch }}
+          className="ux-back-link"
+        >
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Về lịch sử làm bài</span>
         </Link>
