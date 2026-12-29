@@ -11,6 +11,33 @@ import { errorHandler } from './middlewares/error.middleware.js'
 const app = express()
 const port = Number(process.env.PORT) || 3000
 
+const resolveTrustProxy = (): boolean | number | string => {
+  const raw = process.env.TRUST_PROXY?.trim()
+
+  if (!raw) {
+    return process.env.NODE_ENV === 'production' ? 1 : false
+  }
+
+  const normalized = raw.toLowerCase()
+  if (normalized === 'false' || normalized === '0') return false
+  if (normalized === 'true') return true
+  if (/^\d+$/.test(raw)) return Number(raw)
+
+  return raw
+}
+
+// Ẩn thông tin framework và tin reverse proxy khi chạy production để req.ip đúng
+app.disable('x-powered-by')
+app.set('trust proxy', resolveTrustProxy())
+
+// Các security header cơ bản cho mọi phản hồi API
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
+
 //CORS: cho phép Frontend gọi Backend
 app.use(
   cors({

@@ -7,7 +7,10 @@ import type {
 } from '../../generated/prisma/client.js'
 import { AppError, NotFoundError } from '../../lib/errors.js'
 import { questionSetService } from '../question-sets/question-set.service.js'
-import { AttemptRepository } from './attempt.repository.js'
+import {
+  AttemptRepository,
+  type LockedAttemptTiming,
+} from './attempt.repository.js'
 import type {
   CreateAttempt,
   CreateAnswer,
@@ -104,7 +107,7 @@ class AttemptService {
 
   // Khác getRemainingSec (về 0 đúng lúc hết giờ): cho thêm 30 giây bù độ trễ
   // mạng, câu chọn ở giây cuối vẫn được lưu. Ôn tập không giới hạn thời gian
-  private isTimeExpired(attempt: Attempt): boolean {
+  private isTimeExpired(attempt: LockedAttemptTiming): boolean {
     if (attempt.mode !== 'exam' || attempt.timeLimitSec === null) return false
 
     const deadline =
@@ -230,12 +233,32 @@ class AttemptService {
       isCorrect = option.isCorrect
     }
 
-    const answer = await this.attemptRepository.createAnswer(
+    const saved = await this.attemptRepository.createAnswer(
+      userId,
       attempt.id,
       question.id,
       data.selectedOptionId,
       isCorrect,
+      (locked) => this.isTimeExpired(locked),
     )
+
+    if (saved.kind === 'not_found') {
+      throw new NotFoundError('Lượt làm bài không tồn tại')
+    }
+    if (saved.kind === 'already_submitted') {
+      throw new AppError(
+        'ATTEMPT_ALREADY_SUBMITTED',
+        'Lượt làm bài đã nộp, không thể trả lời',
+      )
+    }
+    if (saved.kind === 'time_expired') {
+      throw new AppError(
+        'TIME_EXPIRED',
+        'Thời gian làm bài đã hết, không thể trả lời',
+      )
+    }
+
+    const { answer } = saved
 
     const result = {
       questionId: answer.questionId,
@@ -271,47 +294,48 @@ class AttemptService {
     // Số câu đúng và tổng số câu đếm trên cùng danh sách câu đang có trong đề,
     // giống correctCount của toDetail: câu đã bị bỏ khỏi đề không tính
     const set = await questionSetService.findById(userId, attempt.setId)
-    const answeredIds = new Set(attempt.answers.map((a) => a.questionId))
-    const correctIds = new Set(
-      attempt.answers.filter((a) => a.isCorrect).map((a) => a.questionId),
-    )
 
-    const totalQuestions = set.questions.length
-    const correctCount = set.questions.filter((q) =>
-      correctIds.has(q.id),
-    ).length
-    // Thang 10, 2 chữ số thập phân. Nhân 1000 trước rồi mới chia để làm tròn
-    // trên số nguyên. Đề không còn câu nào (câu bị xóa khỏi ngân hàng) thì 0
-    const score =
-      totalQuestions === 0
-        ? 0
-        : Math.round((correctCount * 1000) / totalQuestions) / 100
-
-    const blankQuestionIds = set.questions
-      .filter((q) => !answeredIds.has(q.id))
-      .map((q) => q.id)
-
-    const submitted = await this.attemptRepository.submit(
+    const result = await this.attemptRepository.submit(
+      userId,
       attempt.id,
-      blankQuestionIds,
-      score,
+      (currentAnswers) => {
+        const answeredIds = new Set(currentAnswers.map((a) => a.questionId))
+        const correctIds = new Set(
+          currentAnswers.filter((a) => a.isCorrect).map((a) => a.questionId),
+        )
+
+        const totalQuestions = set.questions.length
+        const correctCount = set.questions.filter((q) =>
+          correctIds.has(q.id),
+        ).length
+        // Thang 10, 2 chữ số thập phân. Nhân 1000 trước rồi mới chia để làm tròn
+        // trên số nguyên. Đề không còn câu nào (câu bị xóa khỏi ngân hàng) thì 0
+        const score =
+          totalQuestions === 0
+            ? 0
+            : Math.round((correctCount * 1000) / totalQuestions) / 100
+
+        const blankQuestionIds = set.questions
+          .filter((q) => !answeredIds.has(q.id))
+          .map((q) => q.id)
+
+        return { score, blankQuestionIds }
+      },
     )
+
+    if (result.kind === 'not_found') {
+      throw new NotFoundError('Lượt làm bài không tồn tại')
+    }
 
     // Có yêu cầu nộp khác đến cùng lúc và đã nộp trước
-    if (!submitted) {
+    if (result.kind === 'already_submitted') {
       throw new AppError(
         'ATTEMPT_ALREADY_SUBMITTED',
         'Lượt làm bài đã nộp, không thể nộp lại',
       )
     }
 
-    const blankAnswers: SavedAnswer[] = blankQuestionIds.map((questionId) => ({
-      questionId,
-      selectedOptionId: null,
-      isCorrect: false,
-    }))
-
-    return this.toDetail(submitted, set, [...attempt.answers, ...blankAnswers])
+    return this.toDetail(result.attempt, set, result.answers)
   }
 
   async findById(userId: number, id: number) {

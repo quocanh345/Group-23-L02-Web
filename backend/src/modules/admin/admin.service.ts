@@ -33,7 +33,30 @@ export class AdminService {
       )
     }
 
-    return await this.userRepository.updateRole(targetUserId, data.role)
+    const result = await this.userRepository.updateRole(
+      adminId,
+      targetUserId,
+      data.role,
+    )
+
+    switch (result.kind) {
+      case 'ok':
+        return result.user
+      case 'actor_locked':
+        throw new UnauthenticatedError('Tài khoản đã bị khóa')
+      case 'actor_not_admin':
+        throw new AppError(
+          'FORBIDDEN',
+          'Bạn không có quyền thực hiện thao tác này',
+        )
+      case 'not_found':
+        throw new UserNotFoundError()
+      case 'last_admin':
+        throw new AppError(
+          'LAST_ACTIVE_ADMIN',
+          'Không thể hạ vai trò quản trị viên cuối cùng đang hoạt động',
+        )
+    }
   }
 
   // Khóa tài khoản: thu hồi mọi phiên đang mở. Mở khóa: không khôi phục phiên

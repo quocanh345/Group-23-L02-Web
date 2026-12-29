@@ -79,9 +79,9 @@ Bổ sung cho bảng mã lỗi chung ở [`api_convention.md` mục 5](api_conve
 | 409  | `CANNOT_CHANGE_OWN_ROLE`    | Admin tự đổi vai trò của chính mình                               |
 | 403  | `ACCOUNT_LOCKED`            | Đăng nhập đúng mật khẩu vào tài khoản bị khóa                     |
 | 409  | `CANNOT_CHANGE_OWN_STATUS`  | Admin tự khóa hoặc mở khóa chính mình                             |
-| 409  | `LAST_ACTIVE_ADMIN`         | Khóa admin đang hoạt động cuối cùng                               |
-| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng                     |
-| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu (quên/đặt lại mật khẩu, xem/lưu đề chia sẻ) |
+| 409  | `LAST_ACTIVE_ADMIN`         | Khóa hoặc hạ vai trò admin đang hoạt động cuối cùng                                    |
+| 400  | `INVALID_RESET_TOKEN`       | Mã đặt lại mật khẩu sai, hết hạn hoặc đã dùng                                          |
+| 429  | `TOO_MANY_REQUESTS`         | Gửi quá nhiều yêu cầu (đăng ký/đăng nhập, quên/đặt lại mật khẩu, xem/lưu đề chia sẻ) |
 
 Hai mã lỗi của phần AI (`429 AI_QUOTA_EXCEEDED`, `502 AI_PROVIDER_ERROR`) nằm trong bảng chung ở `api_convention.md`.
 
@@ -324,9 +324,9 @@ Database không kết nối được thì trả `503` với `{ "data": { "status
 
 **201 Created**: trả `User`, đặt cookie đăng nhập luôn.
 
-**Lỗi:** `400 VALIDATION_ERROR`, `409 EMAIL_TAKEN`
+**Lỗi:** `400 VALIDATION_ERROR`, `409 EMAIL_TAKEN`, `429 TOO_MANY_REQUESTS`
 
-`role` luôn là `learner`. Body có gửi `role` thì bỏ qua.
+`role` luôn là `learner`. Body có gửi `role` thì bỏ qua. Giới hạn tối đa **10 yêu cầu mỗi IP trong 15 phút** (vượt thì trả `429` kèm header `Retry-After`).
 
 ---
 
@@ -338,11 +338,13 @@ Database không kết nối được thì trả `503` với `{ "data": { "status
 
 **200 OK**: trả `User`, đặt cookie.
 
-**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 ACCOUNT_LOCKED`
+**Lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 ACCOUNT_LOCKED`, `429 TOO_MANY_REQUESTS`
 
 Sai email hay sai mật khẩu đều trả cùng một lỗi `401`, thông điệp "Email hoặc mật khẩu không đúng". Tài khoản chỉ đăng nhập bằng Google (chưa có mật khẩu) cũng trả lỗi này.
 
 Tài khoản bị khóa: đúng mật khẩu thì trả `403 ACCOUNT_LOCKED` và không đặt cookie; sai mật khẩu vẫn trả `401` như trên, để người không biết mật khẩu không dò được tài khoản nào đang bị khóa.
+
+Giới hạn trong 15 phút: tối đa **30 yêu cầu mỗi IP** và **10 yêu cầu mỗi email**. Vượt thì trả `429` kèm header `Retry-After`.
 
 ---
 
@@ -474,8 +476,8 @@ Các trường khác như `id`, `email`, `role` được bỏ qua nếu gửi k�
 ```
 
 **Lưu ý:** Sau khi đổi mật khẩu, người dùng có thể đăng nhập bằng mật khẩu mới.
-Các phiên đăng nhập hiện tại, bao gồm phiên trên thiết bị khác, vẫn có hiệu lực
-cho đến khi JWT hết hạn.
+Server tăng `session_version` và cấp lại cookie mới cho phiên hiện tại; mọi phiên
+đang mở trên thiết bị khác bị thu hồi ngay lập tức (`401 UNAUTHENTICATED`).
 
 ---
 
@@ -1675,7 +1677,9 @@ AI lỗi (kể cả khi không có câu mới hợp lệ nào) thì **không** t
 
 **200 OK**: trả `User`.
 
-**Lỗi:** `400`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CANNOT_CHANGE_OWN_ROLE`
+Luôn còn ít nhất một admin đang hoạt động. Hai admin hạ vai trò nhau cùng lúc thì chỉ một lệnh thành công; lệnh kia trả `403` (hoặc `401` nếu người gửi vừa bị khóa).
+
+**Lỗi:** `400`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CANNOT_CHANGE_OWN_ROLE`, `409 LAST_ACTIVE_ADMIN`
 
 ---
 
