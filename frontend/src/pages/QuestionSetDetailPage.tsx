@@ -12,6 +12,9 @@ export default function QuestionSetDetailPage() {
   const [set, setSet] = useState<QuestionSet | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareError, setShareError] = useState('')
+  const [shareNotice, setShareNotice] = useState('')
 
   useEffect(() => {
     if (!Number.isSafeInteger(id) || id <= 0) return
@@ -43,6 +46,97 @@ export default function QuestionSetDetailPage() {
     }
   }, [id])
 
+  async function handleEnableShare(regenerate = false) {
+    if (!set || shareBusy) return
+
+    if (
+      regenerate &&
+      !window.confirm(
+        'Đổi mã mới sẽ làm link chia sẻ cũ ngừng hoạt động. Người đã lưu bản sao vẫn giữ nguyên đề của họ. Bạn muốn tiếp tục?',
+      )
+    ) {
+      return
+    }
+
+    setShareBusy(true)
+    setShareError('')
+    setShareNotice('')
+
+    try {
+      const response = await questionSetsApi.share(set.id, { regenerate })
+      setSet((prev) =>
+        prev
+          ? {
+              ...prev,
+              shareCode: response.data.shareCode,
+              sharedAt: response.data.sharedAt,
+            }
+          : prev,
+      )
+      setShareNotice(
+        regenerate
+          ? 'Đã tạo mã chia sẻ mới. Link cũ không còn hiệu lực.'
+          : 'Đã bật chia sẻ đề! Hãy gửi link hoặc mã cho bạn bè.',
+      )
+    } catch (err) {
+      setShareError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể bật chia sẻ đề. Vui lòng thử lại.',
+      )
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleDisableShare() {
+    if (!set || shareBusy) return
+
+    const confirmed = window.confirm(
+      'Tắt chia sẻ sẽ vô hiệu hóa link hiện tại. Người đã lưu đề trước đó vẫn giữ nguyên bản sao của họ. Tiếp tục?',
+    )
+    if (!confirmed) return
+
+    setShareBusy(true)
+    setShareError('')
+    setShareNotice('')
+
+    try {
+      await questionSetsApi.unshare(set.id)
+      setSet((prev) =>
+        prev
+          ? {
+              ...prev,
+              shareCode: null,
+              sharedAt: null,
+            }
+          : prev,
+      )
+      setShareNotice('Đã tắt chia sẻ cho đề này.')
+    } catch (err) {
+      setShareError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tắt chia sẻ. Vui lòng thử lại.',
+      )
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleCopyText(text: string, label: string) {
+    setShareError('')
+
+    try {
+      await navigator.clipboard.writeText(text)
+      setShareNotice(`Đã sao chép ${label}!`)
+    } catch {
+      setShareError(
+        'Trình duyệt không cho phép sao chép tự động. Hãy chọn và sao chép thủ công.',
+      )
+    }
+  }
+
   if (!Number.isSafeInteger(id) || id <= 0) {
     return <p role="alert">Mã đề kiểm tra không hợp lệ.</p>
   }
@@ -60,6 +154,9 @@ export default function QuestionSetDetailPage() {
   }
 
   const questions = [...set.questions].sort((a, b) => a.position - b.position)
+  const shareUrl = set.shareCode
+    ? `${window.location.origin}/shared/${set.shareCode}`
+    : ''
 
   return (
     <section className="subjects-page question-set-detail-page">
@@ -81,6 +178,106 @@ export default function QuestionSetDetailPage() {
 
         <p>Số câu hỏi: {set.questionCount}</p>
       </header>
+
+      <section className="question-set-share-box" aria-label="Chia sẻ đề">
+        <div className="question-set-share-header">
+          <div>
+            <h2>Chia sẻ đề cho bạn bè</h2>
+            <p>
+              Người nhận mở link hoặc nhập mã để xem trước và lưu một bản sao
+              độc lập về tài khoản của họ.
+            </p>
+          </div>
+
+          {!set.shareCode && (
+            <button
+              type="button"
+              className="question-set-create-button"
+              disabled={shareBusy || set.questionCount === 0}
+              onClick={() => void handleEnableShare(false)}
+            >
+              {shareBusy ? 'Đang tạo...' : 'Tạo link chia sẻ'}
+            </button>
+          )}
+        </div>
+
+        {set.questionCount === 0 && (
+          <p className="question-set-share-hint">
+            Đề chưa có câu hỏi nào nên chưa thể chia sẻ.
+          </p>
+        )}
+
+        {set.shareCode && (
+          <div className="question-set-share-active">
+            <div className="question-set-share-link-row">
+              <input
+                type="text"
+                readOnly
+                value={shareUrl}
+                aria-label="Liên kết chia sẻ đề"
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className="question-set-create-button"
+                disabled={shareBusy}
+                onClick={() => void handleCopyText(shareUrl, 'link chia sẻ')}
+              >
+                Sao chép link
+              </button>
+            </div>
+
+            <div className="question-set-share-meta">
+              <span>
+                Mã chia sẻ: <strong>{set.shareCode}</strong>
+              </span>
+
+              <div className="question-set-share-actions">
+                <button
+                  type="button"
+                  className="question-set-detail-link"
+                  disabled={shareBusy}
+                  onClick={() =>
+                    void handleCopyText(set.shareCode ?? '', 'mã chia sẻ')
+                  }
+                >
+                  Sao chép mã
+                </button>
+
+                <button
+                  type="button"
+                  className="question-set-edit-button"
+                  disabled={shareBusy}
+                  onClick={() => void handleEnableShare(true)}
+                >
+                  Đổi mã mới
+                </button>
+
+                <button
+                  type="button"
+                  className="question-set-delete-button"
+                  disabled={shareBusy}
+                  onClick={() => void handleDisableShare()}
+                >
+                  Tắt chia sẻ
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {shareNotice && (
+          <p className="question-set-share-notice" role="status">
+            {shareNotice}
+          </p>
+        )}
+
+        {shareError && (
+          <p className="status-error" role="alert">
+            {shareError}
+          </p>
+        )}
+      </section>
 
       <div className="question-set-detail-list">
         {questions.map((question, index) => (

@@ -4914,3 +4914,252 @@
 .question-ai-save-actions button:hover {
   opacity: 0.9;
 }
+
+/* Chia sẻ đề qua link / mã (Phương án 1) */
+
+.question-set-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.question-set-shared-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.question-set-share-box {
+  margin: 20px 0 24px;
+  padding: 20px;
+  border: 1px solid #e5e0f4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.question-set-share-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.question-set-share-header h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.question-set-share-header p,
+.question-set-share-hint {
+  margin: 0;
+  color: #656b85;
+  font-size: 14px;
+}
+
+.question-set-share-hint {
+  margin-top: 10px;
+}
+
+.question-set-share-active {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.question-set-share-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.question-set-share-link-row input {
+  flex: 1;
+  min-width: 220px;
+  padding: 10px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #faf9fe;
+  color: #20243a;
+  font: inherit;
+}
+
+.question-set-share-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.question-set-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.question-set-share-notice {
+  margin: 12px 0 0;
+  color: #047857;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.shared-code-join-bar {
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #e5e0f4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.shared-code-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.shared-code-join-row input {
+  flex: 1;
+  min-width: 220px;
+  padding: 11px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.shared-code-join-row button {
+  padding: 11px 18px;
+  border: 1px solid #7146e8;
+  border-radius: 9px;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shared-code-join-row button:hover {
+  background: #ede9fe;
+}
+
+.shared-set-page > a:first-child {
+  display: inline-flex;
+  margin-bottom: 16px;
+  color: #7146e8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shared-set-owner-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 18px;
+  border: 1px solid #ddd6fe;
+  border-radius: 12px;
+  background: #f5f3ff;
+}
+
+.shared-set-owner-banner p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.shared-set-clone-form select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #ddd8eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #20243a;
+  font: inherit;
+}
+
+.shared-set-mode-tabs {
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  gap: 16px !important;
+}
+
+.shared-set-mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.shared-set-mode-option input {
+  accent-color: #7146e8;
+}
+
+.shared-set-clone-submit {
+  flex-direction: row !important;
+}
+
+.shared-set-clone-submit .question-set-create-button {
+  background: #7146e8;
+  border-color: #7146e8;
+  color: #fff;
+}
+
+.shared-set-success-card,
+.shared-set-error-card {
+  margin: 20px 0;
+  padding: 22px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.shared-set-success-card {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+}
+
+.shared-set-success-card h2 {
+  margin: 0 0 8px;
+  color: #065f46;
+}
+
+.shared-set-success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.shared-set-primary-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.shared-set-error-card {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.shared-set-preview-section {
+  margin-top: 28px;
+}
+
+.shared-set-preview-section h2 {
+  margin: 0 0 6px;
+}
+
+.shared-set-preview-note {
+  margin: 0 0 16px;
+  color: #656b85;
+  font-size: 14px;
+}
