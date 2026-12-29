@@ -46,6 +46,56 @@ export interface SolveQuestionResult {
   quota: AiQuota
 }
 
+export interface SolveBatchItem {
+  questionId: number
+  status: 'solved' | 'insufficient_context'
+  suggestedOptionId: number | null
+  explanation: string
+  matchesSavedAnswer: boolean | null
+}
+
+export interface SolveBatchResult {
+  results: SolveBatchItem[]
+  quota: AiQuota
+}
+
+export interface SolveDraftInput {
+  draftId: string
+  content: string
+  options: { content: string }[]
+  hasImage?: boolean
+  images?: string[]
+}
+
+export interface SolveDraftItem {
+  draftId: string
+  status: 'solved' | 'insufficient_context'
+  suggestedOptionIndex: number | null
+  suggestedLabel: string | null
+  explanation: string
+}
+
+export interface SolveDraftsResult {
+  results: SolveDraftItem[]
+  quota: AiQuota
+}
+
+export interface SavedAiSolution {
+  questionId: number
+  status: 'solved' | 'insufficient_context'
+  suggestedOptionId: number | null
+  explanation: string
+  matchesSavedAnswer: boolean | null
+  detailLevel: AiSolutionDetailLevel
+  model: string
+  cached: boolean
+  updatedAt: string
+}
+
+export interface SavedAiSolutionsResult {
+  results: SavedAiSolution[]
+}
+
 export const aiApi = {
   getQuota() {
     return apiRequest<ApiRespone<AiQuota>>('/api/ai/quota')
@@ -72,6 +122,37 @@ export const aiApi = {
         method: 'POST',
         body: data,
       },
+    )
+  },
+
+  solveBatch(
+    questionIds: number[],
+    detailLevel: 'concise' | 'detailed' = 'concise',
+  ) {
+    return apiRequest<ApiRespone<SolveBatchResult>>('/api/ai/solve-batch', {
+      method: 'POST',
+      body: { questionIds, detailLevel },
+    })
+  },
+
+  solveDrafts(drafts: SolveDraftInput[]) {
+    return apiRequest<ApiRespone<SolveDraftsResult>>('/api/ai/solve-drafts', {
+      method: 'POST',
+      body: { drafts },
+    })
+  },
+
+  getSavedSolutions(
+    setId: number,
+    detailLevel: AiSolutionDetailLevel = 'concise',
+  ) {
+    const query = new URLSearchParams({
+      setId: String(setId),
+      detailLevel,
+    })
+
+    return apiRequest<ApiRespone<SavedAiSolutionsResult>>(
+      `/api/ai/solutions?${query.toString()}`,
     )
   },
 }

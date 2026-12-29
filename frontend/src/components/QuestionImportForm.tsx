@@ -5,11 +5,17 @@ import { questionsApi } from '../api/questions'
 import type { QuestionInput } from '../api/types'
 import { questionSetsApi } from '../api/questionSets'
 import DraftSourceDialog from './DraftSourceDialog'
+import PdfPageCompareDialog from './PdfPageCompareDialog'
 import PdfTextInput from './PdfTextInput'
 import QuestionDraftReview from './QuestionDraftReview'
 import { createPdfPreviewSource } from '../lib/pdf/pdf.preview'
 import type { PdfPreviewSource } from '../lib/pdf/pdf.preview'
-import type { PdfTextResult, PdfSourceLine } from '../lib/pdf/pdf.types'
+import type {
+  PdfOcrErrorPage,
+  PdfPageResult,
+  PdfSourceLine,
+  PdfTextResult,
+} from '../lib/pdf/pdf.types'
 import type { QuestionDraft } from '../lib/questionDraft'
 import {
   applySuggestedDraftImages,
@@ -21,6 +27,7 @@ import {
   dismissAllSuggestedImages,
   dismissDraftSuggestedImages,
   getDraftErrors,
+  countCorrectAnswers,
   getTotalImageBytes,
   MAX_IMAGES_PER_QUESTION,
   MAX_TOTAL_IMAGE_BYTES,
@@ -29,6 +36,8 @@ import {
   updateDraftImages,
   updateDraftQuestion,
 } from '../lib/questionDraft'
+import AiSolveDraftPanel from './AiSolveDraftPanel'
+import { draftSignature } from '../lib/draftSignature'
 import { scanDraftImagesFromPdf } from '../lib/pdf/pdf.detect'
 import type { ScanDraftImagesProgress } from '../lib/pdf/pdf.detect'
 
@@ -73,6 +82,10 @@ export default function QuestionImportForm({
   // File PDF của bản nháp hiện tại, giữ trong phiên nhập để mở lại trang gốc.
   const [pdfSource, setPdfSource] = useState<PdfPreviewSource | null>(null)
   const [sourceDraftId, setSourceDraftId] = useState<string | null>(null)
+  const [pdfPages, setPdfPages] = useState<PdfPageResult[]>([])
+  const [lowConfidencePages, setLowConfidencePages] = useState<number[]>([])
+  const [ocrErrorPages, setOcrErrorPages] = useState<PdfOcrErrorPage[]>([])
+  const [comparePage, setComparePage] = useState<number | null>(null)
   const [scanningImages, setScanningImages] = useState(false)
   const [scanProgress, setScanProgress] =
     useState<ScanDraftImagesProgress | null>(null)
@@ -235,15 +248,26 @@ export default function QuestionImportForm({
           setFoundNothing(true)
           setSkippedLines(result.skippedLines ?? [])
           setSourceLines(pdf?.result.sourceLines ?? [])
-          if (!pdf) setText(input)
+          setPdfPages(pdf?.result.pages ?? [])
+          setLowConfidencePages(pdf?.result.lowConfidencePages ?? [])
+          setOcrErrorPages(pdf?.result.ocrErrorPages ?? [])
+          setComparePage(null)
+
+          if (pdf) {
+            stopImageScan()
+            setPdfSource(createPdfPreviewSource(pdf.file))
+          } else {
+            setText(input)
+          }
         }
 
         return false
       }
 
       const lines = pdf?.result.sourceLines ?? []
+      const pages = pdf?.result.pages ?? []
 
-      const nextDrafts = createQuestionDrafts(result, lines)
+      const nextDrafts = createQuestionDrafts(result, lines, pages)
 
       if (!pdf) setText(input)
       setParsedText(input)
@@ -251,6 +275,10 @@ export default function QuestionImportForm({
       setDrafts(nextDrafts)
       setSkippedLines(result.skippedLines ?? [])
       setSourceLines(lines)
+      setPdfPages(pages)
+      setLowConfidencePages(pdf?.result.lowConfidencePages ?? [])
+      setOcrErrorPages(pdf?.result.ocrErrorPages ?? [])
+      setComparePage(null)
       setFoundNothing(false)
       setEditingId(null)
       setSourceDraftId(null)
@@ -308,6 +336,42 @@ export default function QuestionImportForm({
     setDrafts((current) => updateDraftQuestion(current, id, updated))
 
     setEditingId(null)
+    setSaveError('')
+  }
+
+  function handleApplyAiSuggestion(
+    id: string,
+    signature: string,
+    optionIndex: number,
+    explanation: string,
+  ) {
+    setDrafts((current) =>
+      current.map((draft) => {
+        if (
+          draft.id !== id ||
+          draftSignature(draft) !== signature ||
+          countCorrectAnswers(draft.question) !== 0 ||
+          draft.suggestedImages.length > 0 ||
+          optionIndex < 0 ||
+          optionIndex >= draft.question.options.length
+        ) {
+          return draft
+        }
+
+        return {
+          ...draft,
+          question: {
+            ...draft.question,
+            explanation: explanation.trim(),
+            options: draft.question.options.map((option, index) => ({
+              ...option,
+              isCorrect: index === optionIndex,
+            })),
+          },
+        }
+      }),
+    )
+
     setSaveError('')
   }
 
@@ -590,6 +654,64 @@ D. Mã hóa
         )}
       </div>
 
+      {!sourceChanged &&
+        (lowConfidencePages.length > 0 || ocrErrorPages.length > 0) && (
+          <div className="question-import-warnings" role="status">
+            <h3>Cần đối chiếu kết quả nhận dạng chữ (OCR)</h3>
+
+            {lowConfidencePages.length > 0 && (
+              <p>
+                Trang độ tin cậy thấp:{' '}
+                {lowConfidencePages.map((pageNum) => {
+                  const meta = pdfPages.find((item) => item.page === pageNum)
+                  return (
+                    <button
+                      key={`low-${pageNum}`}
+                      type="button"
+                      disabled={!pdfSource}
+                      style={{ marginRight: 8, marginTop: 4 }}
+                      onClick={() => setComparePage(pageNum)}
+                    >
+                      Đối chiếu trang {pageNum}
+                      {typeof meta?.ocrConfidence === 'number'
+                        ? ` (${meta.ocrConfidence}%)`
+                        : ''}
+                    </button>
+                  )
+                })}
+              </p>
+            )}
+
+            {ocrErrorPages.length > 0 && (
+              <ul>
+                {ocrErrorPages.map((item) => (
+                  <li key={`err-${item.page}`}>
+                    <strong>Trang {item.page}:</strong> {item.message}{' '}
+                    {pdfSource && (
+                      <button
+                        type="button"
+                        onClick={() => setComparePage(item.page)}
+                      >
+                        Xem trang gốc
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+      {pdfSource && comparePage !== null && (
+        <PdfPageCompareDialog
+          key={comparePage}
+          source={pdfSource}
+          initialPage={comparePage}
+          pages={pdfPages}
+          onClose={() => setComparePage(null)}
+        />
+      )}
+
       {!sourceChanged && skippedLines.length > 0 && (
         <div className="question-import-warnings" role="alert">
           <h3>Có {skippedLines.length} dòng chưa được nhận dạng</h3>
@@ -680,6 +802,18 @@ D. Mã hóa
             onOpenSource={pdfSource ? setSourceDraftId : undefined}
             onConfirmSuggestedImages={handleConfirmSuggestedImages}
             onDismissSuggestedImages={handleDismissSuggestedImages}
+          />
+
+          <AiSolveDraftPanel
+            key={drafts[0].id}
+            drafts={drafts}
+            disabled={
+              busy ||
+              sourceChanged ||
+              editingId !== null ||
+              sourceDraftId !== null
+            }
+            onApply={handleApplyAiSuggestion}
           />
 
           {pdfSource && sourceDraft && (
