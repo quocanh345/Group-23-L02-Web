@@ -413,17 +413,42 @@ export default function AiSolveBatchPanel({
   }
 
   function handleRetry() {
-    if (runningRef.current) return
+    if (runningRef.current || savedSolutionsLoading) return
 
     const failedQuestions = questions.filter(
-      (question) => failedIds.includes(question.id) && !results[question.id],
+      (question) =>
+        failedIds.includes(question.id) &&
+        !results[question.id] &&
+        questionLength(question) <= MAX_BATCH_CHARS,
     )
 
-    void runBatches(createBatches(failedQuestions))
+    const retryBatches = createBatches(failedQuestions)
+
+    if (retryBatches.length === 0) return
+
+    if (!quota || quota.remaining < retryBatches.length) {
+      setError(
+        `Không đủ lượt AI để thử lại. Cần tối đa ${retryBatches.length} lượt, ` +
+          `hiện còn ${quota?.remaining ?? 'chưa xác định'} lượt.`,
+      )
+      return
+    }
+
+    void runBatches(retryBatches)
   }
 
   const sortedResults = questions
-    .filter((question) => results[question.id] && !question.explanation?.trim())
+    .filter((question) => {
+      const result = results[question.id]
+
+      if (!result) return false
+
+      // Luôn hiển thị đề xuất sai khác để người dùng xem xét.
+      if (result.matchesSavedAnswer === false) return true
+
+      // Các kết quả đã có giải thích chính thức thì không cần hiện lại.
+      return !question.explanation?.trim()
+    })
     .map((question) => ({
       question,
       result: results[question.id],
