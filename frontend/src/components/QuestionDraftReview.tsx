@@ -1,3 +1,4 @@
+import { useConfirmation } from '../hooks/useConfirmation'
 import { useState } from 'react'
 import type { QuestionInput } from '../api/types'
 import type { QuestionDraft, DraftFilter } from '../lib/questionDraft'
@@ -48,6 +49,7 @@ export default function QuestionDraftReview({
 }: QuestionDraftReviewProps) {
   const [filter, setFilter] = useState<DraftFilter>('all')
 
+  const { ask, confirmation } = useConfirmation()
   const rows = drafts.map((draft, index) => ({
     draft,
     number: index + 1,
@@ -64,6 +66,7 @@ export default function QuestionDraftReview({
 
   return (
     <section className="draft-review">
+      {confirmation}
       <div className="draft-review-header">
         <h3>Kiểm tra câu hỏi</h3>
 
@@ -192,7 +195,7 @@ export default function QuestionDraftReview({
                       disabled={disabled || editingId !== null}
                       onClick={() => onConfirmSuggestedImages(draft.id)}
                     >
-                      ✓ Xác nhận ảnh
+                      Xác nhận ảnh
                     </button>
                   )}
 
@@ -234,7 +237,7 @@ export default function QuestionDraftReview({
                 >
                   {String.fromCharCode(65 + optionIndex)}.{' '}
                   {option.content || '(Trống)'}
-                  {option.isCorrect && ' ✓'}
+                  {option.isCorrect && ' (Đúng)'}
                 </li>
               ))}
             </ul>
@@ -293,13 +296,20 @@ export default function QuestionDraftReview({
                   type="button"
                   className="question-import-delete-button"
                   disabled={disabled || editingId !== null}
-                  onClick={() => {
+                  onClick={async () => {
                     const message =
                       draft.images.length > 0
                         ? `Xóa câu ${number} cùng ${draft.images.length} ảnh đã cắt?`
                         : `Xóa câu ${number}?`
 
-                    if (window.confirm(message)) {
+                    if (
+                      await ask({
+                        title: 'Xóa câu hỏi nháp?',
+                        description: message,
+                        confirmLabel: 'Xóa câu',
+                        tone: 'danger',
+                      })
+                    ) {
                       onDelete(draft.id)
                     }
                   }}

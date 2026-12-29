@@ -2,13 +2,33 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { questionSetsApi } from '../api/questionSets'
 import type { QuestionSet } from '../api/types'
-import QuestionImages from '../components/QuestionImages'
+import LibraryQuestion from '../components/LibraryQuestion'
+import { LibraryBack, LibraryEmpty, SetKind } from '../components/Library'
+import BlockStatus from '../components/BlockStatus'
+import ConfirmDialog from '../components/ConfirmDialog'
+import {
+  ChevronDown,
+  Copy,
+  Link2,
+  PlayCircle,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Unlink,
+} from 'lucide-react'
 import AiSolveBatchPanel from '../components/AiSolveBatchPanel'
 
 export default function QuestionSetDetailPage() {
   const { setId } = useParams<{ setId: string }>()
   const id = Number(setId)
 
+  if (!Number.isSafeInteger(id) || id <= 0)
+    return <p role="alert">Mã đề kiểm tra không hợp lệ.</p>
+  return <SetDetail id={id} key={id} />
+}
+function SetDetail({ id }: { id: number }) {
+  const [retry, setRetry] = useState(0)
+  const [confirm, setConfirm] = useState<'regenerate' | 'disable' | null>(null)
   const [set, setSet] = useState<QuestionSet | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -17,8 +37,6 @@ export default function QuestionSetDetailPage() {
   const [shareNotice, setShareNotice] = useState('')
 
   useEffect(() => {
-    if (!Number.isSafeInteger(id) || id <= 0) return
-
     let active = true
 
     questionSetsApi
@@ -44,19 +62,10 @@ export default function QuestionSetDetailPage() {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, retry])
 
   async function handleEnableShare(regenerate = false) {
     if (!set || shareBusy) return
-
-    if (
-      regenerate &&
-      !window.confirm(
-        'Đổi mã mới sẽ làm link chia sẻ cũ ngừng hoạt động. Người đã lưu bản sao vẫn giữ nguyên đề của họ. Bạn muốn tiếp tục?',
-      )
-    ) {
-      return
-    }
 
     setShareBusy(true)
     setShareError('')
@@ -75,8 +84,8 @@ export default function QuestionSetDetailPage() {
       )
       setShareNotice(
         regenerate
-          ? 'Đã tạo mã chia sẻ mới. Link cũ không còn hiệu lực.'
-          : 'Đã bật chia sẻ đề! Hãy gửi link hoặc mã cho bạn bè.',
+          ? 'Đã tạo mã chia sẻ mới. Liên kết cũ không còn hiệu lực.'
+          : 'Đã bật chia sẻ đề! Hãy gửi liên kết hoặc mã cho bạn bè.',
       )
     } catch (err) {
       setShareError(
@@ -86,16 +95,12 @@ export default function QuestionSetDetailPage() {
       )
     } finally {
       setShareBusy(false)
+      setConfirm(null)
     }
   }
 
   async function handleDisableShare() {
     if (!set || shareBusy) return
-
-    const confirmed = window.confirm(
-      'Tắt chia sẻ sẽ vô hiệu hóa link hiện tại. Người đã lưu đề trước đó vẫn giữ nguyên bản sao của họ. Tiếp tục?',
-    )
-    if (!confirmed) return
 
     setShareBusy(true)
     setShareError('')
@@ -121,10 +126,12 @@ export default function QuestionSetDetailPage() {
       )
     } finally {
       setShareBusy(false)
+      setConfirm(null)
     }
   }
 
   async function handleCopyText(text: string, label: string) {
+    setShareNotice('')
     setShareError('')
 
     try {
@@ -137,235 +144,214 @@ export default function QuestionSetDetailPage() {
     }
   }
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return <p role="alert">Mã đề kiểm tra không hợp lệ.</p>
-  }
-
-  if (loading) {
-    return <p role="status">Đang tải chi tiết đề kiểm tra...</p>
-  }
-
-  if (error) {
-    return <p role="alert">{error}</p>
-  }
-
-  if (!set) {
-    return <p>Không tìm thấy đề kiểm tra.</p>
-  }
-
+  if (!set)
+    return (
+      <section className="study-page library">
+        <LibraryBack to="/subjects">Danh sách môn học</LibraryBack>
+        <BlockStatus
+          loading={loading}
+          error={error}
+          onRetry={() => {
+            setError('')
+            setLoading(true)
+            setRetry((v) => v + 1)
+          }}
+        />
+      </section>
+    )
   const questions = [...set.questions].sort((a, b) => a.position - b.position)
-  const shareUrl = set.shareCode
-    ? `${window.location.origin}/shared/${set.shareCode}`
-    : ''
-
+  const url = `${window.location.origin}/shared/${set.shareCode}`
+  const regenerate = confirm === 'regenerate'
   return (
-    <section className="subjects-page question-set-detail-page">
-      <Link to={`/subjects/${set.subjectId}/question-sets`}>
-        ← Quay lại danh sách đề
-      </Link>
-
-      <header className="question-set-detail-heading">
-        <h1>{set.title}</h1>
-
-        <p>
-          Loại đề:{' '}
-          {set.type === 'manual'
-            ? 'Thủ công'
-            : set.type === 'ai'
-              ? 'AI'
-              : 'Ôn tập'}
-        </p>
-
-        <p>Số câu hỏi: {set.questionCount}</p>
+    <section className="study-page library">
+      <LibraryBack to={`/subjects/${set.subjectId}/question-sets`}>
+        Danh sách đề kiểm tra
+      </LibraryBack>
+      <header className="study-title library-set-heading">
+        <div>
+          <h1>{set.title}</h1>
+          <div className="library-meta">
+            <SetKind type={set.type} />
+            <span>{set.questionCount} câu hỏi</span>
+          </div>
+        </div>
+        {set.questionCount > 0 && (
+          <Link
+            className="ui-button ui-button-primary"
+            to={`/exams/start?subjectId=${set.subjectId}&setId=${set.id}`}
+          >
+            <PlayCircle size={19} aria-hidden="true" />
+            Bắt đầu làm bài
+          </Link>
+        )}
       </header>
-
-      <section className="question-set-share-box" aria-label="Chia sẻ đề">
-        <div className="question-set-share-header">
+      <section className="ui-card library-share" aria-label="Chia sẻ đề">
+        <div className="study-card-heading">
           <div>
-            <h2>Chia sẻ đề cho bạn bè</h2>
-            <p>
-              Người nhận mở link hoặc nhập mã để xem trước và lưu một bản sao
-              độc lập về tài khoản của họ.
+            <h2>
+              <Share2 size={19} aria-hidden="true" />
+              {set.shareCode ? 'Đang chia sẻ đề' : 'Chia sẻ đề'}
+            </h2>
+            <p className="library-note">
+              {!set.questionCount
+                ? 'Thêm câu hỏi vào đề để có thể chia sẻ.'
+                : 'Người nhận có thể xem trước và lưu một bản sao độc lập.'}
             </p>
           </div>
-
           {!set.shareCode && (
             <button
               type="button"
-              className="question-set-create-button"
-              disabled={shareBusy || set.questionCount === 0}
-              onClick={() => void handleEnableShare(false)}
+              className="ui-button ui-button-secondary"
+              disabled={shareBusy || !set.questionCount}
+              onClick={() => void handleEnableShare()}
             >
-              {shareBusy ? 'Đang tạo...' : 'Tạo link chia sẻ'}
+              <Link2 size={18} aria-hidden="true" />
+              {shareBusy ? 'Đang tạo…' : 'Tạo liên kết'}
             </button>
           )}
-        </div>
-
-        {set.questionCount === 0 && (
-          <p className="question-set-share-hint">
-            Đề chưa có câu hỏi nào nên chưa thể chia sẻ.
-          </p>
-        )}
-
-        {set.shareCode && (
-          <div className="question-set-share-active">
-            <div className="question-set-share-link-row">
-              <input
-                type="text"
-                readOnly
-                value={shareUrl}
-                aria-label="Liên kết chia sẻ đề"
-                onFocus={(event) => event.currentTarget.select()}
-              />
+          {set.shareCode && (
+            <div className="library-actions">
               <button
                 type="button"
-                className="question-set-create-button"
+                className="ui-button ui-button-ghost"
                 disabled={shareBusy}
-                onClick={() => void handleCopyText(shareUrl, 'link chia sẻ')}
+                onClick={() => setConfirm('regenerate')}
               >
-                Sao chép link
+                <RefreshCw size={16} aria-hidden="true" />
+                Đổi mã
+              </button>
+              <button
+                type="button"
+                className="ui-button ui-button-ghost library-delete"
+                disabled={shareBusy}
+                onClick={() => setConfirm('disable')}
+              >
+                <Unlink size={16} aria-hidden="true" />
+                Tắt chia sẻ
               </button>
             </div>
-
-            <div className="question-set-share-meta">
-              <span>
-                Mã chia sẻ: <strong>{set.shareCode}</strong>
-              </span>
-
-              <div className="question-set-share-actions">
-                <button
-                  type="button"
-                  className="question-set-detail-link"
-                  disabled={shareBusy}
-                  onClick={() =>
-                    void handleCopyText(set.shareCode ?? '', 'mã chia sẻ')
-                  }
-                >
-                  Sao chép mã
-                </button>
-
-                <button
-                  type="button"
-                  className="question-set-edit-button"
-                  disabled={shareBusy}
-                  onClick={() => void handleEnableShare(true)}
-                >
-                  Đổi mã mới
-                </button>
-
-                <button
-                  type="button"
-                  className="question-set-delete-button"
-                  disabled={shareBusy}
-                  onClick={() => void handleDisableShare()}
-                >
-                  Tắt chia sẻ
-                </button>
-              </div>
+          )}
+        </div>
+        {set.shareCode && (
+          <div className="library-copy">
+            <div>
+              <input
+                className="ui-input"
+                readOnly
+                aria-label="Liên kết chia sẻ đề"
+                value={url}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button
+                className="ui-button ui-button-secondary"
+                type="button"
+                disabled={shareBusy}
+                onClick={() => void handleCopyText(url, 'liên kết')}
+              >
+                <Copy size={16} aria-hidden="true" />
+                Sao chép liên kết
+              </button>
+            </div>
+            <div>
+              <input
+                className="ui-input"
+                readOnly
+                aria-label="Mã chia sẻ"
+                value={set.shareCode}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button
+                className="ui-button ui-button-secondary"
+                type="button"
+                disabled={shareBusy}
+                onClick={() =>
+                  void handleCopyText(set.shareCode ?? '', 'mã chia sẻ')
+                }
+              >
+                <Copy size={16} aria-hidden="true" />
+                Sao chép mã
+              </button>
             </div>
           </div>
         )}
-
-        {shareNotice && (
-          <p className="question-set-share-notice" role="status">
-            {shareNotice}
-          </p>
-        )}
-
+        {shareNotice && <p role="status">{shareNotice}</p>}
         {shareError && (
-          <p className="status-error" role="alert">
+          <p role="alert" className="status-error">
             {shareError}
           </p>
         )}
       </section>
-
-      <AiSolveBatchPanel
-        key={set.id}
-        setId={set.id}
-        questions={questions}
-        onExplanationSaved={(questionId, explanation) => {
-          setSet((current) => {
-            if (!current) return current
-
-            return {
-              ...current,
-              questions: current.questions.map((question) =>
-                question.id === questionId
-                  ? { ...question, explanation }
-                  : question,
-              ),
-            }
-          })
-        }}
-        onQuestionUpdated={(updatedQuestion) => {
-          setSet((current) => {
-            if (!current) return current
-
-            return {
-              ...current,
-              questions: current.questions.map((question) =>
-                question.id === updatedQuestion.id
-                  ? {
-                      ...updatedQuestion,
-                      position: question.position,
-                    }
-                  : question,
-              ),
-            }
-          })
-        }}
+      <ConfirmDialog
+        open={!!confirm}
+        title={regenerate ? 'Đổi mã chia sẻ?' : 'Tắt chia sẻ đề?'}
+        description="Mã và liên kết hiện tại sẽ ngừng hoạt động. Người đã lưu đề vẫn giữ được bản sao của họ."
+        confirmLabel={regenerate ? 'Đổi mã' : 'Tắt chia sẻ'}
+        tone="danger"
+        loading={shareBusy}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() =>
+          void (regenerate ? handleEnableShare(true) : handleDisableShare())
+        }
       />
+      {questions.length ? (
+        <>
+          <details className="ui-card library-solver">
+            <summary>
+              <Sparkles size={20} aria-hidden="true" />
+              Giải đề bằng AI
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <AiSolveBatchPanel
+              key={set.id}
+              setId={set.id}
+              questions={questions}
+              onExplanationSaved={(questionId, explanation) => {
+                setSet((current) => {
+                  if (!current) return current
 
-      <div className="question-set-detail-list">
-        {questions.map((question, index) => (
-          <article className="question-set-detail-card" key={question.id}>
-            <h2>
-              Câu {index + 1}: {question.content}
-            </h2>
+                  return {
+                    ...current,
+                    questions: current.questions.map((question) =>
+                      question.id === questionId
+                        ? { ...question, explanation }
+                        : question,
+                    ),
+                  }
+                })
+              }}
+              onQuestionUpdated={(updatedQuestion) => {
+                setSet((current) => {
+                  if (!current) return current
 
-            <p>
-              Độ khó:{' '}
-              {question.difficulty === 'easy'
-                ? 'Dễ'
-                : question.difficulty === 'medium'
-                  ? 'Trung bình'
-                  : 'Khó'}
-            </p>
-
-            {question.topic && <p>Chủ đề: {question.topic}</p>}
-
-            <QuestionImages
-              images={question.images}
-              questionLabel={`câu ${index + 1}`}
+                  return {
+                    ...current,
+                    questions: current.questions.map((question) =>
+                      question.id === updatedQuestion.id
+                        ? {
+                            ...updatedQuestion,
+                            position: question.position,
+                          }
+                        : question,
+                    ),
+                  }
+                })
+              }}
             />
-
-            <ul>
-              {[...question.options]
-                .sort((a, b) => a.position - b.position)
-                .map((option, optionIndex) => (
-                  <li
-                    key={option.id}
-                    className={
-                      option.isCorrect ? 'question-set-correct-option' : ''
-                    }
-                  >
-                    <span>
-                      {String.fromCharCode(65 + optionIndex)}. {option.content}
-                    </span>
-
-                    {option.isCorrect && <strong> ✓ Đáp án đúng</strong>}
-                  </li>
-                ))}
-            </ul>
-
-            {question.explanation && (
-              <p className="question-set-explanation">
-                <strong>Giải thích:</strong> {question.explanation}
-              </p>
-            )}
-          </article>
-        ))}
-      </div>
+          </details>
+          <div className="library-questions">
+            {questions.map((question, index) => (
+              <article className="ui-card library-question" key={question.id}>
+                <LibraryQuestion question={question} number={index + 1} />
+              </article>
+            ))}
+          </div>
+        </>
+      ) : (
+        <LibraryEmpty
+          title="Đề chưa có câu hỏi"
+          description="Quay lại danh sách đề và chọn Sửa đề để thêm câu hỏi."
+        />
+      )}
     </section>
   )
 }

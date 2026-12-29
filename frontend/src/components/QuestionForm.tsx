@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import type { Question, Difficulty } from '../api/types'
 import { questionsApi } from '../api/questions'
 import { ApiError } from '../api/client'
@@ -33,6 +33,19 @@ export default function QuestionForm({
   onSuccess,
   onCancel,
 }: QuestionFormProps) {
+  const form = useRef<HTMLFormElement>(null)
+  function focusInvalid() {
+    requestAnimationFrame(() =>
+      form.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus(),
+    )
+  }
+  function clearError(field: string) {
+    setSuccess('')
+    setError('')
+    setFieldErrors((previous) => ({ ...previous, [field]: '' }))
+  }
   const initialQuestion = draftQuestion ?? question
   const [content, setContent] = useState(initialQuestion?.content ?? '')
   const [explanation, setExplanation] = useState(
@@ -71,6 +84,7 @@ export default function QuestionForm({
   const isEditing = Boolean(question || draftQuestion)
 
   function updateAnswer(index: number, value: string) {
+    clearError(`options.${index}.content`)
     setAnswers((current) =>
       current.map((answer, i) =>
         i === index ? { ...answer, content: value } : answer,
@@ -79,6 +93,7 @@ export default function QuestionForm({
   }
 
   function selectCorrectAnswer(index: number) {
+    clearError('options')
     setAnswers((current) =>
       current.map((answer, i) => ({
         ...answer,
@@ -95,6 +110,7 @@ export default function QuestionForm({
 
   function removeAnswer(index: number) {
     if (answers.length <= 2) return
+    setFieldErrors({})
 
     setAnswers((current) => {
       const next = current.filter((_, i) => i !== index)
@@ -153,7 +169,10 @@ export default function QuestionForm({
     if (loading) return
     setError('')
     setSuccess('')
-    if (!validateForm()) return
+    if (!validateForm()) {
+      focusInvalid()
+      return
+    }
 
     const data: QuestionInput = {
       content: content.trim(),
@@ -184,6 +203,9 @@ export default function QuestionForm({
         setDifficulty('medium')
         setAnswers(initialAnswers.map((answer) => ({ ...answer })))
         setFieldErrors({})
+        requestAnimationFrame(() =>
+          form.current?.querySelector('textarea')?.focus(),
+        )
         setSuccess('Đã thêm câu hỏi thành công! Bạn có thể nhập câu tiếp theo.')
       }
 
@@ -200,6 +222,7 @@ export default function QuestionForm({
         }
 
         setFieldErrors(errors)
+        focusInvalid()
       } else {
         setError(
           err instanceof Error
@@ -213,15 +236,30 @@ export default function QuestionForm({
   }
 
   return (
-    <form className="question-form" onSubmit={handleSubmit} noValidate>
-      <h2>{isEditing ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}</h2>
+    <form
+      ref={form}
+      aria-busy={loading}
+      className="question-form"
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      {draftQuestion && <h2>Chỉnh sửa câu hỏi nháp</h2>}
 
       <div>
         <label htmlFor="question-content">Nội dung câu hỏi *</label>
         <textarea
           id="question-content"
+          className="ui-input"
+          disabled={loading}
+          aria-invalid={!!fieldErrors.content}
+          aria-describedby={
+            fieldErrors.content ? 'question-content-error' : undefined
+          }
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={(event) => {
+            setContent(event.target.value)
+            clearError('content')
+          }}
           maxLength={5000}
           rows={3}
           required
@@ -232,7 +270,7 @@ export default function QuestionForm({
           </p>
         )}
         {fieldErrors.content && (
-          <p className="field-error" role="alert">
+          <p id="question-content-error" className="field-error" role="alert">
             {fieldErrors.content}
           </p>
         )}
@@ -255,12 +293,21 @@ export default function QuestionForm({
         <label htmlFor="question-topic">Chủ đề</label>
         <input
           id="question-topic"
+          className="ui-input"
+          disabled={loading}
+          aria-invalid={!!fieldErrors.topic}
+          aria-describedby={
+            fieldErrors.topic ? 'question-topic-error' : undefined
+          }
           value={topic}
-          onChange={(event) => setTopic(event.target.value)}
+          onChange={(event) => {
+            setTopic(event.target.value)
+            clearError('topic')
+          }}
           maxLength={100}
         />
         {fieldErrors.topic && (
-          <p className="field-error" role="alert">
+          <p id="question-topic-error" className="field-error" role="alert">
             {fieldErrors.topic}
           </p>
         )}
@@ -270,6 +317,8 @@ export default function QuestionForm({
         <label htmlFor="question-difficulty">Độ khó</label>
         <select
           id="question-difficulty"
+          className="ui-input"
+          disabled={loading}
           value={difficulty}
           onChange={(event) => setDifficulty(event.target.value as Difficulty)}
         >
@@ -283,13 +332,26 @@ export default function QuestionForm({
         <label htmlFor="question-explanation">Giải thích</label>
         <textarea
           id="question-explanation"
+          className="ui-input"
+          disabled={loading}
+          aria-invalid={!!fieldErrors.explanation}
+          aria-describedby={
+            fieldErrors.explanation ? 'question-explanation-error' : undefined
+          }
           value={explanation}
-          onChange={(event) => setExplanation(event.target.value)}
+          onChange={(event) => {
+            setExplanation(event.target.value)
+            clearError('explanation')
+          }}
           maxLength={5000}
           rows={3}
         />
         {fieldErrors.explanation && (
-          <p className="field-error" role="alert">
+          <p
+            id="question-explanation-error"
+            className="field-error"
+            role="alert"
+          >
             {fieldErrors.explanation}
           </p>
         )}
@@ -297,13 +359,18 @@ export default function QuestionForm({
 
       <div className="question-form-options">
         <h3>Danh sách đáp án</h3>
-        <p>Chọn chính xác một đáp án đúng (2–6 đáp án).</p>
+        <p>Nhập 2–6 đáp án và chọn một đáp án đúng.</p>
 
         {answers.map((answer, index) => (
           <div className="question-form-option" key={index}>
             <input
               type="radio"
               name="correct-answer"
+              disabled={loading}
+              aria-invalid={!!fieldErrors.options}
+              aria-describedby={
+                fieldErrors.options ? 'question-options-error' : undefined
+              }
               checked={answer.isCorrect}
               onChange={() => selectCorrectAnswer(index)}
               aria-label={`Chọn đáp án ${index + 1} là đúng`}
@@ -312,6 +379,15 @@ export default function QuestionForm({
             <input
               type="text"
               value={answer.content}
+              className="ui-input"
+              disabled={loading}
+              aria-label={`Đáp án ${String.fromCharCode(65 + index)}`}
+              aria-invalid={!!fieldErrors[`options.${index}.content`]}
+              aria-describedby={
+                fieldErrors[`options.${index}.content`]
+                  ? `answer-${index}-error`
+                  : undefined
+              }
               onChange={(event) => updateAnswer(index, event.target.value)}
               placeholder={`Đáp án ${String.fromCharCode(65 + index)}`}
               maxLength={1000}
@@ -319,7 +395,11 @@ export default function QuestionForm({
             />
 
             {fieldErrors[`options.${index}.content`] && (
-              <p className="field-error" role="alert">
+              <p
+                id={`answer-${index}-error`}
+                className="field-error"
+                role="alert"
+              >
                 {fieldErrors[`options.${index}.content`]}
               </p>
             )}
@@ -327,7 +407,8 @@ export default function QuestionForm({
             <button
               type="button"
               onClick={() => removeAnswer(index)}
-              disabled={answers.length <= 2}
+              disabled={loading || answers.length <= 2}
+              aria-label={`Xóa đáp án ${String.fromCharCode(65 + index)}`}
             >
               Xóa
             </button>
@@ -335,7 +416,7 @@ export default function QuestionForm({
         ))}
 
         {fieldErrors.options && (
-          <p className="field-error" role="alert">
+          <p id="question-options-error" className="field-error" role="alert">
             {fieldErrors.options}
           </p>
         )}
@@ -343,7 +424,7 @@ export default function QuestionForm({
         <button
           type="button"
           onClick={addAnswer}
-          disabled={answers.length >= 6}
+          disabled={loading || answers.length >= 6}
         >
           + Thêm đáp án
         </button>
@@ -356,8 +437,8 @@ export default function QuestionForm({
       )}
 
       <div className="question-form-actions">
-        <button type="button" onClick={onCancel}>
-          Hủy
+        <button type="button" onClick={onCancel} disabled={loading}>
+          {success ? 'Xong' : 'Hủy'}
         </button>
 
         <button type="submit" disabled={loading}>

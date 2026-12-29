@@ -1,3 +1,4 @@
+import { useConfirmation } from '../hooks/useConfirmation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { CSSProperties, PointerEvent } from 'react'
@@ -334,17 +335,21 @@ export default function DraftSourceDialog({
     }
   }
 
-  function applyPreview() {
+  const { ask, confirmation } = useConfirmation()
+  async function applyPreview() {
     if (!preview || cropping) return
 
     if (replaceIndex === null && isFull) return
 
     if (
       answerLines.length > 0 &&
-      !window.confirm(
-        `Vùng chọn có chứa đáp án hoặc lời giải ("${answerLines[0].text}").\n` +
+      !(await ask({
+        title: 'Ảnh có thể chứa đáp án',
+        description:
+          `Vùng chọn có chứa đáp án hoặc lời giải ("${answerLines[0].text}").\n` +
           'Ảnh sẽ hiện khi làm bài nên người làm có thể thấy đáp án. Vẫn dùng ảnh này?',
-      )
+        confirmLabel: 'Vẫn dùng ảnh',
+      }))
     ) {
       return
     }
@@ -367,8 +372,16 @@ export default function DraftSourceDialog({
     resetSelection()
   }
 
-  function removeImage(index: number) {
-    if (!window.confirm(`Xóa ảnh ${index + 1} của câu ${number}?`)) return
+  async function removeImage(index: number) {
+    if (
+      !(await ask({
+        title: 'Xóa ảnh?',
+        description: `Xóa ảnh ${index + 1} của câu ${number}?`,
+        confirmLabel: 'Xóa ảnh',
+        tone: 'danger',
+      }))
+    )
+      return
 
     onChangeImages(images.filter((_, imageIndex) => imageIndex !== index))
     setReplaceIndex(null)
@@ -382,9 +395,10 @@ export default function DraftSourceDialog({
       aria-labelledby="draft-source-title"
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (event.target === event.currentTarget) onClose()
       }}
     >
+      {confirmation}
       <header className="draft-source-dialog-header">
         <div>
           <h2 id="draft-source-title">Trang gốc · Câu {number}</h2>

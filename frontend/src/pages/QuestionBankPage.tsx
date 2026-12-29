@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { questionsApi, type QuestionSort } from '../api/questions'
 import type {
   Difficulty,
@@ -10,7 +10,16 @@ import type {
 import QuestionCard from '../components/QuestionCard'
 import QuestionForm from '../components/QuestionForm'
 import QuestionImportForm from '../components/QuestionImportForm'
-import ConfirmDialog from '../components/ConfirmDialog'
+import {
+  LibraryBack,
+  LibrarySearch,
+  LibraryEmpty,
+  LibraryPagination,
+  LibraryDialog,
+  DeleteDialog,
+} from '../components/Library'
+import BlockStatus from '../components/BlockStatus'
+import { FileUp, Plus, SlidersHorizontal } from 'lucide-react'
 import { useToast } from '../context/toast-context'
 
 const PAGE_SIZE = 10
@@ -34,22 +43,13 @@ export default function QuestionBankPage() {
   const [sort, setSort] = useState<QuestionSort>('-createdAt')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [deleteError, setDeleteError] = useState('')
-  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Question | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [showImportForm, setShowImportForm] = useState(false)
-  const formRef = useRef<HTMLDivElement>(null)
-  const [editFormVersion, setEditFormVersion] = useState(0)
-
-  // Form nằm ở đầu trang: mở form (hoặc đổi câu đang sửa) thì cuộn tới form
-  useEffect(() => {
-    if (showForm || showImportForm) {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [showForm, showImportForm, editingQuestion])
+  const [filters, setFilters] = useState(false)
+  const importButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -113,304 +113,252 @@ export default function QuestionBankPage() {
     setLoading(true)
   }
 
-  function handleEdit(question: Question) {
+  function reset() {
+    setSearch('')
+    setTopic('')
+    setDifficulty('')
+    setSource('')
+    changeFilters()
+  }
+  function refresh() {
+    setLoading(true)
+    setRetryKey((key) => key + 1)
+  }
+  function closeImport() {
     setShowImportForm(false)
-    setEditingQuestion(question)
-    setEditFormVersion((value) => value + 1)
-    setShowForm(true)
+    requestAnimationFrame(() => importButton.current?.focus())
   }
-
-  function handleCreate() {
-    setShowImportForm(false)
-    setEditingQuestion(null)
-    setShowForm(true)
-  }
-
-  function handleImport() {
-    setShowForm(false)
-    setEditingQuestion(null)
-    setShowImportForm(true)
-  }
-
-  function handleCancelImport() {
-    setShowImportForm(false)
-  }
-
-  function handleCancelForm() {
-    setShowForm(false)
-    setEditingQuestion(null)
-  }
-
-  function handleFormSuccess() {
-    // Sửa thì đóng form và giữ nguyên bộ lọc/trang đang xem; tạo mới thì reset để thấy câu vừa tạo
+  function saved() {
     if (editingQuestion) {
       setShowForm(false)
       setEditingQuestion(null)
-      toast.success('Đã cập nhật câu hỏi thành công.')
+      toast.success('Đã cập nhật câu hỏi.')
     } else {
-      setPage(1)
-      setSearch('')
-      setTopic('')
-      setDifficulty('')
-      setSource('')
+      reset()
       setSort('-createdAt')
-      toast.success('Đã thêm câu hỏi mới vào ngân hàng.')
     }
-
-    setLoading(true)
-    setRetryKey((value) => value + 1)
+    refresh()
   }
-
-  function handleDelete(question: Question) {
-    setPendingDelete(question)
-  }
-
-  async function confirmDeleteQuestion() {
-    if (!pendingDelete) return
-    const target = pendingDelete
-
-    setDeletingId(target.id)
-    setDeleteError('')
-
-    try {
-      await questionsApi.remove(target.id)
-      setPendingDelete(null)
-      toast.info('Đã xóa câu hỏi khỏi ngân hàng.')
-
-      setPage(1)
-      setLoading(true)
-      setRetryKey((value) => value + 1)
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Không thể xóa câu hỏi'
-      setDeleteError(message)
-      toast.error(message)
-    } finally {
-      setDeletingId(null)
-    }
-  }
-
-  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE))
-
-  if (!Number.isSafeInteger(subjectId) || subjectId <= 0) {
+  const filterCount = [topic, difficulty, source].filter(Boolean).length
+  const filtered = filterCount > 0 || !!search
+  if (!Number.isSafeInteger(subjectId) || subjectId <= 0)
     return <p role="alert">Mã môn học không hợp lệ.</p>
-  }
-
   return (
-    <section className="subjects-page question-bank-page">
-      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
-
-      <header className="question-bank-heading">
+    <section className="study-page library">
+      <LibraryBack to={`/subjects/${subjectId}`}>Chi tiết môn học</LibraryBack>
+      <header className="study-title">
         <div>
           <h1>Ngân hàng câu hỏi</h1>
-          <p>Quản lý câu hỏi của môn học.</p>
+          <p>Quản lý câu hỏi, đáp án và lời giải của môn học.</p>
         </div>
-
-        <div className="question-bank-heading-actions">
-          <button
-            type="button"
-            className="question-create-button"
-            onClick={handleCreate}
-          >
-            + Thêm câu hỏi
-          </button>
-
-          <button
-            type="button"
-            className="question-import-button"
-            onClick={handleImport}
-          >
-            Nhập PDF / Văn bản
-          </button>
-        </div>
+        {!showImportForm && (
+          <div className="library-actions">
+            <button
+              type="button"
+              ref={importButton}
+              className="ui-button ui-button-secondary"
+              onClick={() => setShowImportForm(true)}
+            >
+              <FileUp size={18} aria-hidden="true" />
+              Nhập PDF / văn bản
+            </button>
+            <button
+              type="button"
+              className="ui-button ui-button-primary"
+              onClick={() => {
+                setEditingQuestion(null)
+                setShowForm(true)
+              }}
+              aria-haspopup="dialog"
+            >
+              <Plus size={18} aria-hidden="true" />
+              Thêm câu hỏi
+            </button>
+          </div>
+        )}
       </header>
-
-      <div ref={formRef}>
-        {showForm && (
+      {showForm && (
+        <LibraryDialog
+          wide
+          title={editingQuestion ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}
+          onClose={() => setShowForm(false)}
+        >
           <QuestionForm
-            key={`${editingQuestion?.id ?? 'new'}-${editFormVersion}`}
             subjectId={subjectId}
             question={editingQuestion}
-            onSuccess={handleFormSuccess}
-            onCancel={handleCancelForm}
+            onSuccess={saved}
+            onCancel={() => setShowForm(false)}
           />
-        )}
-
-        {showImportForm && (
-          <QuestionImportForm
-            subjectId={subjectId}
-            onSuccess={() => {
-              setShowImportForm(false)
-              setPage(1)
-              setSearch('')
-              setTopic('')
-              setDifficulty('')
-              setSource('')
-              setLoading(true)
-              setRetryKey((value) => value + 1)
-            }}
-            onCancel={handleCancelImport}
-          />
-        )}
-      </div>
-
-      <div className="question-bank-filters">
-        <input
-          type="search"
-          placeholder="Tìm kiếm nội dung câu hỏi..."
-          aria-label="Tìm kiếm câu hỏi"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
-            changeFilters()
-          }}
-        />
-
-        <input
-          type="search"
-          placeholder="Lọc theo chủ đề..."
-          aria-label="Lọc theo chủ đề"
-          value={topic}
-          onChange={(event) => {
-            setTopic(event.target.value)
-            changeFilters()
-          }}
-        />
-
-        <select
-          aria-label="Lọc theo độ khó"
-          value={difficulty}
-          onChange={(event) => {
-            setDifficulty(event.target.value as Difficulty | '')
-            changeFilters()
-          }}
-        >
-          <option value="">Tất cả độ khó</option>
-          <option value="easy">Dễ</option>
-          <option value="medium">Trung bình</option>
-          <option value="hard">Khó</option>
-        </select>
-
-        <select
-          aria-label="Lọc theo nguồn"
-          value={source}
-          onChange={(event) => {
-            setSource(event.target.value as QuestionSource | '')
-            changeFilters()
-          }}
-        >
-          <option value="">Tất cả nguồn</option>
-          <option value="manual">Nhập thủ công</option>
-          <option value="ai">AI</option>
-        </select>
-
-        <select
-          aria-label="Sắp xếp câu hỏi"
-          value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as QuestionSort)
-            changeFilters()
-          }}
-        >
-          <option value="-createdAt">Mới nhất</option>
-          <option value="createdAt">Cũ nhất</option>
-          <option value="-updatedAt">Mới cập nhật</option>
-          <option value="updatedAt">Cũ cập nhật</option>
-        </select>
-      </div>
-
-      {deleteError && (
-        <p className="status-error" role="alert">
-          {deleteError}
-        </p>
+        </LibraryDialog>
       )}
-
-      {loading ? (
-        <p role="status">Đang tải ngân hàng câu hỏi...</p>
-      ) : error ? (
-        <div role="alert">
-          <p>{error}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true)
-              setRetryKey((value) => value + 1)
-            }}
-          >
-            Thử lại
-          </button>
-        </div>
-      ) : questions.length === 0 ? (
-        <div className="subjects-empty">
-          <h2>Không tìm thấy câu hỏi</h2>
-          <p>
-            {search || topic || difficulty || source
-              ? 'Thử thay đổi từ khóa hoặc bộ lọc.'
-              : 'Môn học này chưa có câu hỏi nào.'}
-          </p>
-        </div>
+      {showImportForm ? (
+        <QuestionImportForm
+          subjectId={subjectId}
+          onCancel={closeImport}
+          onSuccess={() => {
+            closeImport()
+            reset()
+            setSort('-createdAt')
+            refresh()
+            toast.success('Đã nhập câu hỏi vào ngân hàng.')
+          }}
+        />
       ) : (
         <>
-          <p>Tổng số câu hỏi: {meta.total}</p>
-
-          <div className="question-bank-list">
-            {questions.map((question) => (
-              <QuestionCard
-                key={question.id}
-                question={question}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                deleting={deletingId === question.id}
-                deleteDisabled={deletingId !== null}
-              />
-            ))}
-          </div>
-
-          <div className="subjects-pagination">
+          <div className="library-toolbar" tabIndex={-1}>
+            <LibrarySearch
+              label="Tìm kiếm câu hỏi"
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                changeFilters()
+              }}
+            />
             <button
               type="button"
-              disabled={page <= 1 || deletingId !== null}
-              onClick={() => {
-                setPage((value) => value - 1)
-                setLoading(true)
+              aria-expanded={filters}
+              aria-controls="question-filters"
+              className="ui-button ui-button-secondary"
+              onClick={() => setFilters(!filters)}
+            >
+              <SlidersHorizontal size={17} aria-hidden="true" /> Bộ lọc
+              {filterCount > 0 && ` (${filterCount})`}
+            </button>
+            <select
+              className="ui-input"
+              aria-label="Sắp xếp câu hỏi"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as QuestionSort)
+                changeFilters()
               }}
             >
-              Trang trước
-            </button>
+              <option value="-createdAt">Mới nhất</option>
+              <option value="createdAt">Cũ nhất</option>
+              <option value="-updatedAt">Mới cập nhật</option>
+              <option value="updatedAt">Cập nhật cũ nhất</option>
+            </select>
 
-            <span>
-              Trang {meta.page} / {totalPages}
+            <span role="status" className="library-total">
+              {!loading && !error && `${meta.total} câu hỏi`}
             </span>
-
-            <button
-              type="button"
-              disabled={page >= totalPages || deletingId !== null}
-              onClick={() => {
-                setPage((value) => value + 1)
-                setLoading(true)
-              }}
+            <div
+              className="library-filters"
+              id="question-filters"
+              hidden={!filters}
             >
-              Trang sau
-            </button>
+              <label>
+                Chủ đề
+                <input
+                  className="ui-input"
+                  type="search"
+                  placeholder="Lọc theo chủ đề..."
+                  aria-label="Lọc theo chủ đề"
+                  value={topic}
+                  onChange={(event) => {
+                    setTopic(event.target.value)
+                    changeFilters()
+                  }}
+                />
+              </label>
+
+              <label>
+                Độ khó
+                <select
+                  className="ui-input"
+                  aria-label="Lọc theo độ khó"
+                  value={difficulty}
+                  onChange={(event) => {
+                    setDifficulty(event.target.value as Difficulty | '')
+                    changeFilters()
+                  }}
+                >
+                  <option value="">Tất cả độ khó</option>
+                  <option value="easy">Dễ</option>
+                  <option value="medium">Trung bình</option>
+                  <option value="hard">Khó</option>
+                </select>
+              </label>
+
+              <label>
+                Nguồn
+                <select
+                  className="ui-input"
+                  aria-label="Lọc theo nguồn"
+                  value={source}
+                  onChange={(event) => {
+                    setSource(event.target.value as QuestionSource | '')
+                    changeFilters()
+                  }}
+                >
+                  <option value="">Tất cả nguồn</option>
+                  <option value="manual">Nhập thủ công</option>
+                  <option value="ai">AI</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={!filtered}
+                className="ui-button ui-button-ghost"
+                onClick={reset}
+              >
+                Xóa bộ lọc
+              </button>
+            </div>
           </div>
+          <BlockStatus loading={loading} error={error} onRetry={refresh} />
+          {!loading &&
+            !error &&
+            (questions.length === 0 ? (
+              <LibraryEmpty
+                title={filtered ? 'Không tìm thấy câu hỏi' : 'Chưa có câu hỏi'}
+                description={
+                  filtered
+                    ? 'Thử từ khóa hoặc bộ lọc khác.'
+                    : 'Thêm từng câu hỏi hoặc nhập nhiều câu từ PDF và văn bản.'
+                }
+                onClear={filtered ? reset : undefined}
+              />
+            ) : (
+              <>
+                <div className="library-questions">
+                  {questions.map((question, index) => (
+                    <QuestionCard
+                      key={question.id}
+                      question={question}
+                      number={(meta.page - 1) * meta.pageSize + index + 1}
+                      onEdit={(item) => {
+                        setEditingQuestion(item)
+                        setShowForm(true)
+                      }}
+                      onDelete={setPendingDelete}
+                    />
+                  ))}
+                </div>
+                <LibraryPagination
+                  meta={meta}
+                  onChange={(value) => {
+                    setPage(value)
+                    setLoading(true)
+                  }}
+                />
+              </>
+            ))}
+          <DeleteDialog
+            title="Xóa câu hỏi khỏi ngân hàng?"
+            description="Câu hỏi sẽ bị gỡ khỏi tất cả các đề và lịch sử liên quan. Thao tác này không thể hoàn tác."
+            action="Xóa câu hỏi"
+            preview={pendingDelete?.content}
+            onCancel={() => setPendingDelete(null)}
+            onRemove={() => questionsApi.remove(pendingDelete!.id)}
+            onSuccess={() => {
+              setPendingDelete(null)
+              toast.info('Đã xóa câu hỏi khỏi ngân hàng.')
+              refresh()
+            }}
+          />
         </>
       )}
-
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title="Xóa câu hỏi khỏi ngân hàng?"
-        description="Câu hỏi sẽ bị gỡ khỏi tất cả các đề và lịch sử liên quan. Thao tác này không thể hoàn tác."
-        confirmLabel="Xóa câu hỏi"
-        cancelLabel="Giữ lại"
-        tone="danger"
-        loading={deletingId !== null}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => void confirmDeleteQuestion()}
-      >
-        {pendingDelete && (
-          <p className="ux-confirm-preview">{pendingDelete.content}</p>
-        )}
-      </ConfirmDialog>
     </section>
   )
 }

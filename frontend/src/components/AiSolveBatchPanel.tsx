@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useAiQuota } from '../context/ai-quota'
 import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useEffect, useRef, useState } from 'react'
@@ -404,7 +405,7 @@ export default function AiSolveBatchPanel({
 
   return (
     <section className="ai-batch-panel">
-      <h2>✨ AI giải đề kiểm tra</h2>
+      <h2>Thiết lập lời giải</h2>
 
       {savedSolutionsLoading && (
         <p role="status">Đang tải lời giải AI đã lưu...</p>
@@ -418,7 +419,7 @@ export default function AiSolveBatchPanel({
 
       {!savedSolutionsLoading && savedResultIds.length > 0 && (
         <p className="ai-batch-match">
-          ✓ Đã tải {savedResultIds.length} lời giải AI từ hệ thống.
+          Đã tải {savedResultIds.length} lời giải AI từ hệ thống.
         </p>
       )}
 
@@ -433,6 +434,7 @@ export default function AiSolveBatchPanel({
 
           <select
             id="ai-solve-detail-level"
+            className="ui-input"
             value={detailLevel}
             disabled={running || savedSolutionsLoading}
             onChange={(event) => {
@@ -566,7 +568,7 @@ export default function AiSolveBatchPanel({
           }
           onClick={handleRun}
         >
-          {running ? 'Đang giải...' : '✨ Bắt đầu AI giải'}
+          {running ? 'Đang giải...' : 'Bắt đầu giải'}
         </button>
 
         {running && (
@@ -617,7 +619,7 @@ export default function AiSolveBatchPanel({
                 </h4>
 
                 {result.status === 'insufficient_context' ? (
-                  <p>⚠ AI không đủ dữ kiện để giải câu này.</p>
+                  <p>AI không đủ dữ kiện để giải câu này.</p>
                 ) : (
                   <p>
                     <strong>Đáp án AI đề xuất:</strong>{' '}
@@ -630,15 +632,13 @@ export default function AiSolveBatchPanel({
                 </p>
 
                 {result.matchesSavedAnswer === true && (
-                  <p className="ai-batch-match">
-                    ✓ AI đồng ý với đáp án đã lưu.
-                  </p>
+                  <p className="ai-batch-match">AI đồng ý với đáp án đã lưu.</p>
                 )}
 
                 {result.matchesSavedAnswer === false && (
                   <div className="ai-batch-answer-review">
                     <p className="ai-batch-mismatch">
-                      ⚠ AI đề xuất đáp án khác đáp án đã lưu. Vui lòng kiểm tra
+                      AI đề xuất đáp án khác đáp án đã lưu. Vui lòng kiểm tra
                       trước khi áp dụng.
                     </p>
 
@@ -660,7 +660,7 @@ export default function AiSolveBatchPanel({
                     <div className="ai-batch-save-action">
                       {savedIds.includes(question.id) ? (
                         <p className="ai-batch-match" role="status">
-                          ✓ Đã lưu lời giải thích AI.
+                          Đã lưu lời giải thích AI.
                         </p>
                       ) : (
                         <button
@@ -693,7 +693,7 @@ export default function AiSolveBatchPanel({
           <div className="ai-batch-confirm-content">
             <div className="ai-batch-confirm-heading">
               <span className="ai-batch-confirm-icon" aria-hidden="true">
-                ⚠
+                <TriangleAlert aria-hidden="true" size={22} />
               </span>
 
               <div>

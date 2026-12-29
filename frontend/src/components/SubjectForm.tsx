@@ -31,6 +31,13 @@ export default function SubjectForm({
     event.preventDefault()
     if (loading) return
 
+    const form = event.currentTarget
+    function showErrors(errors: FieldErrors) {
+      setFieldErrors(errors)
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      )
+    }
     setError('')
     setFieldErrors({})
 
@@ -46,7 +53,7 @@ export default function SubjectForm({
     }
 
     if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors)
+      showErrors(errors)
       return
     }
 
@@ -75,8 +82,8 @@ export default function SubjectForm({
           }
         }
 
-        setFieldErrors(errors)
-        setError(err.message)
+        showErrors(errors)
+        if (!Object.keys(errors).length) setError(err.message)
       } else {
         setError(
           err instanceof Error
@@ -90,69 +97,91 @@ export default function SubjectForm({
   }
 
   return (
-    <div className="subject-form-wrapper">
-      <form className="subject-form" onSubmit={handleSubmit} noValidate>
-        <h2>{isEditing ? 'Chỉnh sửa môn học' : 'Tạo môn học mới'}</h2>
-
-        <div className="field">
-          <label htmlFor="subjectName">Tên môn học</label>
-          <input
-            id="subjectName"
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Ví dụ: Mạng máy tính"
-            maxLength={150}
-            disabled={loading}
-            required
-            aria-invalid={Boolean(fieldErrors.name)}
-          />
-          {fieldErrors.name && (
-            <p className="field-error" role="alert">
-              {fieldErrors.name}
-            </p>
-          )}
-        </div>
-
-        <div className="field">
-          <label htmlFor="subjectDescription">Mô tả</label>
-          <textarea
-            id="subjectDescription"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Nhập mô tả môn học (không bắt buộc)"
-            maxLength={2000}
-            rows={4}
-            disabled={loading}
-            aria-invalid={Boolean(fieldErrors.description)}
-          />
-          {fieldErrors.description && (
-            <p className="field-error" role="alert">
-              {fieldErrors.description}
-            </p>
-          )}
-        </div>
-
-        {error && (
-          <p className="status-error" role="alert">
-            {error}
+    <form
+      className="library-form"
+      onSubmit={handleSubmit}
+      aria-busy={loading}
+      noValidate
+    >
+      <div className="field">
+        <label htmlFor="subjectName">Tên môn học</label>
+        <input
+          id="subjectName"
+          className="ui-input"
+          aria-describedby={fieldErrors.name ? 'subject-name-error' : undefined}
+          type="text"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+            setFieldErrors({ ...fieldErrors, name: undefined })
+          }}
+          placeholder="Ví dụ: Mạng máy tính"
+          maxLength={150}
+          disabled={loading}
+          required
+          aria-invalid={Boolean(fieldErrors.name)}
+        />
+        {fieldErrors.name && (
+          <p id="subject-name-error" className="field-error" role="alert">
+            {fieldErrors.name}
           </p>
         )}
+      </div>
 
-        <div className="subject-form-actions">
-          <button type="button" onClick={onCancel} disabled={loading}>
-            Hủy
-          </button>
+      <div className="field">
+        <label htmlFor="subjectDescription">Mô tả</label>
+        <textarea
+          id="subjectDescription"
+          className="ui-input"
+          aria-describedby={
+            fieldErrors.description ? 'subject-description-error' : undefined
+          }
+          value={description}
+          onChange={(event) => {
+            setDescription(event.target.value)
+            setFieldErrors({ ...fieldErrors, description: undefined })
+          }}
+          placeholder="Nhập mô tả môn học (không bắt buộc)"
+          maxLength={2000}
+          rows={4}
+          disabled={loading}
+          aria-invalid={Boolean(fieldErrors.description)}
+        />
+        {fieldErrors.description && (
+          <p
+            id="subject-description-error"
+            className="field-error"
+            role="alert"
+          >
+            {fieldErrors.description}
+          </p>
+        )}
+      </div>
 
-          <button type="submit" disabled={loading}>
-            {loading
-              ? 'Đang lưu...'
-              : isEditing
-                ? 'Lưu thay đổi'
-                : 'Tạo môn học'}
-          </button>
-        </div>
-      </form>
-    </div>
+      {error && (
+        <p className="status-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="library-actions">
+        <button
+          className="ui-button ui-button-ghost"
+          type="button"
+          onClick={onCancel}
+          disabled={loading}
+        >
+          Hủy
+        </button>
+
+        <button
+          className="ui-button ui-button-primary"
+          type="submit"
+          disabled={loading}
+        >
+          {loading ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo môn học'}
+        </button>
+      </div>
+    </form>
   )
 }
