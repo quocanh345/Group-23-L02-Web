@@ -24,6 +24,7 @@ interface PdfTextInputProps {
   maxCharacters?: number
   disabled?: boolean
   onReadingChange?: (reading: boolean) => void
+  variant?: 'questions' | 'document'
 }
 
 export default function PdfTextInput({
@@ -31,6 +32,7 @@ export default function PdfTextInput({
   maxCharacters = 50000,
   disabled = false,
   onReadingChange,
+  variant = 'questions',
 }: PdfTextInputProps) {
   const [reading, setReading] = useState(false)
 
@@ -38,13 +40,15 @@ export default function PdfTextInput({
 
   const [message, setMessage] = useState('')
 
-  const [fileName, setFileName] = useState('')
+  const documentMode = variant === 'document'
 
   const [dragging, setDragging] = useState(false)
 
   const [columns, setColumns] = useState<PdfLayoutMode>('auto')
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+  const fileName = selectedFile?.name
 
   const [pdfResult, setPdfResult] = useState<PdfTextResult | null>(null)
 
@@ -77,14 +81,14 @@ export default function PdfTextInput({
     onReadingChange?.(true)
 
     setError('')
-    setMessage('')
     setProgress(null)
-
-    if (!retry) {
-      setSelectedFile(file)
-      setPageColumns({})
-      setPdfResult(null)
-      setFileName('')
+    if (!documentMode) {
+      setMessage('')
+      if (!retry) {
+        setSelectedFile(file)
+        setPageColumns({})
+        setPdfResult(null)
+      }
     }
 
     try {
@@ -97,8 +101,8 @@ export default function PdfTextInput({
 
       controller.signal.throwIfAborted()
 
-      setPdfResult(result)
-      setFileName(file.name)
+      // Form nhập câu hỏi vẫn cần bố cục để thử lại nếu không phân tích được.
+      if (!documentMode) setPdfResult(result)
 
       const accepted = await onExtract(result, file, controller.signal)
 
@@ -106,6 +110,12 @@ export default function PdfTextInput({
 
       if (!accepted) {
         return
+      }
+
+      if (documentMode) {
+        setSelectedFile(file)
+        setPdfResult(result)
+        if (!retry) setPageColumns({})
       }
 
       const reviewPages = result.pages
@@ -181,111 +191,118 @@ export default function PdfTextInput({
   }
 
   return (
-    <section className="pdf-input">
-      <div className="pdf-input-heading">
-        <div>
-          <h3>Nhập tài liệu PDF</h3>
-
-          <p>Chọn file PDF để tự động nhận dạng bố cục và phân tích câu hỏi.</p>
+    <section className="pdf-input" aria-label="Nhập tài liệu PDF">
+      {!documentMode && (
+        <div className="pdf-input-heading">
+          <div>
+            <h3>Nhập tài liệu PDF</h3>
+            <p>
+              Chọn file PDF để tự động nhận dạng bố cục và phân tích câu hỏi.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="pdf-layout-options">
-        <details>
-          <summary>Tùy chọn nâng cao</summary>
+      {(!documentMode || pdfResult) && (
+        <div className="pdf-layout-options">
+          <details>
+            <summary>Tùy chọn nâng cao</summary>
 
-          <label>
-            Bố cục mặc định
-            <select
-              value={columns}
-              disabled={disabled || reading}
-              onChange={(event) => {
-                const value = event.target.value
+            <label>
+              Bố cục mặc định
+              <select
+                value={columns}
+                disabled={disabled || reading}
+                onChange={(event) => {
+                  const value = event.target.value
 
-                setColumns(
-                  value === 'auto' ? 'auto' : (Number(value) as PdfColumnCount),
-                )
+                  setColumns(
+                    value === 'auto'
+                      ? 'auto'
+                      : (Number(value) as PdfColumnCount),
+                  )
 
-                setPageColumns({})
-              }}
-            >
-              <option value="auto">Tự động nhận dạng</option>
-              <option value="1">1 cột</option>
-              <option value="2">2 cột</option>
-              <option value="3">3 cột</option>
-            </select>
-          </label>
+                  setPageColumns({})
+                }}
+              >
+                <option value="auto">Tự động nhận dạng</option>
+                <option value="1">1 cột</option>
+                <option value="2">2 cột</option>
+                <option value="3">3 cột</option>
+              </select>
+            </label>
 
-          {pdfResult?.pages.map((page) => (
-            <div key={page.page}>
-              <label>
-                Trang {page.page}
-                {page.ocrError
-                  ? ' — Lỗi OCR'
-                  : page.lines.length === 0
-                    ? ' — Không có chữ'
-                    : ` — ${page.count} cột`}
-                {page.source === 'ocr' && !page.ocrError
-                  ? ` — OCR${typeof page.ocrConfidence === 'number' ? ` (${page.ocrConfidence}%)` : ''}`
-                  : ''}
-                {page.lowConfidence ? ' — Độ tin cậy thấp' : ''}
-                {page.review &&
-                !page.lowConfidence &&
-                !page.ocrError &&
-                page.lines.length > 0
-                  ? ' — Nên kiểm tra'
-                  : ''}
-                <select
-                  value={pageColumns[page.page] ?? 'default'}
-                  disabled={disabled || reading || page.lines.length === 0}
-                  onChange={(event) => {
-                    const value = event.target.value
+            {pdfResult?.pages.map((page) => (
+              <div key={page.page}>
+                <label>
+                  Trang {page.page}
+                  {page.ocrError
+                    ? ' — Lỗi OCR'
+                    : page.lines.length === 0
+                      ? ' — Không có chữ'
+                      : ` — ${page.count} cột`}
+                  {page.source === 'ocr' && !page.ocrError
+                    ? ` — OCR${typeof page.ocrConfidence === 'number' ? ` (${page.ocrConfidence}%)` : ''}`
+                    : ''}
+                  {page.lowConfidence ? ' — Độ tin cậy thấp' : ''}
+                  {page.review &&
+                  !page.lowConfidence &&
+                  !page.ocrError &&
+                  page.lines.length > 0
+                    ? ' — Nên kiểm tra'
+                    : ''}
+                  <select
+                    value={pageColumns[page.page] ?? 'default'}
+                    disabled={disabled || reading || page.lines.length === 0}
+                    onChange={(event) => {
+                      const value = event.target.value
 
-                    setPageColumns((current) => {
-                      const updated = { ...current }
+                      setPageColumns((current) => {
+                        const updated = { ...current }
 
-                      if (value === 'default') {
-                        delete updated[page.page]
-                      } else {
-                        updated[page.page] = Number(value) as PdfColumnCount
-                      }
+                        if (value === 'default') {
+                          delete updated[page.page]
+                        } else {
+                          updated[page.page] = Number(value) as PdfColumnCount
+                        }
 
-                      return updated
-                    })
-                  }}
-                >
-                  <option value="default">Theo mặc định</option>
-                  <option value="1">1 cột</option>
-                  <option value="2">2 cột</option>
-                  <option value="3">3 cột</option>
-                </select>
-              </label>
+                        return updated
+                      })
+                    }}
+                  >
+                    <option value="default">Theo mặc định</option>
+                    <option value="1">1 cột</option>
+                    <option value="2">2 cột</option>
+                    <option value="3">3 cột</option>
+                  </select>
+                </label>
 
-              {page.lines.length > 0 && (
-                <details>
-                  <summary>Xem thứ tự đọc</summary>
+                {page.lines.length > 0 && (
+                  <details>
+                    <summary>Xem thứ tự đọc</summary>
 
-                  <pre style={{ whiteSpace: 'pre-wrap' }}>
-                    {page.lines
-                      .map((line) => `[Cột ${line.column}] ${line.text}`)
-                      .join('\n')}
-                  </pre>
-                </details>
-              )}
-            </div>
-          ))}
+                    <pre style={{ whiteSpace: 'pre-wrap' }}>
+                      {page.lines
+                        .map((line) => `[Cột ${line.column}] ${line.text}`)
+                        .join('\n')}
+                    </pre>
+                  </details>
+                )}
+              </div>
+            ))}
 
-          {selectedFile && (
-            <button
-              type="button"
-              disabled={disabled || reading}
-              onClick={() => void handleFile(selectedFile, true)}
-            >
-              Đọc và phân tích lại
-            </button>
-          )}
-        </details>
-      </div>
+            {selectedFile && (
+              <button
+                type="button"
+                disabled={disabled || reading}
+                onClick={() => void handleFile(selectedFile, true)}
+              >
+                {documentMode ? 'Đọc lại PDF' : 'Đọc và phân tích lại'}
+              </button>
+            )}
+          </details>
+        </div>
+      )}
 
       <input
         ref={inputRef}
@@ -305,7 +322,13 @@ export default function PdfTextInput({
             setDragging(true)
           }
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(event) => {
+          if (!(
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ))
+            setDragging(false)
+        }}
         onDrop={handleDrop}
       >
         <div className="pdf-file-icon" aria-hidden="true">
@@ -340,7 +363,11 @@ export default function PdfTextInput({
         {!reading && (
           <button
             type="button"
-            className="pdf-select-button"
+            className={
+              documentMode
+                ? 'ui-button ui-button-secondary pdf-select-button'
+                : 'pdf-select-button'
+            }
             disabled={disabled}
             onClick={() => inputRef.current?.click()}
           >
@@ -354,7 +381,9 @@ export default function PdfTextInput({
           <div className="pdf-progress-heading">
             <span role="status">
               {progress?.percentage === 100
-                ? 'Đang phân tích câu hỏi...'
+                ? documentMode
+                  ? 'Đã đọc xong tài liệu.'
+                  : 'Đang phân tích câu hỏi...'
                 : progress?.detail
                   ? progress.detail
                   : progress
@@ -365,7 +394,11 @@ export default function PdfTextInput({
             <strong>{progress?.percentage ?? 0}%</strong>
           </div>
 
-          <progress max={100} value={progress?.percentage ?? 0} />
+          <progress
+            aria-label="Tiến độ đọc PDF"
+            max={100}
+            value={progress?.percentage ?? 0}
+          />
 
           <button
             type="button"
@@ -399,7 +432,7 @@ export default function PdfTextInput({
         </p>
       )}
 
-      {message && (
+      {message && !reading && !error && (
         <p className="pdf-input-message" role="status">
           {message}
         </p>

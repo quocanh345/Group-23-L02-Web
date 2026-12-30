@@ -1,4 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ChevronRight,
+  ListChecks,
+  Link2,
+  Sparkles,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import {
+  LibraryBack,
+  LibraryDialog,
+  LibraryEmpty,
+  LibraryPagination,
+  DeleteDialog,
+  SetKind,
+} from '../components/Library'
+import BlockStatus from '../components/BlockStatus'
+import { useToast } from '../context/toast-context'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { questionSetsApi, type QuestionSetSort } from '../api/questionSets'
 import QuestionSetForm from '../components/QuestionSetForm'
@@ -15,6 +35,7 @@ export default function QuestionSetsPage() {
   const { id } = useParams<{ id: string }>()
   const subjectId = Number(id)
 
+  const toast = useToast()
   const [sets, setSets] = useState<QuestionSetSummary[]>([])
 
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -29,21 +50,12 @@ export default function QuestionSetsPage() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [deleteError, setDeleteError] = useState('')
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [pending, setPending] = useState<QuestionSetSummary | null>(null)
   const [retryKey, setRetryKey] = useState(0)
-  const [showForm, setShowForm] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [editingSet, setEditingSet] = useState<QuestionSet | null>(null)
   const [editingLoadingId, setEditingLoadingId] = useState<number | null>(null)
   const [editError, setEditError] = useState('')
-  const formRef = useRef<HTMLDivElement>(null)
-
-  // Form nằm ở đầu trang: mở form (hoặc đổi đề đang sửa) thì cuộn tới form
-  useEffect(() => {
-    if (showForm) {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [showForm, editingSet])
 
   useEffect(() => {
     if (!Number.isSafeInteger(subjectId) || subjectId <= 0) return
@@ -92,6 +104,7 @@ export default function QuestionSetsPage() {
 
   function changeFilters() {
     setPage(1)
+    setLoading(true)
   }
 
   async function handleEdit(set: QuestionSetSummary) {
@@ -104,7 +117,6 @@ export default function QuestionSetsPage() {
       const response = await questionSetsApi.getById(set.id)
 
       setEditingSet(response.data)
-      setShowForm(true)
     } catch (err) {
       setEditError(
         err instanceof Error
@@ -116,249 +128,213 @@ export default function QuestionSetsPage() {
     }
   }
 
-  function handleCancelForm() {
-    setShowForm(false)
-    setEditingSet(null)
-  }
-
-  function handleFormSuccess() {
-    // Tạo mới thì về trang 1 để thấy đề vừa tạo; sửa thì giữ trang đang xem
-    if (!editingSet) setPage(1)
-
-    setShowForm(false)
-    setEditingSet(null)
-
+  if (!Number.isSafeInteger(subjectId) || subjectId <= 0)
+    return <p role="alert">Mã môn học không hợp lệ.</p>
+  function refresh() {
     setLoading(true)
     setRetryKey((value) => value + 1)
   }
-
-  async function handleDelete(set: QuestionSetSummary) {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa đề "${set.title}"?\n\n` +
-        'Các lượt làm đề này cũng sẽ bị xóa. ' +
-        'Câu hỏi trong ngân hàng vẫn được giữ lại.',
-    )
-
-    if (!confirmed) return
-
-    setDeletingId(set.id)
-    setDeleteError('')
-
-    try {
-      await questionSetsApi.remove(set.id)
-      setPage(1)
-      setLoading(true)
-      setRetryKey((value) => value + 1)
-    } catch (err) {
-      setDeleteError(
-        err instanceof Error ? err.message : 'Không thể xóa đề kiểm tra.',
-      )
-    } finally {
-      setDeletingId(null)
-    }
-  }
-
-  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE))
-
-  if (!Number.isSafeInteger(subjectId) || subjectId <= 0) {
-    return <p role="alert">Mã môn học không hợp lệ.</p>
-  }
-
   return (
-    <section className="subjects-page question-sets-page">
-      <Link to={`/subjects/${subjectId}`}>← Quay lại chi tiết môn học</Link>
-
-      <header className="question-sets-heading">
+    <section className="study-page library">
+      <LibraryBack to={`/subjects/${subjectId}`}>Chi tiết môn học</LibraryBack>
+      <header className="study-title">
         <div>
           <h1>Danh sách đề kiểm tra</h1>
-          <p>Quản lý các đề kiểm tra của môn học.</p>
+          <p>Mở một đề để xem nội dung, luyện tập hoặc chia sẻ.</p>
         </div>
-
-        <Link
-          className="question-set-create-button"
-          to={`/exams/manual?subjectId=${subjectId}`}
+        <button
+          type="button"
+          className="ui-button ui-button-primary"
+          aria-haspopup="dialog"
+          onClick={() => setChoosing(true)}
         >
-          + Tạo đề
-        </Link>
+          <Plus size={18} aria-hidden="true" />
+          Tạo đề
+        </button>
       </header>
-
+      {choosing && (
+        <LibraryDialog
+          title="Chọn cách tạo đề"
+          onClose={() => setChoosing(false)}
+        >
+          <div className="library-methods">
+            {' '}
+            <Link to={`/exams/manual?subjectId=${subjectId}`}>
+              <ListChecks aria-hidden="true" />
+              <span>
+                <strong>Tạo đề thủ công</strong>
+                <small>Tự chọn câu hỏi từ ngân hàng của môn học.</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+            <Link to={`/exams/ai?mode=document&subjectId=${subjectId}`}>
+              <Sparkles aria-hidden="true" />
+              <span>
+                <strong>Tạo đề tự động</strong>
+                <small>Tạo câu hỏi từ tài liệu hoặc ôn lại các câu sai.</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          </div>
+        </LibraryDialog>
+      )}
+      {editingSet && (
+        <LibraryDialog
+          wide
+          title="Chỉnh sửa đề"
+          onClose={() => setEditingSet(null)}
+        >
+          <QuestionSetForm
+            subjectId={subjectId}
+            question={editingSet}
+            onSuccess={() => {
+              setEditingSet(null)
+              toast.success('Đã cập nhật đề kiểm tra.')
+              refresh()
+            }}
+            onCancel={() => setEditingSet(null)}
+          />
+        </LibraryDialog>
+      )}
+      <div className="library-toolbar" tabIndex={-1}>
+        <select
+          className="ui-input"
+          id="question-set-type"
+          aria-label="Lọc theo loại đề"
+          value={type}
+          onChange={(event) => {
+            setType(event.target.value as QuestionSetType | '')
+            changeFilters()
+          }}
+        >
+          <option value="">Tất cả loại đề</option>
+          <option value="manual">Thủ công</option>
+          <option value="ai">AI</option>
+          <option value="review">Ôn tập</option>
+        </select>
+        <select
+          className="ui-input"
+          id="question-set-sort"
+          aria-label="Sắp xếp đề"
+          value={sort}
+          onChange={(event) => {
+            setSort(event.target.value as QuestionSetSort)
+            changeFilters()
+          }}
+        >
+          <option value="-createdAt">Mới nhất</option>
+          <option value="createdAt">Cũ nhất</option>
+          <option value="title">Tên A–Z</option>
+          <option value="-title">Tên Z–A</option>
+        </select>
+        <span className="library-total" role="status">
+          {!loading && !error && `${meta.total} đề`}
+        </span>
+      </div>
       {editError && (
-        <p className="status-error" role="alert">
+        <p role="alert" className="status-error">
           {editError}
         </p>
       )}
-
-      <div ref={formRef}>
-        {showForm && (
-          <QuestionSetForm
-            key={editingSet?.id ?? 'new'}
-            subjectId={subjectId}
-            question={editingSet}
-            onSuccess={handleFormSuccess}
-            onCancel={handleCancelForm}
+      <BlockStatus loading={loading} error={error} onRetry={refresh} />
+      {!loading &&
+        !error &&
+        (sets.length === 0 ? (
+          <LibraryEmpty
+            title={type ? 'Không tìm thấy đề phù hợp' : 'Chưa có đề kiểm tra'}
+            description={
+              type
+                ? 'Thử chọn loại đề khác.'
+                : 'Chọn “Tạo đề” để dùng câu hỏi trong ngân hàng hoặc tạo đề tự động.'
+            }
+            onClear={
+              type
+                ? () => {
+                    setType('')
+                    changeFilters()
+                  }
+                : undefined
+            }
           />
-        )}
-      </div>
-
-      <div className="question-sets-filters">
-        <div className="question-sets-filter-field">
-          <label htmlFor="question-set-type">Loại đề</label>
-          <select
-            id="question-set-type"
-            aria-label="Lọc theo loại đề"
-            value={type}
-            onChange={(event) => {
-              setType(event.target.value as QuestionSetType | '')
-              changeFilters()
-            }}
-          >
-            <option value="">Tất cả loại đề</option>
-            <option value="manual">Thủ công</option>
-            <option value="ai">AI</option>
-            <option value="review">Ôn tập</option>
-          </select>
-        </div>
-
-        <div className="question-sets-filter-field">
-          <label htmlFor="question-set-sort">Sắp xếp</label>
-          <select
-            id="question-set-sort"
-            aria-label="Sắp xếp đề"
-            value={sort}
-            onChange={(event) => {
-              setSort(event.target.value as QuestionSetSort)
-              changeFilters()
-            }}
-          >
-            <option value="-createdAt">Mới nhất</option>
-            <option value="createdAt">Cũ nhất</option>
-            <option value="title">Tên A–Z</option>
-            <option value="-title">Tên Z–A</option>
-          </select>
-        </div>
-      </div>
-
-      {deleteError && (
-        <p className="status-error" role="alert">
-          {deleteError}
-        </p>
-      )}
-
-      {loading ? (
-        <p role="status">Đang tải danh sách đề...</p>
-      ) : error ? (
-        <div role="alert">
-          <p>{error}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true)
-              setRetryKey((value) => value + 1)
-            }}
-          >
-            Thử lại
-          </button>
-        </div>
-      ) : sets.length === 0 ? (
-        <div className="subjects-empty question-sets-empty">
-          <span className="question-sets-empty-icon" aria-hidden="true">
-            📋
-          </span>
-
-          <h2>Chưa có đề kiểm tra</h2>
-
-          <p>
-            {type
-              ? 'Chưa có đề thuộc loại đã chọn.'
-              : 'Môn học này chưa có đề kiểm tra nào.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          <p>Tổng số đề: {meta.total}</p>
-
-          <div className="question-sets-list">
-            {sets.map((set) => (
-              <article className="question-set-card" key={set.id}>
-                <div>
-                  <div className="question-set-card-title-row">
-                    <h2>{set.title}</h2>
-                    {set.shareCode && (
-                      <span className="question-set-shared-badge">
-                        Đang chia sẻ
-                      </span>
-                    )}
+        ) : (
+          <>
+            <div className="library-sets">
+              {sets.map((set) => (
+                <article className="ui-card library-set" key={set.id}>
+                  <SetKind type={set.type} iconOnly />
+                  <div className="library-set-info">
+                    <h2>
+                      <Link to={`/question-sets/${set.id}`}>{set.title}</Link>
+                    </h2>
+                    <div className="library-meta">
+                      <SetKind type={set.type} />
+                      <span>{set.questionCount} câu hỏi</span>
+                      <time dateTime={set.createdAt}>
+                        {new Date(set.createdAt).toLocaleDateString('vi-VN')}
+                      </time>
+                      {set.shareCode && (
+                        <span className="library-tag green">
+                          <Link2 size={15} aria-hidden="true" />
+                          Đang chia sẻ
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p>
-                    Loại đề:{' '}
-                    {set.type === 'manual'
-                      ? 'Thủ công'
-                      : set.type === 'ai'
-                        ? 'AI'
-                        : 'Ôn tập'}
-                  </p>
-                  <p>Số câu hỏi: {set.questionCount}</p>
-                </div>
-
-                <div className="question-set-actions">
-                  <Link
-                    className="question-set-detail-link"
-                    to={`/question-sets/${set.id}`}
-                  >
-                    Xem chi tiết
-                  </Link>
-
-                  <button
-                    className="question-set-edit-button"
-                    type="button"
-                    disabled={editingLoadingId !== null || deletingId !== null}
-                    onClick={() => void handleEdit(set)}
-                  >
-                    {editingLoadingId === set.id ? 'Đang tải...' : 'Sửa'}
-                  </button>
-
-                  <button
-                    className="question-set-delete-button"
-                    type="button"
-                    disabled={deletingId !== null}
-                    onClick={() => void handleDelete(set)}
-                  >
-                    {deletingId === set.id ? 'Đang xóa...' : 'Xóa'}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <div className="subjects-pagination">
-            <button
-              type="button"
-              disabled={page <= 1 || deletingId !== null}
-              onClick={() => {
-                setPage((value) => value - 1)
+                  <div className="library-actions">
+                    <button
+                      className="app-icon-btn"
+                      type="button"
+                      title="Sửa đề"
+                      aria-label={`Sửa đề ${set.title}`}
+                      disabled={editingLoadingId !== null}
+                      onClick={() => void handleEdit(set)}
+                    >
+                      <Pencil size={18} aria-hidden="true" />
+                    </button>
+                    <button
+                      className="app-icon-btn library-delete"
+                      type="button"
+                      title="Xóa đề"
+                      aria-label={`Xóa đề ${set.title}`}
+                      disabled={editingLoadingId !== null}
+                      onClick={() => setPending(set)}
+                    >
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                    <Link
+                      className="ui-button ui-button-secondary"
+                      to={`/question-sets/${set.id}`}
+                      aria-label={`Xem đề ${set.title}`}
+                    >
+                      {editingLoadingId === set.id ? 'Đang tải…' : 'Xem đề'}
+                      <ArrowRight size={17} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <LibraryPagination
+              meta={meta}
+              onChange={(page) => {
+                setPage(page)
                 setLoading(true)
               }}
-            >
-              Trang trước
-            </button>
-
-            <span>
-              Trang {meta.page} / {totalPages}
-            </span>
-
-            <button
-              type="button"
-              disabled={page >= totalPages || deletingId !== null}
-              onClick={() => {
-                setPage((value) => value + 1)
-                setLoading(true)
-              }}
-            >
-              Trang sau
-            </button>
-          </div>
-        </>
-      )}
+            />
+          </>
+        ))}
+      <DeleteDialog
+        title="Xóa đề kiểm tra?"
+        description="Các lượt làm đề này cũng sẽ bị xóa. Câu hỏi trong ngân hàng vẫn được giữ lại."
+        preview={pending?.title}
+        action="Xóa đề"
+        onCancel={() => setPending(null)}
+        onRemove={() => questionSetsApi.remove(pending!.id)}
+        onSuccess={() => {
+          setPending(null)
+          toast.info('Đã xóa đề kiểm tra.')
+          refresh()
+        }}
+      />
     </section>
   )
 }

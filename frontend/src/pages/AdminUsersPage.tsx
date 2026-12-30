@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
 import type { Role, User, UserStatus } from '../api/types'
+import ConfirmDialog from '../components/ConfirmDialog'
 import UserStatusDialog from '../components/admin/UserStatusDialog'
 import { useAuth } from '../context/auth-context'
 
@@ -9,6 +10,10 @@ const PAGE_SIZE = 10
 
 type RoleFilter = Role | ''
 type StatusFilter = UserStatus | ''
+type RoleChangeTarget = {
+  user: User
+  nextRole: Role
+}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -66,6 +71,8 @@ export default function AdminUsersPage() {
   const [savingUserId, setSavingUserId] = useState<number | null>(null)
   // Tài khoản đang mở hộp xác nhận khóa/mở khóa
   const [statusTarget, setStatusTarget] = useState<User | null>(null)
+  // Tài khoản đang mở hộp xác nhận đổi vai trò
+  const [roleTarget, setRoleTarget] = useState<RoleChangeTarget | null>(null)
   // Chặn bấm lặp ngay lập tức, kể cả khi state chưa kịp cập nhật
   const statusSavingRef = useRef(false)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -134,7 +141,7 @@ export default function AdminUsersPage() {
     setRefreshKey((current) => current + 1)
   }
 
-  async function handleChangeRole(target: User) {
+  function openRoleDialog(target: User) {
     setMessage('')
     setActionError('')
 
@@ -146,22 +153,23 @@ export default function AdminUsersPage() {
     }
 
     const nextRole: Role = target.role === 'admin' ? 'learner' : 'admin'
+    setRoleTarget({ user: target, nextRole })
+  }
 
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn đổi vai trò của ${target.fullName} ` +
-        `từ ${target.role} sang ${nextRole} không?`,
-    )
+  async function handleConfirmRole() {
+    const target = roleTarget
+    if (!target || savingUserId !== null) return
 
-    if (!confirmed) return
-
-    setSavingUserId(target.id)
+    setSavingUserId(target.user.id)
 
     try {
-      await adminApi.updateUserRole(target.id, {
-        role: nextRole,
+      await adminApi.updateUserRole(target.user.id, {
+        role: target.nextRole,
       })
 
-      setMessage(`Đã đổi vai trò của ${target.fullName} thành ${nextRole}.`)
+      setMessage(
+        `Đã đổi vai trò của ${target.user.fullName} thành ${target.nextRole}.`,
+      )
 
       // Tải lại danh sách từ backend
       reloadUsers()
@@ -180,6 +188,7 @@ export default function AdminUsersPage() {
       }
     } finally {
       setSavingUserId(null)
+      setRoleTarget(null)
     }
   }
 
@@ -375,7 +384,7 @@ export default function AdminUsersPage() {
                                 user.id === currentUser?.id ||
                                 savingUserId !== null
                               }
-                              onClick={() => void handleChangeRole(user)}
+                              onClick={() => openRoleDialog(user)}
                             >
                               {user.id === currentUser?.id
                                 ? 'Tài khoản của bạn'
@@ -438,6 +447,23 @@ export default function AdminUsersPage() {
         saving={statusTarget !== null && savingUserId === statusTarget.id}
         onConfirm={() => void handleConfirmStatus()}
         onCancel={() => setStatusTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={roleTarget !== null}
+        title="Đổi vai trò tài khoản?"
+        description={
+          roleTarget
+            ? `Bạn có chắc muốn đổi vai trò của ${roleTarget.user.fullName} từ ${roleTarget.user.role} sang ${roleTarget.nextRole} không?`
+            : undefined
+        }
+        confirmLabel={
+          roleTarget ? `Đổi thành ${roleTarget.nextRole}` : 'Đổi vai trò'
+        }
+        cancelLabel="Giữ nguyên"
+        loading={roleTarget !== null && savingUserId === roleTarget.user.id}
+        onCancel={() => setRoleTarget(null)}
+        onConfirm={() => void handleConfirmRole()}
       />
     </section>
   )

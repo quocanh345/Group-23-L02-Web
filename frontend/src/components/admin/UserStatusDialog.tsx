@@ -18,6 +18,8 @@ export default function UserStatusDialog({
   onCancel,
 }: UserStatusDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const initialFocusRef = useRef<HTMLButtonElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -25,10 +27,36 @@ export default function UserStatusDialog({
     if (!dialog) return
 
     if (target && !dialog.open) {
+      const activeElement = document.activeElement
+      previousFocusRef.current =
+        activeElement instanceof HTMLElement ? activeElement : null
       dialog.showModal()
     } else if (!target && dialog.open) {
       dialog.close()
+      const focusTarget = previousFocusRef.current
+      previousFocusRef.current = null
+      if (focusTarget && document.contains(focusTarget)) {
+        focusTarget.focus()
+      }
     }
+  }, [target])
+
+  useEffect(
+    () => () => {
+      const dialog = dialogRef.current
+      if (dialog?.open) dialog.close()
+
+      const focusTarget = previousFocusRef.current
+      previousFocusRef.current = null
+      if (focusTarget && document.contains(focusTarget)) {
+        focusTarget.focus()
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (target) initialFocusRef.current?.focus()
   }, [target])
 
   const locking = target?.status !== 'locked'
@@ -90,7 +118,12 @@ export default function UserStatusDialog({
           </div>
 
           <div className="admin-status-dialog-actions">
-            <button type="button" disabled={saving} onClick={onCancel}>
+            <button
+              ref={initialFocusRef}
+              type="button"
+              disabled={saving}
+              onClick={onCancel}
+            >
               Hủy
             </button>
 

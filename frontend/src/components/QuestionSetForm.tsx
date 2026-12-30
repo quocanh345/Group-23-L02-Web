@@ -1,17 +1,15 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { questionsApi } from '../api/questions'
-import { questionSetsApi } from '../api/questionSets'
-import type { Difficulty, Question, QuestionSet } from '../api/types'
+import type { Difficulty, QuestionSet } from '../api/types'
+import {
+  MAX_SET_QUESTIONS,
+  useQuestionSetForm,
+} from '../hooks/useQuestionSetForm'
 
 interface QuestionSetFormProps {
   subjectId: number
-  question?: QuestionSet | null
+  question: QuestionSet
   onSuccess: () => void
   onCancel: () => void
 }
-
-const PAGE_SIZE = 20
 
 export default function QuestionSetForm({
   subjectId,
@@ -19,179 +17,60 @@ export default function QuestionSetForm({
   onSuccess,
   onCancel,
 }: QuestionSetFormProps) {
-  const [title, setTitle] = useState(question?.title ?? '')
-  const [availableQuestions, setAvailableQuestions] = useState<Question[]>([])
-  const [questionCache, setQuestionCache] = useState<Map<number, Question>>(
-    () => new Map((question?.questions ?? []).map((item) => [item.id, item])),
-  )
-
-  const [selectedIds, setSelectedIds] = useState<number[]>(
-    question?.questions
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((item) => item.id) ?? [],
-  )
-
-  const [page, setPage] = useState(1)
-  const [topic, setTopic] = useState('')
-  const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
-  const [total, setTotal] = useState(0)
-  const [loadingQuestions, setLoadingQuestions] = useState(true)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  const isEditing = Boolean(question)
-
-  useEffect(() => {
-    let active = true
-
-    const timer = setTimeout(
-      () => {
-        questionsApi
-          .getAll(subjectId, {
-            page,
-            pageSize: PAGE_SIZE,
-            sort: '-createdAt',
-            topic: topic || undefined,
-            difficulty: difficulty || undefined,
-          })
-          .then((response) => {
-            if (!active) return
-
-            setAvailableQuestions(response.data)
-
-            setQuestionCache((current) => {
-              const next = new Map(current)
-
-              response.data.forEach((item) => {
-                next.set(item.id, item)
-              })
-
-              return next
-            })
-
-            setTotal(response.meta.total)
-            setLoadingQuestions(false)
-          })
-          .catch((err: unknown) => {
-            if (!active) return
-
-            setError(
-              err instanceof Error
-                ? err.message
-                : 'Không thể tải ngân hàng câu hỏi.',
-            )
-            setLoadingQuestions(false)
-          })
-      },
-      topic ? 350 : 0,
-    )
-
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [subjectId, page, topic, difficulty])
-
-  function toggleQuestion(id: number) {
-    setSelectedIds((current) => {
-      if (current.includes(id)) {
-        return current.filter((item) => item !== id)
-      }
-
-      if (current.length >= 200) return current
-
-      return [...current, id]
-    })
-  }
-
-  function moveQuestion(index: number, direction: -1 | 1) {
-    setSelectedIds((current) => {
-      const nextIndex = index + direction
-
-      if (nextIndex < 0 || nextIndex >= current.length) {
-        return current
-      }
-
-      const next = [...current]
-      ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
-
-      return next
-    })
-  }
-
-  function validateForm(): boolean {
-    if (!title.trim()) {
-      setError('Vui lòng nhập tên đề kiểm tra.')
-      return false
-    }
-
-    if (title.trim().length > 200) {
-      setError('Tên đề không được vượt quá 200 ký tự.')
-      return false
-    }
-
-    if (selectedIds.length < 1 || selectedIds.length > 200) {
-      setError('Vui lòng chọn từ 1 đến 200 câu hỏi.')
-      return false
-    }
-
-    setError('')
-    return true
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    if (loading || !validateForm()) return
-
-    setLoading(true)
-
-    try {
-      const data = {
-        title: title.trim(),
-        questionIds: selectedIds,
-      }
-
-      if (question) {
-        await questionSetsApi.update(question.id, data)
-      } else {
-        await questionSetsApi.create(subjectId, data)
-      }
-
-      onSuccess()
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Không thể lưu đề kiểm tra.',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-
-  const questionMap = questionCache
+  const {
+    title,
+    changeTitle,
+    availableQuestions,
+    selected,
+    selectedIds,
+    toggleQuestion,
+    moveQuestion,
+    page,
+    pageSize,
+    total,
+    changePage,
+    topic,
+    difficulty,
+    filter,
+    loadingQuestions,
+    loadError,
+    reload,
+    loading,
+    error,
+    handleSubmit,
+  } = useQuestionSetForm({ subjectId, question, onSuccess })
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <form className="question-set-form" onSubmit={handleSubmit} noValidate>
-      <h2>{isEditing ? 'Chỉnh sửa đề' : 'Tạo đề kiểm tra'}</h2>
-
-      <div>
-        <label htmlFor="question-set-title">Tên đề kiểm tra *</label>
-        <input
-          id="question-set-title"
-          type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          maxLength={200}
-          placeholder="Ví dụ: Đề ôn tập chương 1"
-        />
+    <form
+      className="question-set-form"
+      aria-busy={loading}
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      <div className="exam-fields">
+        <div>
+          <label htmlFor="question-set-title">Tên đề kiểm tra *</label>
+          <input
+            id="question-set-title"
+            required
+            disabled={loading}
+            aria-invalid={!!error && !title.trim()}
+            aria-describedby={error ? 'set-form-error' : undefined}
+            type="text"
+            value={title}
+            onChange={(event) => changeTitle(event.target.value)}
+            maxLength={200}
+            placeholder="Ví dụ: Đề ôn tập chương 1"
+          />
+        </div>
       </div>
 
       <div>
         <h3>Chọn câu hỏi từ ngân hàng</h3>
-        <p>Đã chọn {selectedIds.length}/200 câu hỏi.</p>
+        <p>
+          Đã chọn {selectedIds.length}/{MAX_SET_QUESTIONS} câu hỏi.
+        </p>
 
         <div className="question-sets-filters">
           <div className="question-sets-filter-field">
@@ -203,9 +82,7 @@ export default function QuestionSetForm({
               type="search"
               value={topic}
               onChange={(event) => {
-                setTopic(event.target.value)
-                setPage(1)
-                setLoadingQuestions(true)
+                filter(event.target.value, difficulty)
               }}
               placeholder="Ví dụ: Chương 1, HTML, CSS..."
             />
@@ -219,9 +96,7 @@ export default function QuestionSetForm({
               className="manual-exam-polished-select"
               value={difficulty}
               onChange={(event) => {
-                setDifficulty(event.target.value as Difficulty | '')
-                setPage(1)
-                setLoadingQuestions(true)
+                filter(topic, event.target.value as Difficulty | '')
               }}
             >
               <option value="">Tất cả độ khó</option>
@@ -232,8 +107,15 @@ export default function QuestionSetForm({
           </div>
         </div>
 
-        {loadingQuestions && availableQuestions.length === 0 ? (
+        {loadingQuestions ? (
           <p role="status">Đang tải ngân hàng câu hỏi...</p>
+        ) : loadError ? (
+          <div role="alert">
+            <p>{loadError}</p>
+            <button type="button" onClick={reload}>
+              Thử lại
+            </button>
+          </div>
         ) : (
           <div className="question-set-available-list">
             {availableQuestions.length === 0 ? (
@@ -248,10 +130,11 @@ export default function QuestionSetForm({
                   <input
                     type="checkbox"
                     checked={selectedIds.includes(item.id)}
-                    onChange={() => toggleQuestion(item.id)}
+                    onChange={() => toggleQuestion(item)}
                     disabled={
-                      !selectedIds.includes(item.id) &&
-                      selectedIds.length >= 200
+                      loading ||
+                      (!selectedIds.includes(item.id) &&
+                        selectedIds.length >= MAX_SET_QUESTIONS)
                     }
                   />
 
@@ -262,35 +145,30 @@ export default function QuestionSetForm({
           </div>
         )}
 
-        <div className="subjects-pagination">
-          <button
-            type="button"
-            disabled={page <= 1 || loadingQuestions}
-            onClick={() => {
-              setPage((value) => value - 1)
-              setLoadingQuestions(true)
-            }}
-          >
-            Trang trước
-          </button>
+        {totalPages > 1 && (
+          <div className="subjects-pagination">
+            <button
+              type="button"
+              disabled={page <= 1 || loadingQuestions}
+              onClick={() => changePage(page - 1)}
+            >
+              Trang trước
+            </button>
 
-          <span>
-            Trang {page} / {totalPages}
-          </span>
+            <span>
+              Trang {page} / {totalPages}
+            </span>
 
-          <button
-            type="button"
-            disabled={page >= totalPages || loadingQuestions}
-            onClick={() => {
-              setPage((value) => value + 1)
-              setLoadingQuestions(true)
-            }}
-          >
-            Trang sau
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={page >= totalPages || loadingQuestions}
+              onClick={() => changePage(page + 1)}
+            >
+              Trang sau
+            </button>
+          </div>
+        )}
       </div>
-
       <div>
         <h3>Thứ tự câu hỏi trong đề</h3>
 
@@ -298,14 +176,15 @@ export default function QuestionSetForm({
           <p>Chưa chọn câu hỏi nào.</p>
         ) : (
           <ol className="question-set-selected-list">
-            {selectedIds.map((id, index) => (
-              <li key={id}>
-                <span>{questionMap.get(id)?.content ?? `Câu hỏi #${id}`}</span>
+            {selected.map((item, index) => (
+              <li key={item.id}>
+                <span>{item.content}</span>
 
                 <div>
                   <button
                     type="button"
-                    disabled={index === 0}
+                    aria-label={`Chuyển câu ${index + 1} lên`}
+                    disabled={loading || index === 0}
                     onClick={() => moveQuestion(index, -1)}
                   >
                     ↑
@@ -313,13 +192,19 @@ export default function QuestionSetForm({
 
                   <button
                     type="button"
-                    disabled={index === selectedIds.length - 1}
+                    aria-label={`Chuyển câu ${index + 1} xuống`}
+                    disabled={loading || index === selectedIds.length - 1}
                     onClick={() => moveQuestion(index, 1)}
                   >
                     ↓
                   </button>
 
-                  <button type="button" onClick={() => toggleQuestion(id)}>
+                  <button
+                    type="button"
+                    aria-label={`Bỏ chọn câu ${index + 1}`}
+                    disabled={loading}
+                    onClick={() => toggleQuestion(item)}
+                  >
                     Bỏ chọn
                   </button>
                 </div>
@@ -330,7 +215,7 @@ export default function QuestionSetForm({
       </div>
 
       {error && (
-        <p className="field-error" role="alert">
+        <p id="set-form-error" className="field-error" role="alert">
           {error}
         </p>
       )}
@@ -341,7 +226,7 @@ export default function QuestionSetForm({
         </button>
 
         <button type="submit" disabled={loading || loadingQuestions}>
-          {loading ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo đề'}
+          {loading ? 'Đang lưu...' : 'Lưu thay đổi'}
         </button>
       </div>
     </form>

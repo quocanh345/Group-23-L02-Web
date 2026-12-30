@@ -12,6 +12,7 @@ import type {
 export interface CreateReviewSetInput {
   subjectId: number
   title?: string
+  wrongQuestionIds?: number[]
   topic?: string
   wrongQuestionCount: number
   newQuestionCount: number

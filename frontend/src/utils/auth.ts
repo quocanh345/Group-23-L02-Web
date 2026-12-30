@@ -18,8 +18,12 @@ export function isValidFullName(name: string): boolean {
   return length >= 1 && length <= 100
 }
 
+export function getUtf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length
+}
+
 export function isWithin72Bytes(password: string): boolean {
-  return new TextEncoder().encode(password).length <= 72
+  return getUtf8ByteLength(password) <= 72
 }
 
 export function isValidPassword(password: string): boolean {

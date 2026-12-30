@@ -1,18 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, Mail, MailCheck } from 'lucide-react'
 import { Link } from 'react-router'
 import { authApi } from '../api/auth'
 import { ApiError } from '../api/client'
+import AuthForm from '../components/AuthForm'
+import FormField from '../components/FormField'
+import { isValidEmail, normalizeEmail } from '../utils/auth'
 
 const COOLDOWN_SECONDS = 60
-
-const SUCCESS_MESSAGE =
-  'Chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [error, setError] = useState('')
+  const [emailError, setEmailError] = useState('')
   const [success, setSuccess] = useState(false)
 
   useEffect(() => {
@@ -27,22 +29,17 @@ export default function ForgotPasswordPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-
     if (loading || secondsLeft > 0) return
 
-    const normalizedEmail = email.trim().toLowerCase()
-
-    if (
-      normalizedEmail.length > 255 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-    ) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.')
-      setSuccess(false)
+    const normalizedEmail = normalizeEmail(email)
+    if (!isValidEmail(normalizedEmail)) {
+      setEmailError('Vui lòng nhập địa chỉ email hợp lệ.')
       return
     }
 
     setLoading(true)
     setError('')
+    setSuccess(false)
 
     try {
       await authApi.forgotPassword({ email: normalizedEmail })
@@ -66,71 +63,65 @@ export default function ForgotPasswordPage() {
 
   return (
     <section className="screen" id="forgot-password">
-      <p className="kicker">KHÔI PHỤC TÀI KHOẢN</p>
-      <h2>Quên mật khẩu?</h2>
-
+      <h1>Quên mật khẩu?</h1>
       <p className="sub">
-        Nhập email đăng ký tài khoản EduQuiz. Nếu tài khoản hợp lệ, bạn sẽ nhận
-        được liên kết đặt lại mật khẩu qua email.
+        Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.
       </p>
 
       {success && (
-        <div className="alert show success" role="status">
-          {SUCCESS_MESSAGE}
+        <div className="alert success" role="status">
+          <MailCheck size={20} aria-hidden="true" />
+          <span>
+            Nếu email đã đăng ký, bạn sẽ nhận được liên kết có hiệu lực trong 15
+            phút. Hãy kiểm tra cả thư rác.
+          </span>
         </div>
       )}
 
       {error && (
-        <div className="alert show" role="alert">
+        <div className="alert" role="alert">
           {error}
         </div>
       )}
 
-      <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <div className="field">
-          <label htmlFor="forgotEmail">Địa chỉ email</label>
-
-          <input
-            id="forgotEmail"
-            type="email"
-            autoComplete="email"
-            placeholder="Nhập email của bạn"
-            value={email}
-            maxLength={255}
-            onChange={(event) => {
-              setEmail(event.target.value)
-              setError('')
-              setSuccess(false)
-            }}
-            disabled={loading || secondsLeft > 0}
-            required
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="primary"
+      <AuthForm
+        onSubmit={handleSubmit}
+        loading={loading}
+        disabled={secondsLeft > 0}
+        busyLabel="Đang gửi…"
+        label={
+          secondsLeft > 0
+            ? `Gửi lại sau ${secondsLeft} giây`
+            : success
+              ? 'Gửi lại liên kết'
+              : 'Gửi liên kết đặt lại mật khẩu'
+        }
+      >
+        <FormField
+          id="forgotEmail"
+          label="Email"
+          icon={Mail}
+          type="email"
+          autoComplete="email"
+          placeholder="Nhập email của bạn"
+          value={email}
+          maxLength={255}
+          onChange={(value) => {
+            setEmail(value)
+            setError('')
+            setEmailError('')
+            setSuccess(false)
+          }}
+          error={emailError}
           disabled={loading || secondsLeft > 0}
-        >
-          {loading
-            ? 'Đang gửi...'
-            : secondsLeft > 0
-              ? `Gửi lại sau ${secondsLeft}s`
-              : success
-                ? 'Gửi lại liên kết'
-                : 'Gửi liên kết đặt lại mật khẩu'}
-        </button>
-      </form>
-
-      {success && (
-        <p className="info">
-          Liên kết đặt lại mật khẩu có hiệu lực trong 15 phút. Nếu chưa nhận
-          được email, hãy kiểm tra cả thư rác.
-        </p>
-      )}
+        />
+      </AuthForm>
 
       <p className="muted-center">
-        <Link to="/login">← Quay lại đăng nhập</Link>
+        <Link to="/login" inert={loading}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          Quay lại đăng nhập
+        </Link>
       </p>
     </section>
   )

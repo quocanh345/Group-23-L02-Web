@@ -1,0 +1,416 @@
+.ai-exam-page {
+  container-type: inline-size;
+}
+.ai-exam-heading,
+.ai-mode-switch,
+.ai-generate-page
+  :is(
+    .ai-source-label,
+    .ai-input-meta,
+    .ai-quota-summary,
+    .ai-generate-save-area
+  ) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-exam-heading {
+  margin-bottom: var(--panel-gap);
+  gap: var(--space-md);
+}
+.ai-exam-heading h1 {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: clamp(1.65rem, 2.6vw, 2.05rem);
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+.ai-exam-heading p {
+  margin: 6px 0 0;
+  font-size: 0.94rem;
+  color: var(--color-muted-foreground);
+}
+.ai-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+  gap: 4px;
+}
+.ai-mode-switch .ui-button {
+  padding-inline: 14px;
+  min-height: var(--app-target);
+  color: var(--color-muted-foreground);
+  background: transparent;
+  line-height: 1.4;
+}
+.ai-mode-switch button:hover {
+  color: var(--color-primary-hover);
+}
+.ai-mode-switch [aria-current] {
+  border-color: var(--app-line);
+  color: var(--color-primary-hover);
+  background: var(--color-card);
+  box-shadow: var(--shadow-sm);
+}
+.ai-generate-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(340px, 1fr);
+  gap: var(--panel-gap);
+}
+.ai-generate-builder > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  container-type: inline-size;
+}
+.ai-generate-builder h2,
+.ai-input-meta > span,
+.ai-quota-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.ai-generate-builder h2 svg {
+  color: var(--color-primary);
+}
+.ai-generate-builder .study-card-heading {
+  min-height: 32px;
+}
+.ai-generate-page .ai-generate-settings-card > h2 {
+  min-height: 32px;
+}
+.ai-generate-builder .study-card-heading button {
+  color: var(--negative);
+  padding-inline: 8px;
+}
+.ai-generate-field {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--font-size-sm);
+}
+.ai-generate-field label,
+.ai-source-label label {
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.ai-generate-field label span {
+  font-weight: 450;
+  color: var(--color-muted-foreground);
+}
+.ai-generate-field label[for='ai-document-subject'] span {
+  color: var(--negative);
+}
+.ai-generate-builder select:enabled,
+.ai-generate-builder summary {
+  cursor: pointer;
+}
+.ai-count-presets {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(68px, 1.45fr) repeat(
+      4,
+      minmax(var(--app-target), 1fr)
+    );
+}
+.ai-count-presets :is(input, button) {
+  padding-inline: 5px;
+  text-align: center;
+}
+.ai-count-presets .ui-button {
+  font-size: 0.94rem;
+  color: var(--color-muted-foreground);
+  border-color: var(--app-line);
+}
+.ai-count-presets [aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  border-color: var(--color-primary);
+}
+.ai-generate-submit-area {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+.ai-generate-submit-area p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+.ai-quota-summary {
+  padding: 12px;
+  background: color-mix(
+    in srgb,
+    var(--color-accent-soft) 55%,
+    var(--color-card)
+  );
+  color: var(--color-accent-hover);
+  border-radius: 10px;
+  line-height: 1.45;
+  font-size: var(--font-size-sm);
+}
+.ai-quota-summary span {
+  margin-right: auto;
+}
+.ai-generate-page .ai-generate-submit {
+  min-height: max(var(--app-target), 48px);
+  font-size: 0.96rem;
+}
+.ai-generate-submit .is-spinning {
+  animation: ai-working 1s linear infinite;
+}
+@keyframes ai-working {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Đọc và sửa tài liệu trong cùng một bước. */
+.ai-generate-page .pdf-input {
+  margin: 0;
+  gap: 10px;
+}
+.ai-generate-page .pdf-drop-zone {
+  min-height: auto;
+  padding: 22px 12px;
+  gap: 7px;
+  border: 1.5px dashed var(--color-secondary);
+  border-radius: var(--radius-md);
+  background: color-mix(
+    in srgb,
+    var(--color-primary-soft) 40%,
+    var(--color-card)
+  );
+}
+.ai-generate-page .pdf-drop-zone:is(:hover, :focus-within, .is-dragging) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary);
+}
+.ai-generate-page .pdf-file-icon {
+  width: 46px;
+  height: 46px;
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+.ai-generate-page .pdf-file-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.ai-generate-page .pdf-drop-zone strong {
+  font-size: 1rem;
+  color: var(--color-foreground);
+}
+.ai-generate-page .pdf-drop-zone p,
+.ai-input-meta {
+  font-size: 0.83rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.ai-generate-page .pdf-select-button {
+  width: auto;
+  margin-top: 5px;
+  background: var(--color-card);
+  color: var(--color-primary-hover);
+  border: 1px solid var(--color-border);
+  padding: 9px 18px;
+}
+.ai-generate-page .pdf-select-button:hover:not(:disabled) {
+  background: var(--color-card);
+  border-color: var(--color-primary);
+  transform: none;
+}
+.ai-generate-source-card .pdf-layout-options {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+.ai-generate-source-card .pdf-layout-options > details[open] {
+  max-height: 300px;
+  overflow: auto;
+  padding: 4px;
+}
+.ai-generate-source-card summary {
+  padding: 12px 0;
+  font-weight: 600;
+  color: var(--color-primary-hover);
+}
+.ai-generate-source-card :is(.pdf-input button, summary, select) {
+  min-height: var(--app-target);
+}
+.ai-generate-source-card .pdf-layout-options :is(button, select) {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+.ai-generate-page .pdf-progress-heading {
+  color: var(--color-foreground);
+}
+.ai-generate-source-card :is(summary, .pdf-input select):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.ai-generate-page .ai-generate-source-card > textarea {
+  flex: 1 0 auto;
+  line-height: 1.55;
+  min-height: 140px;
+  margin-block: -7px;
+  resize: vertical;
+}
+.ai-input-meta .ai-valid {
+  color: var(--positive);
+}
+.ai-input-meta span:last-child {
+  margin-left: auto;
+}
+.ai-generate-page .pdf-compare-dialog {
+  max-width: calc(100% - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ai-generate-page .pdf-compare-body {
+  max-height: none;
+  overflow: visible;
+}
+.ai-generate-page .pdf-compare-nav {
+  flex-wrap: wrap;
+}
+.ai-generate-page .pdf-compare-dialog button {
+  min-height: var(--app-target);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+.ai-generate-page .pdf-compare-viewer {
+  min-width: 0;
+}
+.ai-generate-page .pdf-compare-subtitle {
+  color: var(--color-muted-foreground);
+}
+.ai-generate-page .pdf-compare-header {
+  border-color: var(--app-line);
+}
+
+/* Bản nháp giữ nguyên cho tới khi lần tạo tiếp theo thành công. */
+.ai-generate-preview-card {
+  margin-top: var(--panel-gap);
+}
+.ai-generate-preview-card > h2 {
+  scroll-margin-top: 96px;
+}
+.ai-generate-page .ai-generate-result-note,
+.ai-generate-page .ai-generate-excerpt {
+  color: var(--color-muted-foreground);
+  border-color: var(--app-line);
+  background: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+.ai-generate-page .ai-generate-excerpt {
+  display: grid;
+  border-color: var(--color-primary);
+}
+.ai-generate-draft-list {
+  display: grid;
+  gap: var(--space-md);
+}
+.ai-generate-draft-list .question-import-item {
+  min-width: 0;
+  margin: 0;
+  padding: var(--panel-pad);
+  border-color: var(--app-line);
+}
+.ai-draft-number {
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.ai-generate-draft-list h3 {
+  font-size: 1rem;
+}
+.ai-generate-draft-list article > ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.ai-generate-draft-list article > ul li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--color-foreground);
+  padding: 8px 12px;
+  margin: 0;
+  border-radius: var(--radius-sm);
+}
+.ai-generate-draft-list article > ul .ai-correct {
+  background: var(--color-success-soft);
+  color: var(--positive);
+}
+.ai-correct svg {
+  margin-left: auto;
+  flex: none;
+  align-self: center;
+}
+.ai-generate-draft-list li span {
+  font-weight: 700;
+}
+.ai-generate-draft-list .question-import-item-actions {
+  flex-wrap: wrap;
+}
+.ai-generate-save-area {
+  padding-top: var(--space-md);
+}
+@container (max-width: 710px) {
+  .ai-generate-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-generate-page .ai-generate-source-card > textarea {
+    height: 155px;
+  }
+}
+@container (max-width: 490px) {
+  .ai-mode-switch {
+    width: 100%;
+  }
+  .ai-mode-switch .ui-button {
+    padding-inline: 4px;
+  }
+  .ai-generate-page .pdf-drop-zone {
+    padding: 16px 10px;
+  }
+  .ai-generate-page .pdf-compare-header,
+  .ai-generate-page .pdf-compare-body {
+    padding: 12px;
+  }
+  .ai-generate-page .pdf-compare-nav {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ai-generate-page .pdf-compare-nav button {
+    padding-inline: 6px;
+  }
+  .ai-generate-save-area .ui-button {
+    width: 100%;
+  }
+}
+@container (max-width: 310px) {
+  .ai-count-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ai-count-presets input {
+    grid-column: 1 / -1;
+  }
+  .ai-mode-switch svg {
+    display: none;
+  }
+}

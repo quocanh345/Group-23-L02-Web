@@ -101,6 +101,12 @@ export default function PdfPageCompareDialog({
     setPage(next)
   }
 
+  function closePreview() {
+    // Đóng dialog trước khi tháo khỏi DOM để trình duyệt trả focus về nút mở.
+    dialogRef.current?.close()
+    onClose()
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -108,7 +114,7 @@ export default function PdfPageCompareDialog({
       aria-labelledby="pdf-compare-title"
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        closePreview()
       }}
     >
       <header className="pdf-compare-header">
@@ -125,7 +131,11 @@ export default function PdfPageCompareDialog({
           </p>
         </div>
 
-        <button type="button" className="pdf-compare-close" onClick={onClose}>
+        <button
+          type="button"
+          className="pdf-compare-close"
+          onClick={closePreview}
+        >
           Đóng
         </button>
       </header>
@@ -141,7 +151,7 @@ export default function PdfPageCompareDialog({
               ‹ Trang trước
             </button>
 
-            <span>
+            <span aria-live="polite">
               Trang {page}
               {pageCount !== null && `/${pageCount}`}
             </span>
@@ -156,7 +166,11 @@ export default function PdfPageCompareDialog({
           </nav>
 
           <div className="pdf-compare-stage">
-            <div ref={canvasHostRef} className="pdf-compare-canvas-host" />
+            <div
+              ref={canvasHostRef}
+              className="pdf-compare-canvas-host"
+              hidden={loading || !!renderError}
+            />
             {loading && !renderError && (
               <p className="pdf-compare-status" role="status">
                 Đang hiển thị trang {page}...

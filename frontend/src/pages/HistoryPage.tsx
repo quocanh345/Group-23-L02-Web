@@ -1,17 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpDown,
+  BookOpenCheck,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Hourglass,
+  ListChecks,
+  SlidersHorizontal,
+  Timer,
+  X,
+} from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { attemptsApi, type AttemptSort } from '../api/attempts'
 import { ApiError } from '../api/client'
-import { subjectsApi } from '../api/subjects'
-import type {
-  AttemptMode,
-  AttemptStatus,
-  AttemptSummary,
-  Subject,
-} from '../api/types'
+import { loadSubjects } from '../api/options'
+import type { AttemptMode, AttemptStatus, AttemptSummary } from '../api/types'
+import BlockStatus from '../components/BlockStatus'
+import { LibraryEmpty, LibraryPagination } from '../components/Library'
+import { useBlockData } from '../hooks/useBlockData'
 import { pickOption, toPositiveInt, withChanges } from '../utils/searchParams'
+import './HistoryPage.css'
 
 const PAGE_SIZE = 10
+const TITLE_PREVIEW_LENGTH = 64
 
 const MODE_LABELS: Record<AttemptMode, string> = {
   practice: 'Ôn tập',
@@ -19,7 +34,7 @@ const MODE_LABELS: Record<AttemptMode, string> = {
 }
 
 const STATUS_LABELS: Record<AttemptStatus, string> = {
-  in_progress: 'Đang làm',
+  in_progress: 'Chưa nộp',
   submitted: 'Đã nộp',
 }
 
@@ -34,8 +49,11 @@ type FilterKey = 'subjectId' | 'mode' | 'status' | 'sort'
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('vi-VN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   })
 }
 
@@ -49,22 +67,19 @@ function formatDuration(startedAt: string, submittedAt: string): string {
   const seconds = totalSec % 60
 
   if (hours > 0) return `${hours} giờ ${minutes} phút`
-  if (minutes > 0) return `${minutes} phút ${seconds} giây`
+  if (minutes > 0) {
+    return seconds ? `${minutes} phút ${seconds} giây` : `${minutes} phút`
+  }
   return `${seconds} giây`
 }
 
-function formatScore(score: number): string {
-  return `${score.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/10`
-}
-
-// Thi thử quá giờ mà chưa nộp vẫn có status "in_progress" (xem docs/api.md),
-// nên báo thêm cho người dùng biết.
-function isOverdueExam(attempt: AttemptSummary, now: number): boolean {
-  return (
-    attempt.status === 'in_progress' &&
-    attempt.timeLimitSec !== null &&
-    Date.parse(attempt.startedAt) + attempt.timeLimitSec * 1000 <= now
-  )
+// Trên API, thi thử đã hết giờ vẫn là in_progress cho đến khi nộp.
+function deadline(attempt: AttemptSummary) {
+  return attempt.status === 'in_progress' &&
+    attempt.mode === 'exam' &&
+    attempt.timeLimitSec !== null
+    ? Date.parse(attempt.startedAt) + attempt.timeLimitSec * 1000
+    : Infinity
 }
 
 function getErrorMessage(error: unknown): string {
@@ -77,6 +92,117 @@ function getErrorMessage(error: unknown): string {
   }
 
   return 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.'
+}
+
+function HistoryRow({
+  attempt,
+  now,
+  historySearch,
+}: {
+  attempt: AttemptSummary
+  now: number
+  historySearch: string
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const title = attempt.set.title
+  const submitted = attempt.status === 'submitted'
+  const expired = deadline(attempt) <= now
+  const ModeIcon = attempt.mode === 'practice' ? BookOpenCheck : Timer
+  const StatusIcon = submitted ? CheckCircle2 : expired ? Hourglass : Clock
+  const status = submitted ? 'Đã nộp' : expired ? 'Đã hết giờ' : 'Đang làm'
+  const action = submitted ? 'Xem lại' : expired ? 'Mở để nộp' : 'Làm tiếp'
+  const date = formatDateTime(attempt.startedAt)
+
+  return (
+    <tr className={submitted ? undefined : 'history-pending'}>
+      <td className="history-title">
+        {title.length > TITLE_PREVIEW_LENGTH ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <strong>
+              {expanded
+                ? title
+                : `${title.slice(0, TITLE_PREVIEW_LENGTH).trimEnd()}…`}
+            </strong>
+            <ChevronDown size={17} aria-hidden="true" />
+          </button>
+        ) : (
+          <strong>{title}</strong>
+        )}
+      </td>
+      <td className="history-mode">
+        <span className={attempt.mode === 'exam' ? 'is-exam' : undefined}>
+          <ModeIcon size={17} aria-hidden="true" />
+          {MODE_LABELS[attempt.mode]}
+        </span>
+      </td>
+      <td className="history-time">
+        <time dateTime={attempt.startedAt}>
+          <CalendarDays size={15} aria-hidden="true" />
+          <span className="history-label">Bắt đầu lúc </span>
+          {date}
+        </time>
+        {attempt.submittedAt && (
+          <span>
+            <Clock size={15} aria-hidden="true" />
+            <span className="history-label">Thời gian làm bài </span>
+            {formatDuration(attempt.startedAt, attempt.submittedAt)}
+          </span>
+        )}
+      </td>
+      <td className="history-score">
+        {submitted && attempt.score !== null ? (
+          <div>
+            <strong>
+              {attempt.score.toLocaleString('vi-VN', {
+                maximumFractionDigits: 2,
+              })}
+              <small>/10</small>
+            </strong>
+            <progress value={attempt.score} max={10} aria-hidden="true" />
+          </div>
+        ) : (
+          '—'
+        )}
+      </td>
+      <td className="history-state">
+        <span
+          className={
+            submitted ? 'is-submitted' : expired ? 'is-expired' : 'is-active'
+          }
+        >
+          <StatusIcon size={15} aria-hidden="true" />
+          {status}
+        </span>
+      </td>
+      <td className="history-cta">
+        <Link
+          className={
+            submitted
+              ? 'ui-button ui-button-ghost'
+              : 'ui-button ui-button-primary'
+          }
+          aria-label={`${action} ${title}, ${date}`}
+          to={
+            submitted
+              ? `/attempts/${attempt.id}/result`
+              : `/attempts/${attempt.id}`
+          }
+          state={submitted ? { historySearch } : undefined}
+        >
+          {action}
+          {submitted ? (
+            <ChevronRight size={17} aria-hidden="true" />
+          ) : (
+            <ArrowRight size={17} aria-hidden="true" />
+          )}
+        </Link>
+      </td>
+    </tr>
+  )
 }
 
 export default function HistoryPage() {
@@ -92,29 +218,16 @@ export default function HistoryPage() {
   const hasFilter =
     subjectId !== undefined || mode !== undefined || status !== undefined
 
-  const [subjects, setSubjects] = useState<Subject[]>([])
+  const subjects = useBlockData(loadSubjects)
+  const toolbar = useRef<HTMLDivElement>(null)
+  const [showFilters, setShowFilters] = useState(!!subjectId || !!mode)
+  const extraFilters = Number(!!subjectId) + Number(!!mode)
   const [attempts, setAttempts] = useState<AttemptSummary[]>([])
   const [total, setTotal] = useState(0)
-  const [loadedAt, setLoadedAt] = useState(0)
+  const [now, setNow] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-
-  // Danh sách môn cho ô lọc. Lỗi thì ô lọc chỉ còn "Tất cả môn".
-  useEffect(() => {
-    let active = true
-
-    subjectsApi
-      .getAll({ page: 1, pageSize: 100, sort: 'name' })
-      .then((response) => {
-        if (active) setSubjects(response.data)
-      })
-      .catch(() => {})
-
-    return () => {
-      active = false
-    }
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -151,7 +264,7 @@ export default function HistoryPage() {
 
         setAttempts(response.data)
         setTotal(response.meta.total)
-        setLoadedAt(Date.now())
+        setNow(Date.now())
         setLoading(false)
       } catch (err) {
         if (!active) return
@@ -169,6 +282,19 @@ export default function HistoryPage() {
       active = false
     }
   }, [subjectId, mode, status, sort, page, reloadKey, setSearchParams])
+
+  // Chỉ cập nhật khi có bài hết giờ, không tải lại cả danh sách.
+  useEffect(() => {
+    const next = Math.min(
+      ...attempts.map(deadline).filter((time) => time > now),
+    )
+    if (!Number.isFinite(next)) return
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, next - Date.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [attempts, now])
 
   // replace: đổi bộ lọc không tạo thêm mục trong lịch sử trình duyệt,
   // nên bấm Back là rời trang luôn, không phải lùi qua từng lần lọc.
@@ -188,6 +314,7 @@ export default function HistoryPage() {
   }
 
   function clearFilters() {
+    toolbar.current?.focus()
     updateParams({
       subjectId: undefined,
       mode: undefined,
@@ -196,33 +323,109 @@ export default function HistoryPage() {
     })
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const first = (page - 1) * PAGE_SIZE + 1
+  const last = first + attempts.length - 1
+  const historySearch = searchParams.toString()
+  const sortDirection = sort.startsWith('-') ? 'descending' : 'ascending'
+  const byScore = sort === 'score' || sort === '-score'
+  const empty = !loading && !error && attempts.length === 0
 
   return (
-    <section className="subjects-page history-page">
-      <header className="subjects-heading history-heading">
-        <div>
-          <h1>Lịch sử làm bài</h1>
-          <p>Xem lại các lượt ôn tập và thi thử của bạn.</p>
+    <section className="study-page library history-page">
+      <header className="study-title">
+        <h1>Lịch sử làm bài</h1>
+        <div className="history-meta">
+          <p role="status" aria-atomic="true">
+            {loading
+              ? 'Đang tải lịch sử…'
+              : error
+                ? 'Chưa tải được lịch sử'
+                : total > PAGE_SIZE
+                  ? `${first}–${last} trong ${total} lượt làm bài`
+                  : `${total} lượt làm bài`}
+          </p>
+          {hasFilter && !empty && (
+            <button
+              type="button"
+              className="ui-button ui-button-ghost"
+              onClick={clearFilters}
+            >
+              <X size={16} aria-hidden="true" />
+              Xóa bộ lọc
+            </button>
+          )}
         </div>
       </header>
 
-      <div className="history-panel">
-        <div className="history-filters">
+      <div
+        ref={toolbar}
+        className="library-toolbar history-tools"
+        tabIndex={-1}
+        role="group"
+        aria-label="Lọc và sắp xếp lịch sử"
+      >
+        <div
+          className="history-tabs"
+          role="radiogroup"
+          aria-label="Trạng thái bài làm"
+        >
+          {Object.entries({ '': 'Tất cả', ...STATUS_LABELS }).map(
+            ([value, label]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="status"
+                  value={value}
+                  checked={(status ?? '') === value}
+                  onChange={() => changeFilter('status', value)}
+                />
+                {label}
+              </label>
+            ),
+          )}
+        </div>
+        <button
+          type="button"
+          className="ui-button ui-button-secondary history-toggle"
+          aria-expanded={showFilters}
+          aria-controls="history-filters"
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <SlidersHorizontal size={17} aria-hidden="true" />
+          Bộ lọc{extraFilters ? ` (${extraFilters})` : ''}
+        </button>
+        <div
+          className={
+            showFilters ? 'history-filters is-open' : 'history-filters'
+          }
+          id="history-filters"
+        >
           <select
+            name="subjectId"
+            className="ui-input"
             aria-label="Lọc theo môn"
             value={subjectId ?? ''}
+            disabled={!subjects.data?.length && !subjectId}
             onChange={(event) => changeFilter('subjectId', event.target.value)}
           >
-            <option value="">Tất cả môn</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
+            <option value="">
+              {subjects.loading ? 'Đang tải môn…' : 'Tất cả môn'}
+            </option>
+            {subjectId &&
+              !subjects.data?.some((item) => item.id === subjectId) && (
+                <option value={subjectId}>
+                  {subjects.data ? 'Môn không khả dụng' : 'Môn đã chọn'}
+                </option>
+              )}
+            {subjects.data?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
               </option>
             ))}
           </select>
-
           <select
+            name="mode"
+            className="ui-input"
             aria-label="Lọc theo chế độ"
             value={mode ?? ''}
             onChange={(event) => changeFilter('mode', event.target.value)}
@@ -231,18 +434,12 @@ export default function HistoryPage() {
             <option value="practice">{MODE_LABELS.practice}</option>
             <option value="exam">{MODE_LABELS.exam}</option>
           </select>
-
+        </div>
+        <div className="history-sort">
+          <ArrowUpDown size={16} aria-hidden="true" />
           <select
-            aria-label="Lọc theo trạng thái"
-            value={status ?? ''}
-            onChange={(event) => changeFilter('status', event.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="in_progress">{STATUS_LABELS.in_progress}</option>
-            <option value="submitted">{STATUS_LABELS.submitted}</option>
-          </select>
-
-          <select
+            name="sort"
+            className="ui-input"
             aria-label="Sắp xếp"
             value={sort}
             onChange={(event) => changeFilter('sort', event.target.value)}
@@ -254,143 +451,81 @@ export default function HistoryPage() {
             ))}
           </select>
         </div>
-
-        {error && (
-          <div role="alert" className="status-error">
-            <p>{error}</p>
-            <button
-              type="button"
-              onClick={() => setReloadKey((current) => current + 1)}
-            >
-              Thử lại
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <p role="status">Đang tải lịch sử làm bài...</p>
-        ) : error ? null : attempts.length === 0 ? (
-          hasFilter ? (
-            <div className="history-empty">
-              <h2>Không có lượt nào khớp bộ lọc</h2>
-              <p>Hãy thử đổi hoặc xóa bộ lọc.</p>
-              <button type="button" onClick={clearFilters}>
-                Xóa bộ lọc
-              </button>
-            </div>
-          ) : (
-            <div className="history-empty">
-              <h2>Bạn chưa làm bài nào</h2>
-              <p>Các lượt ôn tập và thi thử sẽ hiện ở đây.</p>
-              <Link to="/exams/start">Bắt đầu làm bài</Link>
-            </div>
-          )
-        ) : (
-          <>
-            <p className="history-total">Tổng số lượt: {total}</p>
-
-            <div className="history-table-wrapper">
-              <table className="history-table">
-                <thead>
-                  <tr>
-                    <th>Đề</th>
-                    <th>Chế độ</th>
-                    <th>Bắt đầu</th>
-                    <th>Thời gian làm</th>
-                    <th>Điểm</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {attempts.map((attempt) => {
-                    const submitted = attempt.status === 'submitted'
-
-                    return (
-                      <tr key={attempt.id}>
-                        <td>
-                          <strong>{attempt.set.title}</strong>
-                        </td>
-
-                        <td>{MODE_LABELS[attempt.mode]}</td>
-
-                        <td>{formatDateTime(attempt.startedAt)}</td>
-
-                        <td>
-                          {attempt.submittedAt
-                            ? formatDuration(
-                                attempt.startedAt,
-                                attempt.submittedAt,
-                              )
-                            : '—'}
-                        </td>
-
-                        <td>
-                          {attempt.score === null
-                            ? '—'
-                            : formatScore(attempt.score)}
-                        </td>
-
-                        <td>
-                          <span
-                            className={
-                              submitted
-                                ? 'history-status is-submitted'
-                                : 'history-status is-in-progress'
-                            }
-                          >
-                            {STATUS_LABELS[attempt.status]}
-                          </span>
-
-                          {isOverdueExam(attempt, loadedAt) && (
-                            <span className="history-note">Đã hết giờ</span>
-                          )}
-                        </td>
-
-                        <td>
-                          <Link
-                            className="history-action"
-                            to={
-                              submitted
-                                ? `/attempts/${attempt.id}/result`
-                                : `/attempts/${attempt.id}`
-                            }
-                          >
-                            {submitted ? 'Xem lại' : 'Làm tiếp'}
-                          </Link>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="subjects-pagination">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => goToPage(page - 1)}
-              >
-                Trang trước
-              </button>
-
-              <span>
-                Trang {page} / {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => goToPage(page + 1)}
-              >
-                Trang sau
-              </button>
-            </div>
-          </>
-        )}
       </div>
+
+      {subjects.error && (
+        <BlockStatus
+          loading={false}
+          error="Không tải được bộ lọc môn học."
+          onRetry={subjects.reload}
+        />
+      )}
+      <BlockStatus
+        loading={loading}
+        error={error || null}
+        onRetry={() => setReloadKey((current) => current + 1)}
+      />
+      {empty &&
+        (hasFilter ? (
+          <LibraryEmpty
+            title="Không có lượt nào khớp bộ lọc"
+            description="Thử đổi môn học, chế độ hoặc trạng thái."
+            onClear={clearFilters}
+          />
+        ) : (
+          <div className="ui-card library-empty" role="status">
+            <span className="study-icon">
+              <ListChecks aria-hidden="true" />
+            </span>
+            <h2>Bạn chưa làm bài nào</h2>
+            <p>Các lượt ôn tập và thi thử sẽ hiện ở đây.</p>
+            <Link className="ui-button ui-button-primary" to="/exams/start">
+              Bắt đầu làm bài <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+        ))}
+      {!loading && !error && attempts.length > 0 && (
+        <>
+          <div className="history-table-wrapper">
+            <table className="history-table" aria-label="Lịch sử làm bài">
+              <thead>
+                <tr>
+                  <th scope="col">Đề kiểm tra</th>
+                  <th scope="col">Chế độ</th>
+                  <th
+                    scope="col"
+                    aria-sort={byScore ? undefined : sortDirection}
+                  >
+                    Thời gian
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={byScore ? sortDirection : undefined}
+                  >
+                    Điểm
+                  </th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attempts.map((attempt) => (
+                  <HistoryRow
+                    key={attempt.id}
+                    attempt={attempt}
+                    now={now}
+                    historySearch={historySearch}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <LibraryPagination
+            meta={{ page, total, pageSize: PAGE_SIZE }}
+            onChange={goToPage}
+          />
+        </>
+      )}
     </section>
   )
 }

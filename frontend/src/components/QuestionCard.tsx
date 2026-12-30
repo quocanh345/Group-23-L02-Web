@@ -4,30 +4,27 @@ import { aiApi } from '../api/ai'
 import type { SolveQuestionResult } from '../api/ai'
 import type { AiSolutionDetailLevel, Question } from '../api/types'
 import { useToast } from '../context/toast-context'
-import QuestionImages from './QuestionImages'
+import LibraryQuestion from './LibraryQuestion'
+import {
+  Pencil,
+  Trash2,
+  Sparkles,
+  TriangleAlert,
+  CircleCheck,
+} from 'lucide-react'
 
 interface QuestionCardProps {
   question: Question
   onEdit: (question: Question) => void
   onDelete: (question: Question) => void
-  /** Câu này đang được xóa: nút xóa đổi chữ thành "Đang xóa..." */
-  deleting?: boolean
-  /** Có câu khác đang được xóa: tạm khóa nút xóa nhưng giữ nguyên chữ */
-  deleteDisabled?: boolean
-}
-
-const difficultyLabels = {
-  easy: 'Dễ',
-  medium: 'Trung bình',
-  hard: 'Khó',
+  number: number
 }
 
 export default function QuestionCard({
   question,
   onEdit,
   onDelete,
-  deleting = false,
-  deleteDisabled = false,
+  number,
 }: QuestionCardProps) {
   const toast = useToast()
   const { setQuota } = useAiQuota()
@@ -72,75 +69,35 @@ export default function QuestionCard({
   }
 
   return (
-    <article className="question-card">
-      <div className="question-card-header">
-        <div>
-          <h3>{question.content}</h3>
-
-          <div className="question-tags">
-            <span>{difficultyLabels[question.difficulty]}</span>
-            <span>{question.source === 'manual' ? 'Nhập thủ công' : 'AI'}</span>
-            {question.topic && <span>{question.topic}</span>}
-            {question.images && question.images.length > 0 && (
-              <span>{question.images.length} ảnh</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <QuestionImages
-        images={question.images}
-        questionLabel={`câu hỏi #${question.id}`}
-      />
-
-      <div className="question-options">
-        {[...question.options]
-          .sort((a, b) => a.position - b.position)
-          .map((option, index) => (
-            <div
-              key={option.id}
-              className={
-                option.isCorrect
-                  ? 'question-option question-option-correct'
-                  : 'question-option'
-              }
-            >
-              <strong>{String.fromCharCode(65 + index)}.</strong>
-              <span>{option.content}</span>
-              {option.isCorrect && (
-                <span className="correct-label">✓ Đáp án đúng</span>
-              )}
-            </div>
-          ))}
-      </div>
-
-      {question.explanation && (
-        <p className="question-explanation">
-          <strong>Giải thích:</strong> {question.explanation}
-        </p>
-      )}
-
-      <div className="question-card-actions">
+    <article className="ui-card library-question">
+      <LibraryQuestion number={number} question={question} />
+      <div className="library-actions">
         <button
           type="button"
-          className="question-ai-solve-button"
-          disabled={solving || deleting}
+          className="ui-button library-ai"
+          disabled={solving}
           onClick={() => void handleAiSolve(detailLevel)}
         >
-          {solving ? 'Đang giải...' : '✨ AI giải'}
+          <Sparkles size={17} aria-hidden="true" />
+          {solving ? 'Đang giải…' : 'Giải bằng AI'}
         </button>
-
-        <button type="button" onClick={() => onEdit(question)}>
-          Sửa câu hỏi
-        </button>
-
         <button
           type="button"
-          className="question-delete-button"
-          onClick={() => onDelete(question)}
-          disabled={deleting || deleteDisabled}
+          className="ui-button ui-button-ghost"
+          aria-label={`Sửa câu hỏi ${number}`}
+          onClick={() => onEdit(question)}
         >
-          {deleting ? 'Đang xóa...' : 'Xóa câu hỏi'}
+          <Pencil size={16} aria-hidden="true" />
+          Sửa
+        </button>
+        <button
+          type="button"
+          className="ui-button ui-button-ghost library-delete"
+          aria-label={`Xóa câu hỏi ${number}`}
+          onClick={() => onDelete(question)}
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          Xóa
         </button>
       </div>
       {solveError && (
@@ -153,7 +110,7 @@ export default function QuestionCard({
         <section className="question-ai-result" aria-live="polite">
           <div className="ux-ai-explain-header">
             <h4>
-              ✨ Kết quả AI giải
+              <Sparkles size={18} aria-hidden="true" /> Lời giải AI
               {solveResult.cached ? ' (đã lưu)' : ''}
             </h4>
 
@@ -164,6 +121,7 @@ export default function QuestionCard({
             >
               <button
                 type="button"
+                aria-pressed={detailLevel === 'concise'}
                 className={detailLevel === 'concise' ? 'active' : ''}
                 disabled={solving}
                 onClick={() => void handleAiSolve('concise')}
@@ -172,6 +130,7 @@ export default function QuestionCard({
               </button>
               <button
                 type="button"
+                aria-pressed={detailLevel === 'detailed'}
                 className={detailLevel === 'detailed' ? 'active' : ''}
                 disabled={solving}
                 onClick={() => void handleAiSolve('detailed')}
@@ -183,7 +142,10 @@ export default function QuestionCard({
           {solveResult.status === 'insufficient_context' ||
           solveResult.suggestedOptionId === null ? (
             <div className="question-ai-mismatch" role="status">
-              <strong>⚠ Cần kiểm tra thủ công</strong>
+              <strong>
+                <TriangleAlert size={17} aria-hidden="true" /> Cần kiểm tra thủ
+                công
+              </strong>
               <p>{solveResult.explanation}</p>
             </div>
           ) : (
@@ -211,11 +173,15 @@ export default function QuestionCard({
 
               {solveResult.matchesSavedAnswer ? (
                 <p className="question-ai-match">
-                  ✓ AI đồng ý với đáp án đã lưu.
+                  <CircleCheck size={17} aria-hidden="true" /> AI đồng ý với đáp
+                  án đã lưu.
                 </p>
               ) : (
                 <div className="question-ai-mismatch" role="status">
-                  <strong>⚠ AI đề xuất đáp án khác đáp án đã lưu.</strong>
+                  <strong>
+                    <TriangleAlert size={17} aria-hidden="true" /> AI đề xuất
+                    đáp án khác đáp án đã lưu.
+                  </strong>
                   <p>
                     Hãy kiểm tra lại câu hỏi và lời giải trước khi quyết định
                     thay đổi.
@@ -245,7 +211,7 @@ export default function QuestionCard({
                           })
                         }
                       >
-                        Lưu lời giải thích
+                        Xem lại và lưu
                       </button>
 
                       <button

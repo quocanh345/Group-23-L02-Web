@@ -1,40 +1,24 @@
+import { GraduationCap } from 'lucide-react'
+import studyOwl from '../assets/study-owl.svg'
+
 export default function Hero() {
   return (
-    <aside className="hero">
-      <div className="logo">
-        <div className="logo-symbol">✦</div>EduQuiz <small>BETA</small>
+    <aside className="auth-hero" aria-label="EduQuiz">
+      <div className="auth-brand">
+        <span aria-hidden="true">
+          <GraduationCap size={26} strokeWidth={2.1} />
+        </span>
+        EduQuiz
       </div>
-      <div className="hero-copy">
-        <div className="eyebrow">
-          <span className="spark">✦</span> NỀN TẢNG HỌC TẬP THÔNG MINH
-        </div>
-        <h1>
-          Học thông minh.
-          <br />
-          <span>Tiến bộ mỗi ngày.</span>
-        </h1>
-        <p>
-          Biến tài liệu của bạn thành bài trắc nghiệm với AI. Luyện tập hiệu
-          quả, theo dõi tiến bộ và chinh phục mục tiêu học tập.
+      <div className="auth-intro">
+        <img src={studyOwl} width="560" height="420" alt="" />
+        <p className="auth-tagline">
+          Học theo cách <span>của bạn</span>
         </p>
-        <div className="features">
-          <div className="feature">
-            <span className="feature-icon">📚</span>
-            <span>Tạo đề từ PDF &amp; tài liệu</span>
-          </div>
-          <div className="feature">
-            <span className="feature-icon">✨</span>
-            <span>Câu hỏi thông minh cùng AI</span>
-          </div>
-          <div className="feature">
-            <span className="feature-icon">📈</span>
-            <span>Theo dõi tiến bộ học tập</span>
-          </div>
-        </div>
-      </div>
-      <div className="hero-foot">
-        <span>© 2026 EduQuiz</span>
-        <span>Học theo cách của bạn ✦</span>
+        <p className="auth-description">
+          Tạo đề từ tài liệu với AI, luyện lại câu sai và theo dõi tiến bộ qua
+          từng bài làm.
+        </p>
       </div>
     </aside>
   )

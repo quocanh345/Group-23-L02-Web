@@ -1,3 +1,4 @@
+import { useConfirmation } from '../hooks/useConfirmation'
 import { useAiQuota } from '../context/ai-quota'
 import { createAiBatches, MAX_BATCH_CHARS } from '../lib/aiBatches'
 import { useRef, useState } from 'react'
@@ -59,6 +60,7 @@ export default function AiSolveDraftPanel({
   disabled,
   onApply,
 }: Props) {
+  const { ask, confirmation } = useConfirmation()
   const { setQuota } = useAiQuota()
   const [results, setResults] = useState<Record<string, StoredResult>>({})
   const [running, setRunning] = useState(false)
@@ -207,7 +209,8 @@ export default function AiSolveDraftPanel({
 
   return (
     <section className="ai-draft-panel">
-      <h3>✨ AI bổ sung đáp án cho câu hỏi nháp</h3>
+      {confirmation}
+      <h3>AI bổ sung đáp án cho câu hỏi nháp</h3>
 
       <p>AI chỉ đề xuất đáp án. Bạn cần duyệt và xác nhận trước khi lưu.</p>
 
@@ -232,7 +235,7 @@ export default function AiSolveDraftPanel({
           disabled={running || disabled || groups.length === 0}
           onClick={() => void runGroups(groups)}
         >
-          {running ? 'Đang giải...' : `✨ AI giải ${unresolved.length} câu`}
+          {running ? 'Đang giải...' : `AI giải ${unresolved.length} câu`}
         </button>
 
         {running && (
@@ -323,14 +326,16 @@ export default function AiSolveDraftPanel({
                   <button
                     type="button"
                     disabled={running || disabled}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        !window.confirm(
-                          'Sử dụng đáp án và lời giải thích AI cho bản nháp này?',
-                        )
-                      ) {
+                        !(await ask({
+                          title: 'Áp dụng đáp án AI?',
+                          description:
+                            'Đáp án và lời giải thích của AI sẽ được đưa vào bản nháp này.',
+                          confirmLabel: 'Áp dụng',
+                        }))
+                      )
                         return
-                      }
 
                       onApply(
                         draft.id,

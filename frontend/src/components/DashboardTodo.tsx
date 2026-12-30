@@ -1,4 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
+import {
+  CalendarPlus,
+  Circle,
+  CircleCheck,
+  Clock,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import ConfirmDialog from './ConfirmDialog'
 import type { StudyTask } from '../api/types'
 
@@ -8,7 +17,6 @@ type DashboardTodoProps = {
   selectedDateKey: string
   selectedDateLabel: string
   tasks: TodoTask[]
-  loading?: boolean
   onCreateTask: (input: {
     date: string
     title: string
@@ -21,327 +29,238 @@ type DashboardTodoProps = {
   onDeleteTask: (id: number) => Promise<boolean>
 }
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
-
-// Ô type="time" trả về chuỗi rỗng khi giờ trống hoặc nhập chưa đủ
-function getTaskError(title: string, time: string): string {
-  if (!title.trim()) return 'Vui lòng nhập nội dung công việc.'
-  if (!TIME_PATTERN.test(time)) return 'Vui lòng nhập đủ giờ và phút.'
-  return ''
-}
+type Editor = { id?: number; title: string; time: string }
 
 export default function DashboardTodo({
   selectedDateKey,
   selectedDateLabel,
   tasks,
-  loading = false,
   onCreateTask,
   onUpdateTask,
   onDeleteTask,
 }: DashboardTodoProps) {
-  const [adding, setAdding] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [invalid, setInvalid] = useState<'title' | 'time' | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<TodoTask | null>(null)
-
-  const [newTitle, setNewTitle] = useState('')
-  const [newTime, setNewTime] = useState('')
-
-  const [editTitle, setEditTitle] = useState('')
-  const [editTime, setEditTime] = useState('')
-
-  // Lỗi của form đang mở (thêm và sửa không mở cùng lúc)
-  const [error, setError] = useState('')
-
+  const addButton = useRef<HTMLButtonElement>(null)
+  const previousFocus = useRef<HTMLButtonElement | null>(null)
   const dayTasks = tasks
     .filter((task) => task.date === selectedDateKey)
     .sort((a, b) => a.time.localeCompare(b.time))
+  const completed = dayTasks.filter((task) => task.completed).length
 
-  const completedCount = dayTasks.filter((task) => task.completed).length
-
-  async function addTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (submitting) return
-
-    const taskError = getTaskError(newTitle, newTime)
-    setError(taskError)
-    if (taskError) return
-
-    setSubmitting(true)
-    const ok = await onCreateTask({
-      date: selectedDateKey,
-      title: newTitle.trim(),
-      time: newTime,
+  function openEditor(trigger: HTMLButtonElement, task?: TodoTask) {
+    previousFocus.current = trigger
+    setInvalid(null)
+    setEditor({
+      id: task?.id,
+      title: task?.title ?? '',
+      time: task?.time ?? '',
     })
-    setSubmitting(false)
-
-    if (ok) {
-      setNewTitle('')
-      setNewTime('')
-      setAdding(false)
-    }
   }
-
-  function startEditing(task: TodoTask) {
-    setAdding(false)
-    setError('')
-    setEditingId(task.id)
-    setEditTitle(task.title)
-    setEditTime(task.time)
+  function closeEditor() {
+    setEditor(null)
+    requestAnimationFrame(() => previousFocus.current?.focus())
   }
-
-  async function saveEdit(event: FormEvent<HTMLFormElement>, id: number) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
-
-    const taskError = getTaskError(editTitle, editTime)
-    setError(taskError)
-    if (taskError) return
-
-    setSubmitting(true)
-    const ok = await onUpdateTask(id, {
-      title: editTitle.trim(),
-      time: editTime,
-    })
-    setSubmitting(false)
-
-    if (ok) {
-      setEditingId(null)
+    if (!editor || submitting) return
+    const title = editor.title.trim()
+    const time = editor.time
+    const field = !title
+      ? 'title'
+      : !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+        ? 'time'
+        : null
+    setInvalid(field)
+    if (field) {
+      event.currentTarget
+        .querySelector<HTMLInputElement>(`[name="${field}"]`)
+        ?.focus()
+      return
     }
+    setSubmitting(true)
+    const ok =
+      editor.id === undefined
+        ? await onCreateTask({ date: selectedDateKey, title, time })
+        : await onUpdateTask(editor.id, { title, time })
+    setSubmitting(false)
+    if (ok) closeEditor()
   }
-
+  async function toggleTask(task: TodoTask) {
+    if (submitting) return
+    setSubmitting(true)
+    await onUpdateTask(task.id, { completed: !task.completed })
+    setSubmitting(false)
+  }
   async function handleConfirmDelete() {
     if (!pendingDelete || submitting) return
-
     setSubmitting(true)
     const ok = await onDeleteTask(pendingDelete.id)
     setSubmitting(false)
-
-    if (ok) {
-      setEditingId(null)
-      setPendingDelete(null)
-    }
+    setPendingDelete(null)
+    if (ok) requestAnimationFrame(() => addButton.current?.focus())
   }
 
   return (
-    <div className="dashboard-todo">
-      <div className="dashboard-todo-heading">
+    <>
+      <div className="study-card-heading">
         <div>
-          <h3>{selectedDateLabel}</h3>
-          <p>
-            {dayTasks.length > 0
-              ? `Hoàn thành ${completedCount}/${dayTasks.length} công việc (đồng bộ theo tài khoản)`
-              : 'Danh sách công việc của ngày đã chọn (đồng bộ theo tài khoản)'}
+          <h2>{selectedDateLabel}</h2>
+          <p className="schedule-summary" role="status">
+            {dayTasks.length
+              ? `Đã hoàn thành ${completed}/${dayTasks.length} công việc`
+              : 'Chưa có công việc'}
           </p>
         </div>
-
-        {!adding && (
-          <button
-            type="button"
-            className="dashboard-todo-add-button"
-            onClick={() => {
-              setEditingId(null)
-              setError('')
-              setAdding(true)
-            }}
-          >
-            + Thêm công việc
-          </button>
-        )}
-      </div>
-
-      {loading && dayTasks.length === 0 ? (
-        <div className="ux-skeleton-lines" role="status">
-          <div className="ux-skeleton-line w-75" />
-          <div className="ux-skeleton-line w-60" />
-        </div>
-      ) : (
-        dayTasks.length === 0 &&
-        !adding && (
-          <div className="dashboard-empty">
-            <span className="dashboard-empty-icon">✓</span>
-            <h4>Chưa có công việc nào</h4>
-            <p>Thêm công việc đầu tiên cho ngày này nhé!</p>
-          </div>
-        )
-      )}
-
-      <div className="dashboard-todo-list">
-        {dayTasks.map((task) => (
-          <div className="dashboard-todo-item" key={task.id}>
-            <button
-              type="button"
-              className={[
-                'dashboard-todo-check',
-                task.completed ? 'completed' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              aria-label={
-                task.completed
-                  ? `Đánh dấu chưa hoàn thành: ${task.title}`
-                  : `Đánh dấu hoàn thành: ${task.title}`
-              }
-              aria-pressed={task.completed}
-              onClick={() =>
-                void onUpdateTask(task.id, { completed: !task.completed })
-              }
-            >
-              {task.completed ? '✓' : ''}
-            </button>
-
-            <div className="dashboard-todo-content">
-              {editingId === task.id ? (
-                <form
-                  className="dashboard-todo-editor"
-                  onSubmit={(event) => void saveEdit(event, task.id)}
-                  noValidate
-                >
-                  <input
-                    type="text"
-                    value={editTitle}
-                    disabled={submitting}
-                    onChange={(event) => {
-                      setEditTitle(event.target.value)
-                      setError('')
-                    }}
-                    aria-label="Sửa nội dung công việc"
-                    maxLength={300}
-                    autoFocus
-                  />
-
-                  <div className="dashboard-todo-editor-bottom">
-                    <span>◷</span>
-                    <input
-                      className="dashboard-todo-time-input"
-                      type="time"
-                      value={editTime}
-                      disabled={submitting}
-                      onChange={(event) => {
-                        setEditTime(event.target.value)
-                        setError('')
-                      }}
-                      aria-label="Sửa thời gian"
-                    />
-
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => setEditingId(null)}
-                    >
-                      Hủy
-                    </button>
-
-                    <button type="submit" disabled={submitting}>
-                      {submitting ? 'Đang lưu...' : 'Lưu'}
-                    </button>
-                  </div>
-
-                  {error && (
-                    <p className="dashboard-todo-error" role="alert">
-                      {error}
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="dashboard-todo-text-button"
-                  onClick={() => startEditing(task)}
-                >
-                  <span
-                    className={
-                      task.completed
-                        ? 'dashboard-todo-title completed'
-                        : 'dashboard-todo-title'
-                    }
-                  >
-                    {task.title}
-                  </span>
-
-                  <span className="dashboard-todo-time">◷ {task.time}</span>
-                </button>
-              )}
-            </div>
-
-            {editingId === task.id && (
-              <button
-                type="button"
-                className="dashboard-todo-delete"
-                aria-label={`Xóa ${task.title}`}
-                title="Xóa công việc"
-                disabled={submitting}
-                onClick={() => setPendingDelete(task)}
-              >
-                −
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {adding && (
-        <form
-          className="dashboard-todo-add-form"
-          onSubmit={(event) => void addTask(event)}
-          noValidate
+        <button
+          type="button"
+          className="ui-button ui-button-primary"
+          ref={addButton}
+          disabled={submitting || !!editor}
+          onClick={(event) => openEditor(event.currentTarget)}
         >
-          <input
-            type="text"
-            placeholder="Nhập nội dung công việc..."
-            value={newTitle}
-            disabled={submitting}
-            onChange={(event) => {
-              setNewTitle(event.target.value)
-              setError('')
-            }}
-            maxLength={300}
-            aria-label="Tên công việc mới"
-            autoFocus
-          />
+          <Plus size={18} aria-hidden="true" />
+          Thêm công việc
+        </button>
+      </div>
 
-          <div className="dashboard-todo-editor-bottom">
-            <span>◷</span>
-
+      {editor && (
+        <form
+          className="task-editor"
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={submitting}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !submitting) closeEditor()
+          }}
+        >
+          <label>
+            {editor.id === undefined
+              ? 'Tên công việc mới'
+              : 'Sửa nội dung công việc'}
             <input
-              className="dashboard-todo-time-input"
-              type="time"
-              value={newTime}
+              autoFocus
+              className="ui-input"
+              name="title"
+              type="text"
+              required
+              maxLength={300}
+              placeholder="Ví dụ, ôn tập chương 1"
+              value={editor.title}
               disabled={submitting}
+              aria-invalid={invalid === 'title'}
+              aria-describedby={invalid === 'title' ? 'task-error' : undefined}
               onChange={(event) => {
-                setNewTime(event.target.value)
-                setError('')
+                setEditor({ ...editor, title: event.target.value })
+                if (invalid === 'title') setInvalid(null)
               }}
-              aria-label="Thời gian công việc mới"
             />
-
+          </label>
+          <label>
+            Thời gian
+            <input
+              className="ui-input"
+              name="time"
+              type="time"
+              required
+              value={editor.time}
+              disabled={submitting}
+              aria-invalid={invalid === 'time'}
+              aria-describedby={invalid === 'time' ? 'task-error' : undefined}
+              onChange={(event) => {
+                setEditor({ ...editor, time: event.target.value })
+                if (invalid === 'time') setInvalid(null)
+              }}
+            />
+          </label>
+          {invalid && (
+            <p className="field-error" id="task-error" role="alert">
+              {invalid === 'title'
+                ? 'Vui lòng nhập nội dung công việc.'
+                : 'Vui lòng nhập đủ giờ và phút.'}
+            </p>
+          )}
+          <div>
             <button
               type="button"
+              className="ui-button ui-button-ghost"
+              onClick={closeEditor}
               disabled={submitting}
-              onClick={() => setAdding(false)}
             >
               Hủy
             </button>
-
-            <button type="submit" disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu'}
+            <button
+              type="submit"
+              className="ui-button ui-button-primary"
+              disabled={submitting}
+            >
+              {submitting ? 'Đang lưu…' : 'Lưu'}
             </button>
           </div>
-
-          {error && (
-            <p className="dashboard-todo-error" role="alert">
-              {error}
-            </p>
-          )}
         </form>
       )}
+      {!dayTasks.length && !editor && (
+        <div className="schedule-empty">
+          <CalendarPlus size={34} aria-hidden="true" />
+          <h3>Lên kế hoạch cho ngày này</h3>
+          <p>Thêm một công việc và chọn giờ bắt đầu.</p>
+        </div>
+      )}
 
+      <ul className="task-list">
+        {dayTasks.map((task) => {
+          const CheckIcon = task.completed ? CircleCheck : Circle
+          return (
+            <li key={task.id} className={task.completed ? 'is-done' : ''}>
+              <button
+                className="app-icon-btn task-check"
+                type="button"
+                aria-pressed={task.completed}
+                aria-label={`${task.completed ? 'Đánh dấu chưa hoàn thành' : 'Đánh dấu hoàn thành'}: ${task.title}`}
+                aria-disabled={submitting || !!editor}
+                onClick={() => {
+                  if (!editor) void toggleTask(task)
+                }}
+              >
+                <CheckIcon size={23} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="task-edit"
+                disabled={submitting || !!editor}
+                aria-label={`Sửa ${task.title}, ${task.time}`}
+                title="Sửa công việc"
+                onClick={(event) => openEditor(event.currentTarget, task)}
+              >
+                <time dateTime={task.time}>
+                  <Clock size={15} aria-hidden="true" />
+                  {task.time}
+                </time>
+                <span>{task.title}</span>
+                <Pencil size={17} aria-hidden="true" />
+              </button>
+              <button
+                className="app-icon-btn task-delete"
+                type="button"
+                aria-label={`Xóa ${task.title}`}
+                title="Xóa công việc"
+                disabled={submitting || !!editor}
+                onClick={() => setPendingDelete(task)}
+              >
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
       <ConfirmDialog
-        open={pendingDelete !== null}
+        open={!!pendingDelete}
         title="Xóa công việc học tập?"
         description={
           pendingDelete
-            ? `Bạn có chắc muốn xóa công việc "${pendingDelete.title}" lúc ${pendingDelete.time}?`
+            ? `Bạn muốn xóa “${pendingDelete.title}” lúc ${pendingDelete.time}?`
             : undefined
         }
         confirmLabel="Xóa công việc"
@@ -351,6 +270,6 @@ export default function DashboardTodo({
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </div>
+    </>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useBlocker } from 'react-router'
+import ConfirmDialog from './ConfirmDialog'
 
 type AttemptLeaveGuardProps = {
   active: boolean
@@ -36,36 +37,20 @@ export default function AttemptLeaveGuard({
   }
 
   return (
-    <div className="attempt-leave-overlay">
-      <div
-        className="attempt-leave-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="attempt-leave-title"
-        aria-describedby="attempt-leave-description"
-      >
-        <h2 id="attempt-leave-title">Bạn muốn rời bài làm?</h2>
-
-        <p id="attempt-leave-description">
-          {mode === 'exam'
-            ? 'Bạn đang trong quá trình thi thử. Nếu rời khỏi trang, đồng hồ vẫn tiếp tục tính thời gian trên hệ thống và bài làm có thể tự động nộp khi hết giờ.'
-            : 'Bạn đang trong quá trình làm bài. Nếu rời khỏi trang, bài làm hiện tại có thể chưa được hoàn thành.'}
-        </p>
-
-        <div className="attempt-leave-actions">
-          <button type="button" onClick={() => blocker.reset()}>
-            Tiếp tục làm bài
-          </button>
-
-          <button
-            type="button"
-            className="attempt-leave-confirm"
-            onClick={() => blocker.proceed()}
-          >
-            Rời trang
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmDialog
+      open
+      role="alertdialog"
+      title="Bạn muốn rời bài làm?"
+      description={
+        mode === 'exam'
+          ? 'Bạn đang trong quá trình thi thử. Nếu rời khỏi trang, đồng hồ vẫn tiếp tục tính thời gian trên hệ thống và bài làm có thể tự động nộp khi hết giờ.'
+          : 'Bạn đang trong quá trình làm bài. Nếu rời khỏi trang, bài làm hiện tại có thể chưa được hoàn thành.'
+      }
+      cancelLabel="Tiếp tục làm bài"
+      confirmLabel="Rời trang"
+      tone="danger"
+      onCancel={blocker.reset}
+      onConfirm={blocker.proceed}
+    />
   )
 }

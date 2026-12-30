@@ -1,4 +1,5 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
+import { UserRound, LockKeyhole } from 'lucide-react'
 
 import { authApi } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -13,6 +14,7 @@ export default function ProfileSettings() {
   const [alert, setAlert] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
 
   // ProtectedRoute đã chặn trường hợp chưa đăng nhập
   if (!user) return null
@@ -37,6 +39,7 @@ export default function ProfileSettings() {
 
     if (!isValidFullName(name)) {
       setError('Tên hiển thị phải từ 1 đến 100 ký tự')
+      nameInput.current?.focus()
       return
     }
 
@@ -61,6 +64,7 @@ export default function ProfileSettings() {
 
       if (detail) {
         setError(detail.message)
+        requestAnimationFrame(() => nameInput.current?.focus())
       } else {
         setAlert(
           err instanceof Error
@@ -75,21 +79,27 @@ export default function ProfileSettings() {
 
   return (
     <section
-      className="settings-card settings-card-wide"
+      className="ui-card settings-card settings-card-wide"
       aria-labelledby="settings-profile-title"
     >
-      <h2 id="settings-profile-title">Thông tin hồ sơ</h2>
-      <p className="settings-hint">
-        Tên hiển thị xuất hiện trên header và trong các trang của bạn.
-      </p>
+      <h2 id="settings-profile-title">
+        <span className="study-icon">
+          <UserRound size={21} aria-hidden="true" />
+        </span>
+        Thông tin hồ sơ
+      </h2>
 
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit} noValidate aria-busy={saving}>
         <div className="settings-fields">
           <div className="field">
             <label htmlFor="settings-full-name">Tên hiển thị</label>
             <input
               id="settings-full-name"
+              ref={nameInput}
+              className="ui-input"
               type="text"
+              maxLength={100}
+              required
               autoComplete="name"
               value={fullName}
               onChange={(event) => handleChange(event.target.value)}
@@ -98,24 +108,30 @@ export default function ProfileSettings() {
               aria-describedby={error ? 'settings-full-name-error' : undefined}
             />
             {error && (
-              <p id="settings-full-name-error" className="field-error">
+              <p
+                id="settings-full-name-error"
+                className="field-error"
+                role="alert"
+              >
                 {error}
               </p>
             )}
           </div>
 
           <div className="field">
-            <label htmlFor="settings-email">Email</label>
+            <label htmlFor="settings-email">
+              Email{' '}
+              <span id="settings-email-hint">
+                <LockKeyhole size={13} aria-hidden="true" /> Chỉ đọc
+              </span>
+            </label>
             <input
               id="settings-email"
+              className="ui-input"
               type="email"
               value={user.email}
               readOnly
-              aria-describedby="settings-email-hint"
             />
-            <p id="settings-email-hint" className="field-hint">
-              Email dùng để đăng nhập nên không đổi được.
-            </p>
           </div>
         </div>
 
@@ -128,16 +144,16 @@ export default function ProfileSettings() {
         <div className="settings-actions">
           <button
             type="submit"
-            className="settings-primary"
+            className="ui-button ui-button-primary"
             disabled={saving || !changed}
           >
-            {saving ? 'Đang lưu...' : 'Lưu tên hiển thị'}
+            {saving ? 'Đang lưu…' : 'Lưu tên hiển thị'}
           </button>
 
           {changed && !saving && (
             <button
               type="button"
-              className="settings-secondary"
+              className="ui-button ui-button-secondary"
               onClick={() => handleChange(user.fullName)}
             >
               Hủy thay đổi

@@ -107,9 +107,24 @@ export function useEduQuizAuth() {
     setSessionCheck((value) => value + 1)
   }
 
-  function clearErrors() {
+  const clearErrors = useCallback(() => {
     setAlert(null)
     setFieldErrors({})
+  }, [])
+
+  // Giữ lỗi của các ô khác, chỉ bỏ phản hồi đã cũ ở ô vừa sửa.
+  function editField(field: string, setValue: (value: string) => void) {
+    return (value: string) => {
+      setValue(value)
+      setAlert(null)
+      const resetConfirm = field === 'password' && fieldErrors.confirmPassword
+      if (!fieldErrors[field] && !resetConfirm) return
+
+      const next = { ...fieldErrors }
+      delete next[field]
+      if (resetConfirm) delete next.confirmPassword
+      setFieldErrors(next)
+    }
   }
 
   function handleError(error: unknown) {
@@ -121,7 +136,8 @@ export function useEduQuizAuth() {
       }
 
       if (error.code === 'EMAIL_TAKEN') {
-        errors.email = 'Email này đã được đăng ký'
+        setFieldErrors({ ...errors, email: 'Email này đã được đăng ký' })
+        return
       }
 
       setFieldErrors(errors)
@@ -281,18 +297,18 @@ export function useEduQuizAuth() {
     fieldErrors,
 
     loginEmail,
-    setLoginEmail,
+    setLoginEmail: editField('email', setLoginEmail),
     loginPassword,
-    setLoginPassword,
+    setLoginPassword: editField('password', setLoginPassword),
 
     fullName,
-    setFullName,
+    setFullName: editField('fullName', setFullName),
     email,
-    setEmail,
+    setEmail: editField('email', setEmail),
     signupPassword,
-    setSignupPassword,
+    setSignupPassword: editField('password', setSignupPassword),
     signupConfirm,
-    setSignupConfirm,
+    setSignupConfirm: editField('confirmPassword', setSignupConfirm),
 
     clearErrors,
     signin,

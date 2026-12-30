@@ -1,6 +1,6 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import { ApiError } from '../api/client'
-import { subjectsApi, type SubjectInput } from '../api/subjects'
+import { subjectsApi } from '../api/subjects'
 import type { Subject } from '../api/types'
 
 interface SubjectFormProps {
@@ -9,50 +9,35 @@ interface SubjectFormProps {
   onCancel: () => void
 }
 
-type FieldErrors = {
-  name?: string
-  description?: string
-}
-
 export default function SubjectForm({
   subject,
   onSuccess,
   onCancel,
 }: SubjectFormProps) {
+  const nameInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(subject?.name ?? '')
-  const [description, setDescription] = useState(subject?.description ?? '')
+  const [nameError, setNameError] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   const isEditing = Boolean(subject)
+
+  function showNameError(message: string) {
+    setNameError(message)
+    requestAnimationFrame(() => nameInput.current?.focus())
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
 
     setError('')
-    setFieldErrors({})
+    setNameError('')
 
-    const normalizedName = name.trim()
-    const errors: FieldErrors = {}
-
-    if (normalizedName.length < 1 || normalizedName.length > 150) {
-      errors.name = 'Tên môn học phải từ 1 đến 150 ký tự'
-    }
-
-    if (description.length > 2000) {
-      errors.description = 'Mô tả tối đa 2000 ký tự'
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors)
+    const data = { name: name.trim() }
+    if (!data.name || data.name.length > 150) {
+      showNameError('Tên môn học phải từ 1 đến 150 ký tự')
       return
-    }
-
-    const data: SubjectInput = {
-      name: normalizedName,
-      description: description.trim() || null,
     }
 
     setLoading(true)
@@ -66,17 +51,12 @@ export default function SubjectForm({
 
       onSuccess()
     } catch (err) {
-      if (err instanceof ApiError) {
-        const errors: FieldErrors = {}
-
-        for (const detail of err.details) {
-          if (detail.field === 'name' || detail.field === 'description') {
-            errors[detail.field] = detail.message
-          }
-        }
-
-        setFieldErrors(errors)
-        setError(err.message)
+      const detail =
+        err instanceof ApiError
+          ? err.details.find((item) => item.field === 'name')
+          : undefined
+      if (detail) {
+        showNameError(detail.message)
       } else {
         setError(
           err instanceof Error
@@ -90,69 +70,62 @@ export default function SubjectForm({
   }
 
   return (
-    <div className="subject-form-wrapper">
-      <form className="subject-form" onSubmit={handleSubmit} noValidate>
-        <h2>{isEditing ? 'Chỉnh sửa môn học' : 'Tạo môn học mới'}</h2>
-
-        <div className="field">
-          <label htmlFor="subjectName">Tên môn học</label>
-          <input
-            id="subjectName"
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Ví dụ: Mạng máy tính"
-            maxLength={150}
-            disabled={loading}
-            required
-            aria-invalid={Boolean(fieldErrors.name)}
-          />
-          {fieldErrors.name && (
-            <p className="field-error" role="alert">
-              {fieldErrors.name}
-            </p>
-          )}
-        </div>
-
-        <div className="field">
-          <label htmlFor="subjectDescription">Mô tả</label>
-          <textarea
-            id="subjectDescription"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Nhập mô tả môn học (không bắt buộc)"
-            maxLength={2000}
-            rows={4}
-            disabled={loading}
-            aria-invalid={Boolean(fieldErrors.description)}
-          />
-          {fieldErrors.description && (
-            <p className="field-error" role="alert">
-              {fieldErrors.description}
-            </p>
-          )}
-        </div>
-
-        {error && (
-          <p className="status-error" role="alert">
-            {error}
+    <form
+      className="library-form"
+      onSubmit={handleSubmit}
+      aria-busy={loading}
+      noValidate
+    >
+      <div className="field">
+        <label htmlFor="subjectName">Tên môn học</label>
+        <input
+          ref={nameInput}
+          id="subjectName"
+          className="ui-input"
+          aria-describedby={nameError ? 'subject-name-error' : undefined}
+          type="text"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+            setNameError('')
+          }}
+          placeholder="Ví dụ: Mạng máy tính"
+          maxLength={150}
+          disabled={loading}
+          required
+          aria-invalid={Boolean(nameError)}
+        />
+        {nameError && (
+          <p id="subject-name-error" className="field-error" role="alert">
+            {nameError}
           </p>
         )}
+      </div>
 
-        <div className="subject-form-actions">
-          <button type="button" onClick={onCancel} disabled={loading}>
-            Hủy
-          </button>
+      {error && (
+        <p className="status-error" role="alert">
+          {error}
+        </p>
+      )}
 
-          <button type="submit" disabled={loading}>
-            {loading
-              ? 'Đang lưu...'
-              : isEditing
-                ? 'Lưu thay đổi'
-                : 'Tạo môn học'}
-          </button>
-        </div>
-      </form>
-    </div>
+      <div className="library-actions">
+        <button
+          className="ui-button ui-button-ghost"
+          type="button"
+          onClick={onCancel}
+          disabled={loading}
+        >
+          Hủy
+        </button>
+
+        <button
+          className="ui-button ui-button-primary"
+          type="submit"
+          disabled={loading}
+        >
+          {loading ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo môn học'}
+        </button>
+      </div>
+    </form>
   )
 }

@@ -1,0 +1,509 @@
+.stats-page {
+  container-name: stats;
+  font-variant-numeric: tabular-nums;
+}
+.stats-subject {
+  position: relative;
+  width: min(100%, 272px);
+}
+.stats-subject svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-primary-hover);
+}
+.stats-subject select {
+  padding-left: 40px;
+}
+.stats-page :is(.study-block-error, .stats-topic-name, .stats-recent li) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stats-page .study-block-error {
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.stats-page ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stats-page :is(.stats-card, li, .stats-filters, .stats-detail) p,
+.stats-hint,
+.stats-topic-actions,
+.stats-card > span:last-child,
+.stats-frequency,
+.stats-last {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-sm);
+}
+.stats-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  padding-block: 32px;
+  color: var(--color-muted-foreground);
+}
+.stats-empty p {
+  margin: 0;
+}
+.stats-empty svg {
+  color: var(--positive);
+}
+
+/* Tổng quan */
+.stats-cards,
+.stats-insights {
+  display: grid;
+  gap: var(--panel-gap);
+  margin-bottom: var(--panel-gap);
+}
+.stats-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stats-page .stats-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 18px;
+}
+.stats-card strong {
+  display: block;
+  font-size: 1.8rem;
+  line-height: 1.25;
+  margin-top: 2px;
+  letter-spacing: -0.03em;
+}
+.stats-card small {
+  font-size: 1rem;
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.stats-accuracy > span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.stats-insights {
+  grid-template-columns: minmax(0, 1.45fr) minmax(392px, 1fr);
+}
+@container stats (width > 850px) {
+  .stats-insights:has(.stats-more[aria-expanded='true']) .stats-trend {
+    align-self: start;
+    position: sticky;
+    top: 16px;
+  }
+}
+.stats-hint {
+  margin-top: 5px;
+}
+
+/* Xu hướng điểm */
+.stats-trend {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+.stats-delta,
+.stats-count,
+.stats-difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-muted-foreground);
+  background: var(--color-muted);
+}
+.stats-delta.is-up,
+.stats-difficulty.easy {
+  color: var(--positive);
+  background: var(--color-success-soft);
+}
+.stats-delta.is-down,
+.stats-difficulty.hard {
+  color: var(--negative);
+  background: var(--color-destructive-soft);
+}
+.stats-difficulty.medium {
+  color: var(--attention);
+  background: var(--color-warning-soft);
+}
+.stats-page .stats-recent {
+  margin-top: 12px;
+}
+.stats-recent li {
+  border-top: 1px solid var(--app-line);
+  padding-block: 14px;
+}
+.stats-recent li > strong {
+  color: var(--color-primary-hover);
+  flex: none;
+}
+.stats-chart {
+  position: relative;
+  flex: 1 0 auto;
+  height: clamp(150px, 31cqi, 200px);
+  max-height: 244px;
+  margin: 42px 22px 48px 44px;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+}
+.stats-gridline {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--color-border);
+}
+.stats-gridline span {
+  position: absolute;
+  right: calc(100% + 20px);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  color: var(--color-muted-foreground);
+}
+.stats-chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stats-point {
+  position: absolute;
+  inset-block: 0;
+}
+.stats-point > span {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, 50%);
+  background: var(--color-primary);
+  border: 2px solid var(--color-card);
+}
+.stats-point b,
+.stats-point small {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.stats-point b {
+  bottom: calc(100% + 5px);
+  color: var(--color-foreground);
+}
+.stats-point small {
+  top: calc(100% + 10px);
+  font-size: inherit;
+  color: var(--color-muted-foreground);
+}
+.stats-point.is-current > span {
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+.stats-point.is-current :is(b, small),
+.stats-detail b {
+  font-weight: 700;
+  color: var(--color-primary-hover);
+}
+/* Dùng thanh trượt trên toàn biểu đồ để chọn lượt bằng cảm ứng và bàn phím. */
+.stats-chart input {
+  position: absolute;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.stats-chart input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+}
+.stats-chart input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: none;
+}
+.stats-chart:has(:focus-visible),
+.stats-topics li:focus-visible,
+.stats-wrong:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 6px;
+}
+.stats-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-card));
+  text-align: center;
+  font-size: 0.94rem;
+}
+.stats-detail .ui-button,
+.stats-page .library-pages button {
+  min-width: var(--app-target);
+  padding-inline: 8px;
+}
+.stats-detail .ui-button {
+  color: var(--color-primary-hover);
+}
+.stats-detail .ui-button[aria-disabled='true'] {
+  color: var(--color-muted-foreground);
+  background: transparent;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Các chủ đề cần ôn */
+.stats-topics,
+.stats-wrong {
+  scroll-margin-top: 16px;
+}
+.stats-topics li {
+  padding-top: 14px;
+  font-size: 0.94rem;
+}
+.stats-topics li + li,
+.stats-errors li {
+  border-top: 1px solid var(--app-line);
+}
+.stats-topic-name b {
+  color: var(--color-primary-hover);
+  flex: none;
+}
+.stats-topics progress {
+  display: block;
+  margin: 7px 0 2px;
+  width: 100%;
+}
+.stats-topic-actions {
+  display: flex;
+  align-items: center;
+  gap: 0 4px;
+  flex-wrap: wrap;
+  min-height: var(--app-target);
+}
+.stats-topic-actions span {
+  margin-right: auto;
+}
+.stats-topic-actions .ui-button {
+  padding-inline: 6px;
+  gap: 5px;
+  font-size: 0.84rem;
+}
+.stats-topic-actions a,
+.stats-topics .stats-more {
+  color: var(--color-primary-hover);
+}
+.stats-topics .stats-more {
+  width: 100%;
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-card));
+}
+
+/* Câu hay sai */
+.stats-wrong h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stats-wrong h2 svg {
+  color: var(--color-primary-hover);
+}
+.stats-wrong[aria-busy='true'] .stats-review-button {
+  visibility: hidden;
+}
+.stats-filters {
+  margin-top: 16px;
+}
+.stats-filters select:first-child {
+  width: min(290px, 100%);
+}
+.stats-wrong .stats-filters p {
+  margin-left: auto;
+}
+.stats-errors li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 160px 155px;
+  align-items: center;
+  gap: 16px;
+  padding-block: 18px;
+}
+.stats-errors li:last-child {
+  padding-bottom: 0;
+}
+.stats-number {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.stats-question strong {
+  font-weight: 600;
+}
+.stats-errors .stats-question p {
+  margin-top: 7px;
+}
+.stats-difficulty {
+  margin-right: 8px;
+  padding: 2px 9px;
+}
+.stats-frequency b,
+.stats-last time {
+  display: block;
+  color: var(--color-foreground);
+}
+.stats-frequency span {
+  color: var(--negative);
+  font-weight: 650;
+}
+.stats-last {
+  text-align: right;
+}
+
+@container (max-width: 520px) {
+  .stats-point:not(.is-current) b,
+  .stats-point:not(:nth-child(1 of .stats-point), .is-middle, :last-child)
+    small {
+    display: none;
+  }
+}
+@container stats (max-width: 850px) {
+  .stats-insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats-page .stats-card {
+    gap: 9px;
+    padding: 14px;
+  }
+  .stats-card .study-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .stats-accuracy > span:last-child {
+    font-size: 0.81rem;
+  }
+  .stats-wrong .stats-filters p {
+    width: 100%;
+  }
+  .stats-errors li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .stats-question {
+    grid-column: 2/-1;
+  }
+  .stats-frequency {
+    grid-column: 2;
+  }
+}
+@container stats (max-width: 660px) {
+  .stats-subject {
+    width: 100%;
+  }
+  .stats-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stats-card strong {
+    font-size: 1.45rem;
+  }
+  .stats-accuracy {
+    grid-column: 1/-1;
+  }
+  .stats-accuracy > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    align-items: center;
+  }
+  .stats-accuracy strong {
+    margin: 0;
+  }
+  .stats-page .stats-accuracy {
+    padding-block: 10px;
+  }
+  .stats-filters select {
+    flex: 1 1 180px;
+  }
+}
+@container stats (max-width: 468px) {
+  .stats-card:not(.stats-accuracy) .study-icon {
+    display: none;
+  }
+  .stats-page .stats-card {
+    padding: 10px 12px;
+  }
+  .stats-chart {
+    margin: 36px 18px 42px 42px;
+  }
+  .stats-detail {
+    gap: 2px;
+    padding-inline: 2px;
+    font-size: var(--font-size-sm);
+  }
+  .stats-topic-actions span {
+    width: 100%;
+    margin-top: 6px;
+  }
+  .stats-topic-actions .ui-button {
+    flex: 1;
+  }
+  .stats-wrong .study-card-heading {
+    gap: 14px;
+  }
+  .stats-review-button {
+    width: 100%;
+  }
+  .stats-filters select {
+    flex-basis: 100%;
+  }
+  .stats-errors li {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .stats-question {
+    font-size: 0.94rem;
+  }
+  .stats-frequency,
+  .stats-last {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 6px;
+  }
+  .stats-last {
+    text-align: left;
+  }
+}
+@container stats (max-width: 305px) {
+  .stats-card .study-icon {
+    display: none;
+  }
+  .stats-topic-actions svg {
+    display: none;
+  }
+  .stats-page .stats-card {
+    padding: 10px;
+  }
+}

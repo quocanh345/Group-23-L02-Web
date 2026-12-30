@@ -1,31 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ListChecks,
+} from 'lucide-react'
 import DashboardTodo from '../components/DashboardTodo'
+import TodayStats from '../components/TodayStats'
+import BlockStatus from '../components/BlockStatus'
 import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
-import { statsApi } from '../api/stats'
 import { studyTasksApi } from '../api/studyTasks'
 import { ApiError } from '../api/client'
-import type { StatsToday, StudyTask } from '../api/types'
-import {
-  Sunrise,
-  Sun,
-  Sunset,
-  Moon,
-  Files,
-  BookOpenCheck,
-  ClipboardCheck,
-} from 'lucide-react'
+import type { StudyTask } from '../api/types'
+import './DashboardPage.css'
 
-const WEEK_DAYS = [
-  'Thứ 2',
-  'Thứ 3',
-  'Thứ 4',
-  'Thứ 5',
-  'Thứ 6',
-  'Thứ 7',
-  'Chủ Nhật',
-]
-
+const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -55,38 +47,6 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function getGreetingInfo(hour: number) {
-  if (hour < 11) {
-    return {
-      text: 'Chào buổi sáng!',
-      icon: Sunrise,
-      className: 'morning',
-    }
-  }
-
-  if (hour < 14) {
-    return {
-      text: 'Chào buổi trưa!',
-      icon: Sun,
-      className: 'noon',
-    }
-  }
-
-  if (hour < 18) {
-    return {
-      text: 'Chào buổi chiều!',
-      icon: Sunset,
-      className: 'afternoon',
-    }
-  }
-
-  return {
-    text: 'Chào buổi tối!',
-    icon: Moon,
-    className: 'night',
-  }
-}
-
 function readLegacyLocalTasks(storageKey: string): LegacyLocalTask[] {
   try {
     const saved = localStorage.getItem(storageKey)
@@ -111,20 +71,10 @@ function readLegacyLocalTasks(storageKey: string): LegacyLocalTask[] {
   }
 }
 
-function DashboardContent({
-  userId,
-  fullName,
-}: {
-  userId: number
-  fullName: string
-}) {
+function DashboardContent({ userId }: { userId: number }) {
   const toast = useToast()
   const [now, setNow] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(() => new Date())
-  const [todayStats, setTodayStats] = useState<StatsToday | null>(null)
-  const [statsLoading, setStatsLoading] = useState(true)
-  const [statsError, setStatsError] = useState('')
-  const [statsRetryKey, setStatsRetryKey] = useState(0)
 
   const [tasks, setTasks] = useState<StudyTask[]>([])
   const [tasksLoading, setTasksLoading] = useState(true)
@@ -136,39 +86,10 @@ function DashboardContent({
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date())
-    }, 1000)
+    }, 15000)
 
     return () => window.clearInterval(timer)
   }, [])
-
-  useEffect(() => {
-    let active = true
-
-    statsApi
-      .getToday()
-      .then((response) => {
-        if (!active) return
-
-        setTodayStats(response.data)
-        setStatsError('')
-      })
-      .catch((error: unknown) => {
-        if (!active) return
-
-        setStatsError(
-          error instanceof Error
-            ? error.message
-            : 'Không thể tải thống kê hôm nay.',
-        )
-      })
-      .finally(() => {
-        if (active) setStatsLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [statsRetryKey])
 
   // Tải danh sách công việc từ backend và tự chuyển dữ liệu cũ từ localStorage (nếu có)
   useEffect(() => {
@@ -283,7 +204,7 @@ function DashboardContent({
       try {
         const response = await studyTasksApi.create(input)
         setTasks((current) => [...current, response.data])
-        toast.success('Đã thêm công việc vào thời gian biểu.')
+        toast.success('Đã thêm công việc vào lịch học.')
         return true
       } catch (err) {
         toast.error(
@@ -300,7 +221,7 @@ function DashboardContent({
       id: number,
       input: { title?: string; time?: string; completed?: boolean },
     ) => {
-      const previous = tasks
+      const previous = tasks.find((task) => task.id === id)
       // Cập nhật giao diện tức thì (optimistic)
       setTasks((current) =>
         current.map((task) => (task.id === id ? { ...task, ...input } : task)),
@@ -316,7 +237,10 @@ function DashboardContent({
         }
         return true
       } catch (err) {
-        setTasks(previous)
+        if (previous)
+          setTasks((current) =>
+            current.map((task) => (task.id === id ? previous : task)),
+          )
         toast.error(
           err instanceof Error ? err.message : 'Không thể cập nhật công việc.',
         )
@@ -357,239 +281,166 @@ function DashboardContent({
     hour12: false,
   })
 
-  const formattedDate = now.toLocaleDateString('vi-VN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-
+  const startKey = dateKey(monday)
+  const endKey = dateKey(weekEnd)
+  const selectedKey = dateKey(selectedDate)
+  const todayKey = dateKey(now)
+  const weekTasks = tasks.filter(
+    (task) => task.date >= startKey && task.date <= endKey,
+  )
+  const done = weekTasks.filter((task) => task.completed).length
+  const count = weekTasks.length
   const selectedDateLabel = selectedDate.toLocaleDateString('vi-VN', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
   })
-
-  const greeting = getGreetingInfo(now.getHours())
-  const GreetingIcon = greeting.icon
-
-  const taskCountByDate = new Map<string, { total: number; pending: number }>()
-  for (const task of tasks) {
-    const entry = taskCountByDate.get(task.date) ?? { total: 0, pending: 0 }
-    entry.total += 1
-    if (!task.completed) entry.pending += 1
-    taskCountByDate.set(task.date, entry)
-  }
+  const weekLabel = new Intl.DateTimeFormat('vi-VN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatRange(monday, weekEnd)
 
   return (
-    <section className="dashboard-page">
-      <div className="dashboard-hero">
+    <section className="study-page schedule-page">
+      <header className="study-title">
         <div>
-          <h1 className="dashboard-greeting">
-            <span>
-              {greeting.text.replace('!', '')}
-              {fullName ? `, ${fullName}` : ''}!
-            </span>
-
-            <GreetingIcon
-              className={`dashboard-greeting-icon ${greeting.className}`}
-              size={30}
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          </h1>
-          <p>Hôm nay bạn có những kế hoạch học tập gì?</p>
+          <h1>Lịch học</h1>
+          <p>Chọn một ngày để xem và sắp xếp công việc.</p>
         </div>
-
-        <div className="dashboard-clock">
-          <span>{formattedDate}</span>
-          <strong>{formattedTime}</strong>
-        </div>
-      </div>
-
-      <div className="dashboard-stats">
-        <div className="dashboard-stat">
-          <div className="dashboard-stat-header">
-            <span>Đề đã tạo</span>
-            <Files size={20} aria-hidden="true" />
-          </div>
-
-          <strong>
-            {statsLoading ? '...' : (todayStats?.questionSetCount ?? '—')}
-          </strong>
-          <small>Hoạt động hôm nay</small>
-        </div>
-
-        <div className="dashboard-stat">
-          <div className="dashboard-stat-header">
-            <span>Câu đã luyện</span>
-            <BookOpenCheck size={20} aria-hidden="true" />
-          </div>
-
-          <strong>
-            {statsLoading ? '...' : (todayStats?.answeredCount ?? '—')}
-          </strong>
-          <small>Hoạt động hôm nay</small>
-        </div>
-
-        <div className="dashboard-stat">
-          <div className="dashboard-stat-header">
-            <span>Bài đã làm</span>
-            <ClipboardCheck size={20} aria-hidden="true" />
-          </div>
-
-          <strong>
-            {statsLoading ? '...' : (todayStats?.attemptCount ?? '—')}
-          </strong>
-          <small>Hoạt động hôm nay</small>
-        </div>
-      </div>
-
-      {statsError && (
-        <div className="ai-review-note" role="alert">
-          <span>Không thể tải thống kê: {statsError}</span>{' '}
-          <button
-            type="button"
-            onClick={() => {
-              setStatsLoading(true)
-              setStatsError('')
-              setStatsRetryKey((key) => key + 1)
-            }}
-          >
-            Thử lại
-          </button>
-        </div>
-      )}
-
-      <section className="dashboard-schedule">
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Thời gian biểu của tôi</h2>
-            <p>
-              Chọn một ngày để xem và quản lý kế hoạch học tập được lưu trên tài
-              khoản.
-            </p>
-          </div>
-
-          <div className="dashboard-week-controls">
-            <button
-              type="button"
-              className="ux-today-jump-btn"
-              onClick={() => setSelectedDate(new Date())}
-            >
-              Hôm nay
-            </button>
-
-            <button
-              type="button"
-              aria-label="Tuần trước"
-              onClick={() => setSelectedDate((date) => addDays(date, -7))}
-            >
-              ‹
-            </button>
-
-            <span>
-              {monday.getMonth() === weekEnd.getMonth() &&
-              monday.getFullYear() === weekEnd.getFullYear()
-                ? `${monday.getDate()}–${weekEnd.getDate()}/${weekEnd.getMonth() + 1}`
-                : `${monday.getDate()}/${monday.getMonth() + 1}–${weekEnd.getDate()}/${weekEnd.getMonth() + 1}`}
-            </span>
-
-            <button
-              type="button"
-              aria-label="Tuần sau"
-              onClick={() => setSelectedDate((date) => addDays(date, 7))}
-            >
-              ›
-            </button>
-          </div>
-        </div>
-
-        <div className="dashboard-week">
-          {week.map(({ label, date }) => {
-            const key = dateKey(date)
-            const selected = key === dateKey(selectedDate)
-            const today = key === dateKey(now)
-            const daySummary = taskCountByDate.get(key)
-
-            return (
+        <time className="schedule-clock" dateTime={now.toISOString()}>
+          <Clock size={17} aria-hidden="true" />
+          {formattedTime} · {now.toLocaleDateString('vi-VN')}
+        </time>
+      </header>
+      <div className="schedule-grid">
+        <section className="ui-card schedule-week" aria-label="Lịch theo tuần">
+          <div className="study-card-heading">
+            <h2 aria-live="polite">
+              <CalendarDays size={20} aria-hidden="true" />
+              {weekLabel}
+            </h2>
+            <div className="schedule-controls">
               <button
-                key={key}
+                className="ui-button ui-button-secondary"
                 type="button"
-                className={[
-                  'dashboard-day',
-                  selected ? 'selected' : '',
-                  today ? 'today' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-pressed={selected}
-                onClick={() => setSelectedDate(date)}
+                onClick={() => setSelectedDate(new Date())}
               >
-                <strong>{label}</strong>
-                <span>
-                  {date.getDate()}/{date.getMonth() + 1}
-                </span>
-                {daySummary && daySummary.total > 0 && (
+                Hôm nay
+              </button>
+              <button
+                className="app-icon-btn"
+                type="button"
+                aria-label="Tuần trước"
+                onClick={() => setSelectedDate((date) => addDays(date, -7))}
+              >
+                <ChevronLeft size={20} aria-hidden="true" />
+              </button>
+              <button
+                className="app-icon-btn"
+                type="button"
+                aria-label="Tuần sau"
+                onClick={() => setSelectedDate((date) => addDays(date, 7))}
+              >
+                <ChevronRight size={20} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div className="schedule-days">
+            {week.map(({ label, date }) => {
+              const key = dateKey(date)
+              const today = key === todayKey
+              const dayTasks = weekTasks.filter((task) => task.date === key)
+              const allDone =
+                dayTasks.length > 0 && dayTasks.every((task) => task.completed)
+              const total = dayTasks.length
+              const description = allDone
+                ? `Đã hoàn thành ${total} việc`
+                : `${total} việc`
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={key === selectedKey}
+                  aria-current={today ? 'date' : undefined}
+                  aria-label={`${date.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}${today ? ', hôm nay' : ''}${tasksLoading || tasksError ? '' : ', ' + description}`}
+                  onClick={() => setSelectedDate(date)}
+                >
+                  <span>{label}</span>
+                  <time dateTime={key}>{date.getDate()}</time>
                   <span
                     className={
-                      daySummary.pending > 0
-                        ? 'ux-day-task-badge'
-                        : 'ux-day-task-badge done'
+                      allDone ? 'schedule-count done' : 'schedule-count'
                     }
-                    title={`${daySummary.total} công việc`}
                   >
-                    {daySummary.total} việc
+                    {allDone && <Check size={14} aria-hidden="true" />}
+                    {total > 0 && (
+                      <>
+                        {total}
+                        <span> việc</span>
+                      </>
+                    )}
                   </span>
-                )}
-                {today && <span className="dashboard-today-dot" />}
-              </button>
-            )
-          })}
-        </div>
-
-        {tasksError && (
-          <div className="ai-review-note" role="alert">
-            <span>{tasksError}</span>{' '}
-            <button
-              type="button"
-              onClick={() => setTasksRetryKey((key) => key + 1)}
-            >
-              Thử lại
-            </button>
+                </button>
+              )
+            })}
           </div>
-        )}
-
-        <div className="dashboard-tasks">
-          <DashboardTodo
-            key={dateKey(selectedDate)}
-            selectedDateKey={dateKey(selectedDate)}
-            selectedDateLabel={selectedDateLabel}
-            tasks={tasks}
+        </section>
+        <section
+          className="ui-card schedule-day"
+          aria-label="Công việc theo ngày"
+        >
+          <BlockStatus
             loading={tasksLoading}
-            onCreateTask={handleCreateTask}
-            onUpdateTask={handleUpdateTask}
-            onDeleteTask={handleDeleteTask}
+            error={tasksError}
+            onRetry={() => setTasksRetryKey((key) => key + 1)}
           />
+          {!tasksLoading && !tasksError && (
+            <DashboardTodo
+              key={selectedKey}
+              selectedDateKey={selectedKey}
+              selectedDateLabel={selectedDateLabel}
+              tasks={weekTasks}
+              onCreateTask={handleCreateTask}
+              onUpdateTask={handleUpdateTask}
+              onDeleteTask={handleDeleteTask}
+            />
+          )}
+        </section>
+        <div className="schedule-aside">
+          {!tasksError && !tasksLoading && (
+            <section className="ui-card schedule-progress">
+              <h2>
+                <ListChecks size={21} aria-hidden="true" />
+                Tiến độ trong tuần
+              </h2>
+              {count > 0 ? (
+                <>
+                  <div>
+                    <span>
+                      Đã xong {done}/{count} việc
+                    </span>
+                    <b>{Math.round((done / count) * 100)}%</b>
+                  </div>
+                  <progress
+                    max={count}
+                    value={done}
+                    aria-label="Công việc đã hoàn thành trong tuần"
+                  />
+                </>
+              ) : (
+                <p>Chưa có công việc trong tuần đã chọn.</p>
+              )}
+            </section>
+          )}
+          <TodayStats key={todayKey} />
         </div>
-      </section>
+      </div>
     </section>
   )
 }
 
 export default function DashboardPage() {
   const { user } = useAuth()
-
-  if (!user) {
-    return null
-  }
-
-  return (
-    <DashboardContent
-      key={user.id}
-      userId={user.id}
-      fullName={user.fullName ?? ''}
-    />
-  )
+  return user ? <DashboardContent key={user.id} userId={user.id} /> : null
 }

@@ -1,3 +1,4 @@
+import { useConfirmation } from '../hooks/useConfirmation'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
@@ -64,6 +65,7 @@ export default function QuestionImportForm({
   onSuccess,
   onCancel,
 }: QuestionImportFormProps) {
+  const { ask, confirmation } = useConfirmation()
   const [text, setText] = useState('')
   const [importMode, setImportMode] = useState<'pdf' | 'text'>('pdf')
   const [parsedMode, setParsedMode] = useState<'pdf' | 'text' | null>(null)
@@ -216,12 +218,15 @@ export default function QuestionImportForm({
 
     if (
       drafts.length > 0 &&
-      !window.confirm(
-        withImageWarning(
-          'Phân tích thành công sẽ thay thế bản nháp hiện tại. Bạn có muốn tiếp tục?',
+      !(await ask({
+        title: 'Thay bản nháp hiện tại?',
+        description: withImageWarning(
+          'Khi phân tích thành công, nội dung mới sẽ thay thế bản nháp hiện tại.',
           imageCount,
         ),
-      )
+        confirmLabel: 'Phân tích lại',
+        tone: 'danger',
+      }))
     ) {
       return false
     }
@@ -523,18 +528,18 @@ export default function QuestionImportForm({
   }
 
   return (
-    <section className="question-import-form">
+    <section className="ui-card question-import-form">
+      {confirmation}
       <h2>Nhập nhiều câu hỏi</h2>
 
       <div
         className="question-import-mode-tabs"
-        role="tablist"
+        role="group"
         aria-label="Phương thức nhập câu hỏi"
       >
         <button
           type="button"
-          role="tab"
-          aria-selected={importMode === 'pdf'}
+          aria-pressed={importMode === 'pdf'}
           className={importMode === 'pdf' ? 'active' : ''}
           disabled={busy || editingId !== null}
           onClick={() => setImportMode('pdf')}
@@ -544,8 +549,7 @@ export default function QuestionImportForm({
 
         <button
           type="button"
-          role="tab"
-          aria-selected={importMode === 'text'}
+          aria-pressed={importMode === 'text'}
           className={importMode === 'text' ? 'active' : ''}
           disabled={busy || editingId !== null}
           onClick={() => setImportMode('text')}
@@ -582,6 +586,9 @@ D. Mã hóa
 
           <textarea
             id="question-import-text"
+            className="ui-input"
+            aria-describedby={error ? 'import-error' : undefined}
+            aria-invalid={!!error}
             value={text}
             disabled={busy || editingId !== null}
             onChange={(event) => {
@@ -608,28 +615,30 @@ D. Mã hóa
       )}
 
       {error && (
-        <p className="status-error" role="alert">
+        <p id="import-error" className="status-error" role="alert">
           {error}
         </p>
       )}
 
-      <div className="question-form-actions">
+      <div className="library-actions">
         <button
           type="button"
+          className="ui-button ui-button-ghost"
           disabled={busy}
-          onClick={() => {
+          onClick={async () => {
             if (
               (drafts.length > 0 || text.trim()) &&
-              !window.confirm(
-                withImageWarning(
-                  'Bạn muốn hủy và bỏ nội dung đang nhập?',
+              !(await ask({
+                title: 'Bỏ nội dung đang nhập?',
+                description: withImageWarning(
+                  'Văn bản và câu hỏi chưa lưu sẽ bị xóa.',
                   imageCount,
                 ),
-              )
-            ) {
+                confirmLabel: 'Bỏ nội dung',
+                tone: 'danger',
+              }))
+            )
               return
-            }
-
             onCancel()
           }}
         >
@@ -639,6 +648,7 @@ D. Mã hóa
         {importMode === 'text' && (
           <button
             type="button"
+            className="ui-button ui-button-primary"
             disabled={
               busy ||
               editingId !== null ||
@@ -776,7 +786,7 @@ D. Mã hóa
                   disabled={busy || editingId !== null}
                   onClick={handleConfirmAllSuggestedImages}
                 >
-                  ✓ Xác nhận tất cả ({suggestedImageCount} ảnh)
+                  Xác nhận tất cả ({suggestedImageCount} ảnh)
                 </button>
 
                 <button

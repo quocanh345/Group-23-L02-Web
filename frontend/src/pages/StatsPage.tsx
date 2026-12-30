@@ -1,18 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  ChartNoAxesCombined,
+  ChevronDown,
+  ChevronUp,
+  CircleCheck,
+  ClipboardCheck,
+  ListRestart,
+  RotateCcw,
+  Target,
+  Trophy,
+} from 'lucide-react'
 import { attemptsApi } from '../api/attempts'
 import { ApiError } from '../api/client'
+import { loadSubjects } from '../api/options'
 import { statsApi } from '../api/stats'
-import { subjectsApi } from '../api/subjects'
 import type {
-  AttemptSummary,
   Difficulty,
   StatsOverview,
-  Subject,
+  TopicStat,
   WrongQuestionStat,
 } from '../api/types'
+import BlockStatus from '../components/BlockStatus'
+import { LibraryPagination } from '../components/Library'
+import ScoreTrendChart from '../components/ScoreTrendChart'
+import { useBlockData } from '../hooks/useBlockData'
 import { pickOption, toPositiveInt, withChanges } from '../utils/searchParams'
+import './StatsPage.css'
 
 const PAGE_SIZE = 10
 
@@ -35,21 +51,10 @@ function formatPercent(rate: number): string {
   return `${Math.round(rate * 100)}%`
 }
 
-function formatScore(score: number): string {
-  return `${score.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/10`
-}
-
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('vi-VN', {
     dateStyle: 'short',
     timeStyle: 'short',
-  })
-}
-
-function formatShortDate(value: string): string {
-  return new Date(value).toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
   })
 }
 
@@ -65,166 +70,312 @@ function getErrorMessage(error: unknown): string {
   return 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.'
 }
 
-function ScoreTrendChart({ attempts }: { attempts: AttemptSummary[] }) {
-  const scored = [...attempts]
-    .filter((item) => item.score !== null)
-    .reverse()
-    .slice(-10)
+function reviewLink(subjectId?: number, topic?: string) {
+  const query = new URLSearchParams({ mode: 'review' })
+  if (subjectId) query.set('subjectId', String(subjectId))
+  if (topic) query.set('topic', topic)
+  return `/exams/ai?${query.toString()}`
+}
 
-  if (scored.length < 2) return null
+function Summary({ data }: { data: StatsOverview }) {
+  return (
+    <div className="stats-cards">
+      <div className="ui-card stats-card">
+        <span className="study-icon">
+          <ClipboardCheck size={23} aria-hidden="true" />
+        </span>
+        <div>
+          <p>Lượt đã nộp</p>
+          <strong>{data.attemptCount.toLocaleString('vi-VN')}</strong>
+        </div>
+      </div>
+      <div className="ui-card stats-card">
+        <span className="study-icon amber">
+          <Trophy size={23} aria-hidden="true" />
+        </span>
+        <div>
+          <p>Điểm trung bình</p>
+          <strong>
+            {data.averageScore === null ? (
+              '—'
+            ) : (
+              <>
+                {data.averageScore.toLocaleString('vi-VN', {
+                  maximumFractionDigits: 2,
+                })}
+                <small>/10</small>
+              </>
+            )}
+          </strong>
+        </div>
+      </div>
+      <div className="ui-card stats-card stats-accuracy">
+        <span className="study-icon green">
+          <Target size={23} aria-hidden="true" />
+        </span>
+        <div>
+          <p>Tỉ lệ đúng</p>
+          <strong>
+            {data.correctRate === null ? '—' : formatPercent(data.correctRate)}
+          </strong>
+        </div>
+        {data.answeredCount > 0 && (
+          <span>
+            {data.correctCount}/{data.answeredCount} câu
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
 
-  const width = 640
-  const height = 180
-  const padX = 36
-  const padTop = 26
-  const padBottom = 34
-  const plotW = width - padX * 2
-  const plotH = height - padTop - padBottom
+const INITIAL_TOPICS = 3
 
-  const points = scored.map((item, idx) => {
-    const score = item.score ?? 0
-    const x =
-      scored.length === 1
-        ? padX + plotW / 2
-        : padX + (idx / (scored.length - 1)) * plotW
-    const y = padTop + plotH - (Math.min(10, Math.max(0, score)) / 10) * plotH
-    return {
-      x,
-      y,
-      score,
-      label: formatShortDate(item.submittedAt ?? item.startedAt),
-      title: item.set.title,
-      id: item.id,
-    }
-  })
+function TopicPanel({
+  topics,
+  subjectId,
+  onShow,
+}: {
+  topics: TopicStat[]
+  subjectId?: number
+  onShow: (value: string) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  const firstExtraTopic = useRef<HTMLLIElement>(null)
+  const visible = expanded ? topics : topics.slice(0, INITIAL_TOPICS)
+  const ToggleIcon = expanded ? ChevronUp : ChevronDown
 
-  const polyline = points.map((p) => `${p.x},${p.y}`).join(' ')
-  const area = `${points[0].x},${padTop + plotH} ${polyline} ${points[points.length - 1].x},${padTop + plotH}`
-
-  const firstScore = points[0].score
-  const lastScore = points[points.length - 1].score
-  const delta = Math.round((lastScore - firstScore) * 100) / 100
+  useEffect(() => {
+    if (expanded) firstExtraTopic.current?.focus()
+  }, [expanded])
 
   return (
-    <section className="stats-panel ux-trend-panel">
-      <div className="ux-trend-header">
-        <div>
-          <h2>Xu hướng điểm {scored.length} lượt gần nhất</h2>
-          <p className="stats-hint">
-            Theo dõi sự tiến bộ qua từng lượt ôn tập và thi thử đã nộp.
-          </p>
-        </div>
-
-        <span
-          className={
-            delta > 0
-              ? 'ux-trend-pill is-up'
-              : delta < 0
-                ? 'ux-trend-pill is-down'
-                : 'ux-trend-pill'
-          }
-        >
-          {delta > 0 ? (
-            <>
-              <TrendingUp size={15} aria-hidden="true" />
-              <span>
-                +{delta.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}{' '}
-                điểm
-              </span>
-            </>
-          ) : delta < 0 ? (
-            <>
-              <TrendingDown size={15} aria-hidden="true" />
-              <span>
-                {delta.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}{' '}
-                điểm
-              </span>
-            </>
-          ) : (
-            <span>Ổn định</span>
+    <section
+      className="ui-card stats-topics"
+      ref={panel}
+      aria-labelledby="topics-heading"
+    >
+      <h2 id="topics-heading">Theo chủ đề</h2>
+      {topics.length === 0 ? (
+        <p className="stats-empty">
+          Chưa có câu trả lời để thống kê theo chủ đề.
+        </p>
+      ) : (
+        <>
+          <p className="stats-hint">Tỉ lệ đúng thấp nhất xếp trước</p>
+          <ol id="topic-ranking">
+            {visible.map(
+              ({ topic, correctRate, correctCount, answeredCount }, index) => {
+                const hasErrors = correctCount < answeredCount
+                return (
+                  <li
+                    key={topic ?? ''}
+                    ref={index === INITIAL_TOPICS ? firstExtraTopic : undefined}
+                    tabIndex={-1}
+                  >
+                    <div className="stats-topic-name">
+                      <strong>{topic ?? 'Chưa gắn chủ đề'}</strong>
+                      <b>{formatPercent(correctRate)}</b>
+                    </div>
+                    <progress value={correctRate} max={1} aria-hidden="true" />
+                    <div className="stats-topic-actions">
+                      <span>
+                        {correctCount}/{answeredCount} câu đúng
+                      </span>
+                      {topic && hasErrors && (
+                        <>
+                          <button
+                            type="button"
+                            className="ui-button ui-button-ghost"
+                            aria-label={`Xem câu sai của chủ đề ${topic}`}
+                            onClick={() => onShow(topic)}
+                          >
+                            Xem câu sai
+                          </button>
+                          <Link
+                            to={reviewLink(subjectId, topic)}
+                            className="ui-button ui-button-ghost"
+                            aria-label={`Ôn ngay chủ đề ${topic}`}
+                          >
+                            <RotateCcw size={15} aria-hidden="true" />
+                            Ôn ngay
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                )
+              },
+            )}
+          </ol>
+          {topics.length > INITIAL_TOPICS && (
+            <button
+              className="ui-button ui-button-ghost stats-more"
+              type="button"
+              aria-expanded={expanded}
+              aria-controls="topic-ranking"
+              onClick={() => {
+                if (expanded) panel.current?.scrollIntoView({ block: 'start' })
+                setExpanded(!expanded)
+              }}
+            >
+              {expanded ? 'Thu gọn' : `Xem cả ${topics.length} chủ đề`}
+              <ToggleIcon size={17} aria-hidden="true" />
+            </button>
           )}
-        </span>
-      </div>
-
-      <div className="ux-trend-svg-wrap">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="ux-trend-svg"
-          role="img"
-          aria-label="Biểu đồ xu hướng điểm gần đây"
-        >
-          {[0, 5, 10].map((tick) => {
-            const y = padTop + plotH - (tick / 10) * plotH
-            return (
-              <g key={tick}>
-                <line
-                  x1={padX}
-                  y1={y}
-                  x2={width - padX}
-                  y2={y}
-                  className="ux-trend-gridline"
-                />
-                <text x={padX - 10} y={y + 4} className="ux-trend-axis-label">
-                  {tick}
-                </text>
-              </g>
-            )
-          })}
-
-          <polygon points={area} className="ux-trend-area" />
-          <polyline points={polyline} className="ux-trend-line" />
-
-          {points.map((point) => (
-            <g key={point.id}>
-              <circle cx={point.x} cy={point.y} r="5" className="ux-trend-dot">
-                <title>
-                  {point.title}: {point.score}/10 ({point.label})
-                </title>
-              </circle>
-              <text
-                x={point.x}
-                y={point.y - 11}
-                textAnchor="middle"
-                className="ux-trend-value"
-              >
-                {point.score.toLocaleString('vi-VN', {
-                  maximumFractionDigits: 1,
-                })}
-              </text>
-              <text
-                x={point.x}
-                y={height - 10}
-                textAnchor="middle"
-                className="ux-trend-date"
-              >
-                {point.label}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </div>
+        </>
+      )}
     </section>
   )
 }
 
-export default function StatsPage() {
-  // Bộ lọc và trang của danh sách câu hay sai nằm trên URL
-  const [searchParams, setSearchParams] = useSearchParams()
+function WrongQuestions({
+  items,
+  first,
+}: {
+  items: WrongQuestionStat[]
+  first: number
+}) {
+  return (
+    <ol className="stats-errors" start={first}>
+      {items.map(
+        (
+          { question, wrongCount, answeredCount, wrongRate, lastWrongAt },
+          i,
+        ) => (
+          <li key={question.id}>
+            <span aria-hidden="true" className="stats-number">
+              {first + i}
+            </span>
+            <div className="stats-question">
+              <strong>{question.content}</strong>
+              <p>
+                <span className={`stats-difficulty ${question.difficulty}`}>
+                  {DIFFICULTY_LABELS[question.difficulty]}
+                </span>
+                {question.topic ?? 'Chưa gắn chủ đề'}
+              </p>
+            </div>
+            <div className="stats-frequency">
+              <b>
+                Sai {wrongCount}/{answeredCount} lượt
+              </b>
+              <span>{formatPercent(wrongRate)}</span>
+            </div>
+            <div className="stats-last">
+              <p>Sai gần nhất</p>
+              <time dateTime={lastWrongAt}>{formatDateTime(lastWrongAt)}</time>
+            </div>
+          </li>
+        ),
+      )}
+    </ol>
+  )
+}
 
+export default function StatsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const subjectId = toPositiveInt(searchParams.get('subjectId'))
+  const subjects = useBlockData(loadSubjects)
+  function changeSubject(value: string) {
+    setSearchParams(
+      (current) =>
+        withChanges(current, {
+          subjectId: value || undefined,
+          topic: undefined,
+          page: undefined,
+        }),
+      { replace: true },
+    )
+  }
+  return (
+    <section className="study-page library stats-page">
+      <header className="study-title">
+        <div>
+          <h1>Thống kê</h1>
+          <p>Kết quả các lượt ôn tập và thi thử đã nộp.</p>
+        </div>
+        <div className="stats-subject">
+          <BookOpen size={18} aria-hidden="true" />
+          <select
+            aria-label="Lọc theo môn"
+            name="subjectId"
+            className="ui-input"
+            value={subjectId ?? ''}
+            disabled={!subjects.data?.length && !subjectId}
+            onChange={(event) => changeSubject(event.target.value)}
+          >
+            <option value="">
+              {subjects.loading ? 'Đang tải môn…' : 'Tất cả môn'}
+            </option>
+            {subjectId &&
+              !subjects.data?.some((item) => item.id === subjectId) && (
+                <option value={subjectId}>
+                  {subjects.data ? 'Môn không khả dụng' : 'Môn đã chọn'}
+                </option>
+              )}
+            {subjects.data?.map((subject) => (
+              <option key={subject.id} value={subject.id}>
+                {subject.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </header>
+      {subjects.error && (
+        <BlockStatus
+          loading={false}
+          error="Không tải được bộ lọc môn học."
+          onRetry={subjects.reload}
+        />
+      )}
+      <SubjectStats
+        key={subjectId ?? 'all'}
+        subjectId={subjectId}
+        onReset={() => changeSubject('')}
+      />
+    </section>
+  )
+}
+
+function SubjectStats({
+  subjectId,
+  onReset,
+}: {
+  subjectId?: number
+  onReset: () => void
+}) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const topicParam = searchParams.get('topic')
   const topic = topicParam && topicParam.length <= 100 ? topicParam : undefined
   const sort =
     pickOption(searchParams.get('sort'), SORT_LABELS) ?? '-wrongCount'
   const page = toPositiveInt(searchParams.get('page')) ?? 1
+  const wrongSection = useRef<HTMLElement>(null)
 
-  const [subjects, setSubjects] = useState<Subject[]>([])
-
-  const [overview, setOverview] = useState<StatsOverview | null>(null)
-  const [recentAttempts, setRecentAttempts] = useState<AttemptSummary[]>([])
-  const [overviewLoading, setOverviewLoading] = useState(true)
-  const [overviewError, setOverviewError] = useState('')
-  const [subjectNotFound, setSubjectNotFound] = useState(false)
+  const overview = useBlockData(
+    useCallback(async () => {
+      try {
+        return (await statsApi.getOverview({ subjectId })).data
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null
+        throw err
+      }
+    }, [subjectId]),
+  )
+  const recent = useBlockData(
+    useCallback(async () => {
+      const response = await attemptsApi.list({
+        status: 'submitted',
+        subjectId,
+        page: 1,
+        pageSize: 10,
+        sort: '-startedAt',
+      })
+      return response.data
+    }, [subjectId]),
+  )
 
   const [questions, setQuestions] = useState<WrongQuestionStat[]>([])
   const [total, setTotal] = useState(0)
@@ -232,72 +383,6 @@ export default function StatsPage() {
   const [listError, setListError] = useState('')
 
   const [reloadKey, setReloadKey] = useState(0)
-
-  // Danh sách môn cho ô lọc. Lỗi thì ô lọc chỉ còn "Tất cả môn".
-  useEffect(() => {
-    let active = true
-
-    subjectsApi
-      .getAll({ page: 1, pageSize: 100, sort: 'name' })
-      .then((response) => {
-        if (active) setSubjects(response.data)
-      })
-      .catch(() => {})
-
-    return () => {
-      active = false
-    }
-  }, [])
-
-  // Tổng quan, bảng theo chủ đề và xu hướng điểm gần đây
-  useEffect(() => {
-    let active = true
-
-    async function loadOverview() {
-      setOverviewLoading(true)
-      setOverviewError('')
-      setSubjectNotFound(false)
-
-      try {
-        const [overviewRes, attemptsRes] = await Promise.all([
-          statsApi.getOverview({ subjectId }),
-          attemptsApi
-            .list({
-              status: 'submitted',
-              subjectId,
-              page: 1,
-              pageSize: 10,
-              sort: '-startedAt',
-            })
-            .catch(() => null),
-        ])
-
-        if (!active) return
-
-        setOverview(overviewRes.data)
-        setRecentAttempts(attemptsRes?.data ?? [])
-      } catch (err) {
-        if (!active) return
-
-        setOverview(null)
-        setRecentAttempts([])
-
-        if (err instanceof ApiError && err.status === 404) {
-          setSubjectNotFound(true)
-        } else {
-          setOverviewError(getErrorMessage(err))
-        }
-      } finally {
-        if (active) setOverviewLoading(false)
-      }
-    }
-
-    void loadOverview()
-
-    return () => {
-      active = false
-    }
-  }, [subjectId, reloadKey])
 
   // Danh sách câu hay sai
   useEffect(() => {
@@ -357,14 +442,6 @@ export default function StatsPage() {
     })
   }
 
-  function changeSubject(value: string) {
-    updateParams({
-      subjectId: value || undefined,
-      topic: undefined,
-      page: undefined,
-    })
-  }
-
   function changeTopic(value: string) {
     updateParams({ topic: value || undefined, page: undefined })
   }
@@ -379,336 +456,188 @@ export default function StatsPage() {
 
   function showTopic(value: string) {
     changeTopic(value)
-    document
-      .getElementById('wrong-questions')
-      ?.scrollIntoView({ behavior: 'smooth' })
+    wrongSection.current?.focus({ preventScroll: true })
+    wrongSection.current?.scrollIntoView({ block: 'start' })
   }
 
-  function reload() {
-    setReloadKey((current) => current + 1)
-  }
-
-  function buildReviewLink(targetTopic?: string) {
-    const query = new URLSearchParams({ mode: 'review' })
-    if (subjectId) query.set('subjectId', String(subjectId))
-    if (targetTopic) query.set('topic', targetTopic)
-    return `/exams/ai?${query.toString()}`
-  }
-
-  const topicOptions = (overview?.byTopic ?? [])
-    .map((item) => item.topic)
-    .filter((item): item is string => item !== null)
+  const data = overview.data
+  const topicOptions = (data?.byTopic ?? [])
+    .flatMap((item) => (item.topic ? [item.topic] : []))
     .sort((a, b) => a.localeCompare(b, 'vi'))
+  if (topic && !topicOptions.includes(topic)) topicOptions.unshift(topic)
 
-  if (topic && !topicOptions.includes(topic)) {
-    topicOptions.unshift(topic)
-  }
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  if (overview.loading || overview.error)
+    return (
+      <div className="ui-card">
+        <BlockStatus
+          loading={overview.loading}
+          error={overview.error && 'Không tải được thống kê.'}
+          onRetry={overview.reload}
+        />
+      </div>
+    )
+  if (!data)
+    return (
+      <div className="ui-card library-empty" role="status">
+        <h2>Không tìm thấy môn này</h2>
+        <p>Môn học đã bị xóa hoặc bạn không có quyền xem.</p>
+        <button
+          type="button"
+          className="ui-button ui-button-secondary"
+          onClick={onReset}
+        >
+          Xem tất cả môn
+        </button>
+      </div>
+    )
+  if (!data.attemptCount)
+    return (
+      <div className="ui-card library-empty" role="status">
+        <span className="study-icon">
+          <ChartNoAxesCombined aria-hidden="true" />
+        </span>
+        <h2>
+          {subjectId ? 'Môn này chưa có bài đã nộp' : 'Bạn chưa nộp bài nào'}
+        </h2>
+        <p>
+          Hãy hoàn thành một lượt ôn tập hoặc thi thử để xem kết quả tại đây.
+        </p>
+        <Link
+          className="ui-button ui-button-primary"
+          to={
+            subjectId ? `/exams/start?subjectId=${subjectId}` : '/exams/start'
+          }
+        >
+          Bắt đầu làm bài <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+      </div>
+    )
 
   return (
-    <section className="subjects-page stats-page">
-      <header className="subjects-heading stats-heading">
-        <div>
-          <h1>Thống kê</h1>
-          <p>
-            Kết quả các lượt đã nộp, xu hướng điểm và những câu hay làm sai.
-          </p>
-        </div>
-
-        <select
-          aria-label="Lọc theo môn"
-          className="stats-subject-select"
-          value={subjectId ?? ''}
-          onChange={(event) => changeSubject(event.target.value)}
-        >
-          <option value="">Tất cả môn</option>
-          {subjects.map((subject) => (
-            <option key={subject.id} value={subject.id}>
-              {subject.name}
-            </option>
-          ))}
-        </select>
-      </header>
-
-      {overviewLoading ? (
-        <div className="ux-skeleton-card" role="status">
-          <div className="ux-skeleton-line w-60" />
-          <div className="ux-skeleton-line w-100" />
-          <div className="ux-skeleton-line w-75" />
-        </div>
-      ) : subjectNotFound ? (
-        <div className="stats-panel stats-empty">
-          <h2>Không tìm thấy môn này</h2>
-          <p>Môn đã bị xóa hoặc không phải của bạn.</p>
-          <button type="button" onClick={() => changeSubject('')}>
-            Xem tất cả môn
-          </button>
-        </div>
-      ) : overviewError ? (
-        <div role="alert" className="status-error">
-          <p>{overviewError}</p>
-          <button type="button" onClick={reload}>
-            Thử lại
-          </button>
-        </div>
-      ) : overview && overview.attemptCount === 0 ? (
-        <div className="stats-panel stats-empty">
-          <h2>
-            {subjectId
-              ? 'Môn này chưa có lượt làm bài nào đã nộp'
-              : 'Bạn chưa có lượt làm bài nào đã nộp'}
+    <>
+      <Summary data={data} />
+      <div className="stats-insights">
+        <section className="ui-card stats-trend" aria-label="Xu hướng điểm">
+          {recent.data ? (
+            <ScoreTrendChart attempts={recent.data} />
+          ) : (
+            <>
+              <h2>Xu hướng điểm</h2>
+              <BlockStatus
+                loading={recent.loading}
+                error={recent.error && 'Không tải được điểm gần đây.'}
+                onRetry={recent.reload}
+              />
+            </>
+          )}
+        </section>
+        <TopicPanel
+          topics={data.byTopic}
+          subjectId={subjectId}
+          onShow={showTopic}
+        />
+      </div>
+      <section
+        className="ui-card stats-wrong"
+        id="wrong-questions"
+        ref={wrongSection}
+        tabIndex={-1}
+        aria-labelledby="wrong-heading"
+        aria-busy={listLoading}
+      >
+        <div className="study-card-heading">
+          <h2 id="wrong-heading">
+            <ListRestart size={21} aria-hidden="true" />
+            Câu hay sai
+            {!listLoading && !listError && (
+              <span className="stats-count" role="status">
+                {total} câu
+              </span>
+            )}
           </h2>
-          <p>
-            Hãy làm và nộp một đề ôn tập hoặc thi thử. Kết quả sẽ được thống kê
-            ở đây.
-          </p>
-          <Link to="/exams/start">Bắt đầu làm bài</Link>
+          {(listLoading || total > 0) && (
+            <Link
+              to={reviewLink(subjectId, topic)}
+              className="ui-button ui-button-primary stats-review-button"
+            >
+              <RotateCcw size={17} aria-hidden="true" />
+              {topic ? 'Ôn chủ đề này' : 'Ôn tập câu sai'}
+            </Link>
+          )}
         </div>
-      ) : overview ? (
-        <>
-          <div className="stats-cards">
-            <div className="stats-card">
-              <span>Số lượt đã nộp</span>
-              <strong>{overview.attemptCount}</strong>
-            </div>
-
-            <div className="stats-card">
-              <span>Điểm trung bình</span>
-              <strong>
-                {overview.averageScore === null
-                  ? '—'
-                  : formatScore(overview.averageScore)}
-              </strong>
-            </div>
-
-            <div className="stats-card">
-              <span>Tỉ lệ đúng</span>
-              <strong>
-                {overview.correctRate === null
-                  ? '—'
-                  : formatPercent(overview.correctRate)}
-              </strong>
-              <small>
-                {overview.correctCount}/{overview.answeredCount} câu đúng
-              </small>
-            </div>
-          </div>
-
-          <ScoreTrendChart attempts={recentAttempts} />
-
-          <section className="stats-panel">
-            <h2>Theo chủ đề</h2>
-            <p className="stats-hint">Chủ đề yếu nhất nằm trên cùng.</p>
-
-            {overview.byTopic.length === 0 ? (
-              <p>Chưa có câu trả lời nào để thống kê theo chủ đề.</p>
-            ) : (
-              <div className="stats-table-wrapper">
-                <table className="stats-table">
-                  <thead>
-                    <tr>
-                      <th>Chủ đề</th>
-                      <th>Đã làm</th>
-                      <th>Đúng</th>
-                      <th>Tỉ lệ đúng</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {overview.byTopic.map((item) => (
-                      <tr key={item.topic ?? ''}>
-                        <td>
-                          {item.topic ?? (
-                            <em className="stats-muted">Chưa gắn chủ đề</em>
-                          )}
-                        </td>
-
-                        <td>{item.answeredCount}</td>
-
-                        <td>{item.correctCount}</td>
-
-                        <td>
-                          <div className="stats-rate">
-                            <div className="stats-bar" aria-hidden="true">
-                              <span
-                                style={{
-                                  width: formatPercent(item.correctRate),
-                                }}
-                              />
-                            </div>
-                            {formatPercent(item.correctRate)}
-                          </div>
-                        </td>
-
-                        <td>
-                          {item.topic !== null &&
-                            item.correctCount < item.answeredCount && (
-                              <div className="ux-stats-row-actions">
-                                <button
-                                  type="button"
-                                  className="stats-action"
-                                  onClick={() =>
-                                    showTopic(item.topic as string)
-                                  }
-                                >
-                                  Xem câu sai
-                                </button>
-                                <Link
-                                  to={buildReviewLink(item.topic)}
-                                  className="ux-stats-topic-review"
-                                  aria-label={`Ôn chủ đề ${item.topic}`}
-                                >
-                                  <Sparkles size={13} aria-hidden="true" />
-                                  <span>Ôn ngay</span>
-                                </Link>
-                              </div>
-                            )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className="stats-panel" id="wrong-questions">
-            <h2>Câu hay sai</h2>
-
-            <div className="stats-filters">
-              <select
-                aria-label="Lọc câu hay sai theo chủ đề"
-                value={topic ?? ''}
-                onChange={(event) => changeTopic(event.target.value)}
-              >
-                <option value="">Tất cả chủ đề</option>
-                {topicOptions.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Sắp xếp câu hay sai"
-                value={sort}
-                onChange={(event) => changeSort(event.target.value)}
-              >
-                {Object.entries(SORT_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {listError ? (
-              <div role="alert" className="status-error">
-                <p>{listError}</p>
-                <button type="button" onClick={reload}>
-                  Thử lại
+        <div
+          className="library-toolbar stats-filters"
+          tabIndex={-1}
+          role="group"
+          aria-label="Lọc và sắp xếp câu hay sai"
+        >
+          <select
+            name="topic"
+            aria-label="Lọc câu hay sai theo chủ đề"
+            className="ui-input"
+            value={topic ?? ''}
+            onChange={(event) => changeTopic(event.target.value)}
+          >
+            <option value="">Tất cả chủ đề</option>
+            {topicOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+          <select
+            name="sort"
+            aria-label="Sắp xếp câu hay sai"
+            className="ui-input"
+            value={sort}
+            onChange={(event) => changeSort(event.target.value)}
+          >
+            {Object.entries(SORT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <p>Câu bỏ trống cũng tính là sai.</p>
+        </div>
+        <BlockStatus
+          loading={listLoading}
+          error={listError || null}
+          onRetry={() => setReloadKey((current) => current + 1)}
+        />
+        {!listLoading &&
+          !listError &&
+          (questions.length === 0 ? (
+            <div className="stats-empty" role="status">
+              <CircleCheck size={24} aria-hidden="true" />
+              <p>
+                {topic
+                  ? 'Không có câu sai nào thuộc chủ đề này.'
+                  : 'Bạn chưa làm sai câu nào.'}
+              </p>
+              {topic && (
+                <button
+                  className="ui-button ui-button-secondary"
+                  type="button"
+                  onClick={() => changeTopic('')}
+                >
+                  Xem tất cả chủ đề
                 </button>
-              </div>
-            ) : listLoading ? (
-              <div className="ux-skeleton-lines" role="status">
-                <div className="ux-skeleton-line w-100" />
-                <div className="ux-skeleton-line w-75" />
-              </div>
-            ) : questions.length === 0 ? (
-              <div className="stats-empty">
-                <p>
-                  {topic
-                    ? 'Không có câu sai nào thuộc chủ đề này.'
-                    : 'Chưa có câu nào bị làm sai.'}
-                </p>
-                {topic && (
-                  <button type="button" onClick={() => changeTopic('')}>
-                    Xem tất cả chủ đề
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <p className="stats-hint">Tổng số câu: {total}</p>
-
-                <div className="stats-table-wrapper">
-                  <table className="stats-table">
-                    <thead>
-                      <tr>
-                        <th>Câu hỏi</th>
-                        <th>Chủ đề</th>
-                        <th>Độ khó</th>
-                        <th>Số lần sai</th>
-                        <th>Tỉ lệ sai</th>
-                        <th>Sai gần nhất</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {questions.map((item) => (
-                        <tr key={item.question.id}>
-                          <td className="stats-question">
-                            {item.question.content}
-                          </td>
-
-                          <td>
-                            {item.question.topic ?? (
-                              <span className="stats-muted">—</span>
-                            )}
-                          </td>
-
-                          <td>{DIFFICULTY_LABELS[item.question.difficulty]}</td>
-
-                          <td>
-                            {item.wrongCount}/{item.answeredCount} lượt
-                          </td>
-
-                          <td>{formatPercent(item.wrongRate)}</td>
-
-                          <td>{formatDateTime(item.lastWrongAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="subjects-pagination">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => goToPage(page - 1)}
-                  >
-                    Trang trước
-                  </button>
-
-                  <span>
-                    Trang {page} / {totalPages}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => goToPage(page + 1)}
-                  >
-                    Trang sau
-                  </button>
-                </div>
-
-                <div className="stats-review-actions">
-                  <Link
-                    to={buildReviewLink(topic)}
-                    className="stats-review-button"
-                  >
-                    {topic ? `Ôn tập chủ đề "${topic}"` : 'Ôn tập lại câu sai'}
-                  </Link>
-                </div>
-              </>
-            )}
-          </section>
-        </>
-      ) : null}
-    </section>
+              )}
+            </div>
+          ) : (
+            <>
+              <WrongQuestions
+                items={questions}
+                first={(page - 1) * PAGE_SIZE + 1}
+              />
+              <LibraryPagination
+                meta={{ page, pageSize: PAGE_SIZE, total }}
+                onChange={goToPage}
+              />
+            </>
+          ))}
+      </section>
+    </>
   )
 }

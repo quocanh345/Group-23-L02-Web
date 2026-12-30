@@ -1,60 +1,24 @@
 import { useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import FormField, { type FormFieldProps } from './FormField'
 
-export default function PasswordField({
-  id,
-  label,
-  value,
-  onChange,
-  placeholder,
-  autoComplete,
-  disabled = false,
-  error,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  autoComplete: string
-  disabled?: boolean
-  error?: string
-}) {
+export default function PasswordField(props: FormFieldProps) {
   const [visible, setVisible] = useState(false)
+  const Icon = visible ? EyeOff : Eye
+  const action = visible ? 'Ẩn' : 'Hiện'
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-
-      <div className="input-wrap">
-        <input
-          id={id}
-          type={visible ? 'text' : 'password'}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
-          required
-        />
-
-        <button
-          type="button"
-          className="eye"
-          onClick={() => setVisible(!visible)}
-          disabled={disabled}
-          aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-        >
-          {visible ? 'Ẩn' : 'Hiện'}
-        </button>
-      </div>
-
-      {error && (
-        <p id={`${id}-error`} className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
+    <FormField {...props} type={visible ? 'text' : 'password'}>
+      <button
+        type="button"
+        className="eye"
+        onClick={() => setVisible((value) => !value)}
+        disabled={props.disabled}
+        aria-label={`${action} ${props.label.toLocaleLowerCase('vi-VN')}`}
+        aria-controls={props.id}
+      >
+        {props.icon ? <Icon size={19} aria-hidden="true" /> : action}
+      </button>
+    </FormField>
   )
 }
