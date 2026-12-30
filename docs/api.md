@@ -1633,6 +1633,7 @@ Server:
 1. Lấy tối đa `wrongQuestionCount` câu sai nhiều nhất của môn (cách tính như `/api/stats/wrong-questions`).
 2. Nếu `newQuestionCount > 0`: gửi các câu đó cho AI để sinh thêm câu **mới** cùng chủ đề; lưu vào ngân hàng câu hỏi với `source: "ai"`.
    - Server kiểm tra từng câu AI trả về. Câu sai định dạng, trùng một câu sai ở bước 1, trùng câu mới khác hoặc có hai lựa chọn trùng nội dung thì chỉ bỏ câu đó. AI trả thừa thì lấy `newQuestionCount` câu đầu.
+   - Nếu ít nhất một nửa số câu sai viết bằng tiếng Việt, câu mới cũng phải viết bằng tiếng Việt, kể cả câu có code (code giữ nguyên). Câu mới có nội dung hoặc giải thích không phải tiếng Việt cũng bị bỏ như trên.
    - Vì vậy số câu mới **có thể ít hơn** `newQuestionCount`. Chỉ khi không còn câu mới hợp lệ nào thì mới trả `502`.
 3. Tạo đề `type: "review"` gồm câu sai trước, câu mới sau.
 

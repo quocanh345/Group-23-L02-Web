@@ -4,6 +4,7 @@ import {
   createQuestionSchema,
   type CreateQuestion,
 } from '../questions/question.schema.js'
+import { hasVietnameseLetters } from './ai-language.js'
 
 export const generateQuestionsSchema = z.object({
   text: z.string().trim().min(100).max(20000),
@@ -101,11 +102,26 @@ export const createReviewSetSchema = z.object({
 
 export type CreateReviewSetInput = z.infer<typeof createReviewSetSchema>
 
-// Kiểm tra từng câu AI trả về: câu lỗi, trùng câu gốc, trùng câu trước
-// hoặc có lựa chọn trùng thì bỏ riêng câu đó. Lấy tối đa `count` câu.
+// Không xét lựa chọn vì lựa chọn có thể chỉ là code hoặc giá trị như "null"
+function isVietnameseQuestion(question: CreateQuestion): boolean {
+  return (
+    hasVietnameseLetters(question.content) &&
+    (!question.explanation?.trim() ||
+      hasVietnameseLetters(question.explanation))
+  )
+}
+
+type ReviewQuestionsOptions = {
+  // Bỏ câu có nội dung hoặc giải thích không viết bằng tiếng Việt
+  requireVietnamese?: boolean
+}
+
+// Kiểm tra từng câu AI trả về: câu lỗi, trùng câu gốc, trùng câu trước,
+// có lựa chọn trùng hoặc sai ngôn ngữ thì bỏ riêng câu đó. Lấy tối đa `count` câu.
 export function createReviewQuestionsResponseSchema(
   count: number,
   originalContents: string[],
+  { requireVietnamese = false }: ReviewQuestionsOptions = {},
 ) {
   const normalize = (content: string) =>
     normalizeForComparison(content).toLowerCase()
@@ -124,6 +140,10 @@ export function createReviewQuestionsResponseSchema(
         const parsed = createQuestionSchema.safeParse(question)
 
         if (!parsed.success) {
+          continue
+        }
+
+        if (requireVietnamese && !isVietnameseQuestion(parsed.data)) {
           continue
         }
 
