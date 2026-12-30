@@ -338,7 +338,6 @@ export default function SubjectsPage() {
                       <ArrowRight size={19} aria-hidden="true" />
                     </Link>
                   </h2>
-                  <p>{subject.description || 'Chưa có mô tả.'}</p>
                   <div className="library-subject-links">
                     <Link
                       to={`/subjects/${subject.id}/questions`}

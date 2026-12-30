@@ -1,6 +1,6 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import { ApiError } from '../api/client'
-import { subjectsApi, type SubjectInput } from '../api/subjects'
+import { subjectsApi } from '../api/subjects'
 import type { Subject } from '../api/types'
 
 interface SubjectFormProps {
@@ -9,57 +9,35 @@ interface SubjectFormProps {
   onCancel: () => void
 }
 
-type FieldErrors = {
-  name?: string
-  description?: string
-}
-
 export default function SubjectForm({
   subject,
   onSuccess,
   onCancel,
 }: SubjectFormProps) {
+  const nameInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(subject?.name ?? '')
-  const [description, setDescription] = useState(subject?.description ?? '')
+  const [nameError, setNameError] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   const isEditing = Boolean(subject)
+
+  function showNameError(message: string) {
+    setNameError(message)
+    requestAnimationFrame(() => nameInput.current?.focus())
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
 
-    const form = event.currentTarget
-    function showErrors(errors: FieldErrors) {
-      setFieldErrors(errors)
-      requestAnimationFrame(() =>
-        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      )
-    }
     setError('')
-    setFieldErrors({})
+    setNameError('')
 
-    const normalizedName = name.trim()
-    const errors: FieldErrors = {}
-
-    if (normalizedName.length < 1 || normalizedName.length > 150) {
-      errors.name = 'Tên môn học phải từ 1 đến 150 ký tự'
-    }
-
-    if (description.length > 2000) {
-      errors.description = 'Mô tả tối đa 2000 ký tự'
-    }
-
-    if (Object.keys(errors).length > 0) {
-      showErrors(errors)
+    const data = { name: name.trim() }
+    if (!data.name || data.name.length > 150) {
+      showNameError('Tên môn học phải từ 1 đến 150 ký tự')
       return
-    }
-
-    const data: SubjectInput = {
-      name: normalizedName,
-      description: description.trim() || null,
     }
 
     setLoading(true)
@@ -73,17 +51,12 @@ export default function SubjectForm({
 
       onSuccess()
     } catch (err) {
-      if (err instanceof ApiError) {
-        const errors: FieldErrors = {}
-
-        for (const detail of err.details) {
-          if (detail.field === 'name' || detail.field === 'description') {
-            errors[detail.field] = detail.message
-          }
-        }
-
-        showErrors(errors)
-        if (!Object.keys(errors).length) setError(err.message)
+      const detail =
+        err instanceof ApiError
+          ? err.details.find((item) => item.field === 'name')
+          : undefined
+      if (detail) {
+        showNameError(detail.message)
       } else {
         setError(
           err instanceof Error
@@ -106,54 +79,25 @@ export default function SubjectForm({
       <div className="field">
         <label htmlFor="subjectName">Tên môn học</label>
         <input
+          ref={nameInput}
           id="subjectName"
           className="ui-input"
-          aria-describedby={fieldErrors.name ? 'subject-name-error' : undefined}
+          aria-describedby={nameError ? 'subject-name-error' : undefined}
           type="text"
           value={name}
           onChange={(event) => {
             setName(event.target.value)
-            setFieldErrors({ ...fieldErrors, name: undefined })
+            setNameError('')
           }}
           placeholder="Ví dụ: Mạng máy tính"
           maxLength={150}
           disabled={loading}
           required
-          aria-invalid={Boolean(fieldErrors.name)}
+          aria-invalid={Boolean(nameError)}
         />
-        {fieldErrors.name && (
+        {nameError && (
           <p id="subject-name-error" className="field-error" role="alert">
-            {fieldErrors.name}
-          </p>
-        )}
-      </div>
-
-      <div className="field">
-        <label htmlFor="subjectDescription">Mô tả</label>
-        <textarea
-          id="subjectDescription"
-          className="ui-input"
-          aria-describedby={
-            fieldErrors.description ? 'subject-description-error' : undefined
-          }
-          value={description}
-          onChange={(event) => {
-            setDescription(event.target.value)
-            setFieldErrors({ ...fieldErrors, description: undefined })
-          }}
-          placeholder="Nhập mô tả môn học (không bắt buộc)"
-          maxLength={2000}
-          rows={4}
-          disabled={loading}
-          aria-invalid={Boolean(fieldErrors.description)}
-        />
-        {fieldErrors.description && (
-          <p
-            id="subject-description-error"
-            className="field-error"
-            role="alert"
-          >
-            {fieldErrors.description}
+            {nameError}
           </p>
         )}
       </div>

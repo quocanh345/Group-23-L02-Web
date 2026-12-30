@@ -283,6 +283,7 @@ body:has(.library-dialog[open]) {
 }
 .library-subject h2 a {
   justify-content: space-between;
+  padding-bottom: var(--space-md);
   font-size: 1.23rem;
 }
 .library-subject h2 a::after {
@@ -301,22 +302,17 @@ body:has(.library-dialog[open]) {
 .library-subject-links svg {
   color: var(--color-primary-hover);
 }
-.library-subject p,
 .library-destinations p {
   color: var(--library-muted);
   font-size: 0.93rem;
   margin: 8px 0 16px;
   line-height: 1.55;
 }
-.library-subject p,
 .library-subject h2 span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-.library-subject p {
-  min-height: 3.1em;
 }
 .library-subject-top button,
 .library-subject-links a {
@@ -360,12 +356,6 @@ body:has(.library-dialog[open]) {
   font-weight: 650;
   margin-bottom: 10px;
 }
-.library-hero p {
-  margin: 10px 0 0;
-  color: var(--library-muted);
-  max-width: 70ch;
-  white-space: pre-line;
-}
 .library-hero img {
   width: 29%;
   max-width: 240px;
@@ -395,9 +385,6 @@ body:has(.library-dialog[open]) {
   .library-subjects,
   .library-destinations {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .library-subject p {
-    min-height: 0;
   }
   .library-subject h2 a {
     font-size: 1.13rem;

@@ -33,7 +33,6 @@ function SubjectDetail({ id }: { id: number }) {
                 Môn học
               </span>
               <h1>{subject.name}</h1>
-              {subject.description && <p>{subject.description}</p>}
             </div>
             <img src={studyOwl} width="560" height="420" alt="" />
           </header>
