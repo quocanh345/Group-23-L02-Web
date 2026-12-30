@@ -46,7 +46,7 @@ const groups = [
     items: [
       {
         to: '/exams/ai?mode=document',
-        label: 'Tạo đề bằng AI',
+        label: 'Tạo đề tự động',
         icon: Sparkles,
       },
       { to: '/exams/manual', label: 'Tạo đề thủ công', icon: FilePenLine },

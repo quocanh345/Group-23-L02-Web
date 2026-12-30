@@ -24,7 +24,7 @@ const QUICK_ACTIONS = [
   {
     to: '/exams/ai?mode=document',
     icon: Sparkles,
-    title: 'Tạo đề bằng AI',
+    title: 'Tạo đề tự động',
     description: 'Từ tài liệu của bạn',
     tone: 'cyan',
   },

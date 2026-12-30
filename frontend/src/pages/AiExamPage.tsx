@@ -25,7 +25,7 @@ export default function AiExamPage() {
       <header className="ai-exam-heading">
         {mode === 'document' && (
           <div>
-            <h1>Tạo câu hỏi bằng AI</h1>
+            <h1>Tạo đề từ tài liệu</h1>
             <p>Kiểm tra và chỉnh sửa câu hỏi trước khi lưu vào ngân hàng.</p>
           </div>
         )}

@@ -170,7 +170,7 @@ export default function QuestionSetsPage() {
             <Link to={`/exams/ai?mode=document&subjectId=${subjectId}`}>
               <Sparkles aria-hidden="true" />
               <span>
-                <strong>Tạo đề bằng AI</strong>
+                <strong>Tạo đề tự động</strong>
                 <small>Tạo câu hỏi từ tài liệu hoặc ôn lại các câu sai.</small>
               </span>
               <ChevronRight size={18} aria-hidden="true" />
@@ -245,7 +245,7 @@ export default function QuestionSetsPage() {
             description={
               type
                 ? 'Thử chọn loại đề khác.'
-                : 'Chọn “Tạo đề” để dùng câu hỏi trong ngân hàng hoặc tạo đề bằng AI.'
+                : 'Chọn “Tạo đề” để dùng câu hỏi trong ngân hàng hoặc tạo đề tự động.'
             }
             onClear={
               type
